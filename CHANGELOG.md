@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-11-30
+
 ### Fixed
 
 - `sentence-words`, `paragraph-sentences`: a number or unit ends a sentence before a capital letter (PROSE-1).
