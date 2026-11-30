@@ -1,5 +1,6 @@
 //! CHANGELOG entries: their length, and entries that describe the diff instead of the change.
 
+use crate::text::blank_html;
 use sl_analysis::Context;
 use sl_core::{Confidence, Diagnostic, Span};
 use sl_docs::text::words;
@@ -76,7 +77,7 @@ pub(crate) fn run(cx: &Context<'_>) {
         let (max_lines, max_words) = (p.count("max-lines"), p.count("max-words"));
         for e in &es {
             let text = e.text();
-            let n = words(&text).len();
+            let n = words(&blank_html(&text)).len();
             let item = format!("{file}:{}", key(&text));
             if e.lines.len() > max_lines {
                 cx.emit(

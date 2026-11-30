@@ -1,7 +1,7 @@
 //! The prose of a project: the lines of its Markdown files and the comments of its Rust sources, masked so that
 //! code and quoted text never match.
 
-use crate::text::{markdown_lines, markdown_lines_keep_links, mask, mask_keep_links};
+use crate::text::{blank_html, mask, mask_keep_links, prose_source};
 use sl_analysis::Context;
 use sl_analysis::comments::{CommentKind, comments};
 use sl_core::Params;
@@ -29,7 +29,7 @@ pub struct Line {
     pub krate: Option<String>,
     /// The byte offset of `text` in its source line (a comment's text starts after the marker)
     pub base: usize,
-    /// The source line, for columns
+    /// The source line, for columns; empty for a line of fenced code or of a snippet include
     pub raw: String,
 }
 
@@ -49,30 +49,39 @@ pub fn files(cx: &Context<'_>, include: &[String], skip: &[String]) -> Vec<Strin
 
 /// The masked lines of the Markdown files a lint's `files` and `skip` parameters select
 pub fn doc_lines(cx: &Context<'_>, params: &Params) -> Vec<Line> {
-    doc_lines_with(cx, params, markdown_lines)
+    doc_lines_with(cx, params, false, mask)
+}
+
+/// Like [`doc_lines`], but HTML tags and comments are blanked too: for a lint that counts words
+pub fn doc_word_lines(cx: &Context<'_>, params: &Params) -> Vec<Line> {
+    doc_lines_with(cx, params, true, mask)
 }
 
 /// Like [`doc_lines`], but a link target (`](x)`) is left as is: a lint over URLs needs to see it
 pub fn doc_lines_keep_links(cx: &Context<'_>, params: &Params) -> Vec<Line> {
-    doc_lines_with(cx, params, markdown_lines_keep_links)
+    doc_lines_with(cx, params, false, mask_keep_links)
 }
 
 fn doc_lines_with(
     cx: &Context<'_>,
     params: &Params,
-    md_lines: impl Fn(&str) -> Vec<(u32, String)>,
+    words_only: bool,
+    mask_line: fn(&str) -> String,
 ) -> Vec<Line> {
     let mut out = Vec::new();
     for f in files(cx, params.list("files"), params.list("skip")) {
         let Some(text) = cx.project.read(&f) else {
             continue;
         };
-        for (line, text) in md_lines(&text) {
+        let source = prose_source(&text);
+        let blanked = words_only.then(|| blank_html(&source));
+        let read = blanked.as_ref().unwrap_or(&source);
+        for (line, (raw, read)) in (1..).zip(source.lines().zip(read.lines())) {
             out.push(Line {
                 file: f.clone(),
                 line,
-                raw: text.clone(),
-                text,
+                raw: raw.to_owned(),
+                text: mask_line(read),
                 from: From::Doc,
                 krate: None,
                 base: 0,

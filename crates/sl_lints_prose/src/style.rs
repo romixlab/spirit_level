@@ -308,7 +308,8 @@ fn paragraphs(lines: &[Line]) -> Vec<Paragraph> {
     let mut out: Vec<Paragraph> = Vec::new();
     let mut open = false;
     for l in lines.iter().filter(|l| l.from == From::Doc) {
-        let t = l.text.trim();
+        // the line's shape is read from the source: its text may be blank where it holds only code or markup
+        let t = l.raw.trim();
         let starts_item = t.starts_with("- ")
             || t.starts_with("* ")
             || t.split_once(". ")
@@ -322,11 +323,13 @@ fn paragraphs(lines: &[Line]) -> Vec<Paragraph> {
             open = false;
             continue;
         }
-        let body = if starts_item {
-            t.split_once(' ').map_or("", |x| x.1)
+        let marker = if starts_item {
+            let indent = l.raw.len() - l.raw.trim_start().len();
+            indent + t.find(' ').map_or(t.len(), |i| i + 1)
         } else {
-            t
+            0
         };
+        let body = l.text[marker..].trim();
         match out.last_mut() {
             Some(p) if open && !starts_item && p.file == l.file => {
                 p.text.push(' ');
@@ -350,7 +353,7 @@ fn lengths(cx: &Context<'_>) {
             continue;
         }
         let p = cx.params(id);
-        for para in paragraphs(&units::doc_lines(cx, p)) {
+        for para in paragraphs(&units::doc_word_lines(cx, p)) {
             let ss = sentences(&para.text);
             if sentences_too {
                 let max = p.count("max-sentences");

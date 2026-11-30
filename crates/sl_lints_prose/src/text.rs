@@ -1,4 +1,4 @@
-//! Text helpers: masking what is quoted or code, matching phrases on word boundaries, emoji. Words and
+//! Text helpers: masking what is quoted, code or markup, matching phrases on word boundaries, emoji. Words and
 //! sentences come from `sl_docs::text`.
 
 use sl_docs::dialect::Snippets;
@@ -88,11 +88,109 @@ pub fn markdown_lines(text: &str) -> Vec<(u32, String)> {
     (1..).zip(prose_source(text).lines().map(mask)).collect()
 }
 
-/// Like [`markdown_lines`], but with [`mask_keep_links`] instead of [`mask`]
-pub fn markdown_lines_keep_links(text: &str) -> Vec<(u32, String)> {
-    (1..)
-        .zip(prose_source(text).lines().map(mask_keep_links))
-        .collect()
+/// The text up to its first blank line
+fn paragraph(text: &str) -> &str {
+    let end = text
+        .split_inclusive('\n')
+        .enumerate()
+        .take_while(|(i, l)| *i == 0 || !l.trim().is_empty())
+        .map(|(_, l)| l.len())
+        .sum();
+    &text[..end]
+}
+
+/// The bytes of the code span that starts `text`, or of its backticks when nothing closes them
+fn code_span_len(text: &str) -> usize {
+    let ticks = |s: &str| s.len() - s.trim_start_matches('`').len();
+    let open = ticks(text);
+    let body = paragraph(text);
+    let mut at = open;
+    while let Some(i) = body[at..].find('`') {
+        let run = ticks(&body[at + i..]);
+        at += i + run;
+        if run == open {
+            return at;
+        }
+    }
+    open
+}
+
+/// The bytes of the HTML comment or tag that starts `text`; None when the `<` there is text
+fn html_len(text: &str) -> Option<usize> {
+    if text.starts_with("<!--") {
+        return text[2..].find("-->").map(|i| i + 5);
+    }
+    let tag = paragraph(text);
+    let closing = tag.starts_with("</");
+    let mut rest = &tag[if closing { 2 } else { 1 }..];
+    if !rest.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    rest = rest.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '-');
+    loop {
+        let after = rest.trim_start();
+        let spaced = after.len() < rest.len();
+        if let Some(end) = after
+            .strip_prefix('>')
+            .or_else(|| after.strip_prefix("/>").filter(|_| !closing))
+        {
+            return Some(tag.len() - end.len());
+        }
+        let name = |c: char| c.is_ascii_alphabetic() || c == '_' || c == ':';
+        if closing || !spaced || !after.starts_with(name) {
+            return None;
+        }
+        rest = after.trim_start_matches(|c: char| {
+            c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '.' | '-')
+        });
+        if let Some(value) = rest.trim_start().strip_prefix('=') {
+            rest = after_value(value.trim_start())?;
+        }
+    }
+}
+
+/// What follows the attribute value that starts `text`, quoted or not
+fn after_value(text: &str) -> Option<&str> {
+    if let Some(q) = text.chars().next().filter(|c| matches!(c, '"' | '\'')) {
+        return text[1..].split_once(q).map(|(_, rest)| rest);
+    }
+    let rest = text.trim_start_matches(|c: char| {
+        !c.is_whitespace() && !matches!(c, '"' | '\'' | '=' | '<' | '>' | '`')
+    });
+    (rest.len() < text.len()).then_some(rest)
+}
+
+/// A Markdown text with its HTML tags, attributes included, and comments replaced by spaces: the text between tags
+/// stays, as do code spans. Line ends and byte offsets stay where they were
+pub fn blank_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find(['<', '`', '\\']) {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let (len, html) = match rest.as_bytes()[0] {
+            b'<' => html_len(rest).map_or((1, false), |n| (n, true)),
+            b'`' => (code_span_len(rest), false),
+            _ => (
+                1 + rest[1..].chars().next().map_or(0, char::len_utf8),
+                false,
+            ),
+        };
+        let (piece, after) = rest.split_at(len);
+        if html {
+            for (n, line) in piece.split('\n').enumerate() {
+                if n > 0 {
+                    out.push('\n');
+                }
+                push_blank(&mut out, line);
+            }
+        } else {
+            out.push_str(piece);
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Byte offsets of every occurrence of `phrase` in `text`, case-insensitive (ASCII), standing as whole words:
@@ -180,6 +278,35 @@ mod tests {
             mask_keep_links("[docs](https://x/?utm_source=y) \"note that\""),
             format!("[docs](https://x/?utm_source=y) {}", " ".repeat(11))
         );
+    }
+
+    #[test]
+    fn html_is_no_text() {
+        let shown = |s: &str| {
+            blank_html(s)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let badge = "- <span class=\"b\"><svg viewBox=\"0 0 1 1\" aria-hidden=true><rect x=\"0\"/></svg><span>Basic</span></span>";
+        assert_eq!(shown(badge), "- Basic");
+        assert_eq!(blank_html(badge).len(), badge.len());
+        assert_eq!(
+            shown("a <a\n  title='x > y'>b</a > c <!-- d\n\ne --> f<br />g"),
+            "a b c f g"
+        );
+        assert_eq!(blank_html("<i\n>x").lines().count(), 2);
+        for text in [
+            "a < b and c > d",
+            "see <https://example.org/a> or <me@example.org>",
+            "`<b>` and ``a ` <i>`` stay",
+            "\\<b> is escaped",
+            "<b\n\n> spans no blank line",
+            "<!-- never closed",
+            "<a href=>",
+        ] {
+            assert_eq!(blank_html(text), text);
+        }
     }
 
     #[test]
