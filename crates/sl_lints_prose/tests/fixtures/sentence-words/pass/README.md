@@ -29,3 +29,15 @@ of the rule, since it goes on over a second line and then says even more about n
 A lab instrument has to say no. A bench supply refuses an input that would push too much current into a load beyond its rated limit always.
 
 See No. 5 below for the wiring; it names the pin that carries the fault signal back to the controller board.
+
+````text
+```bits
+head  0100              n = 4
+run   0001 0            `v.prefix` run: `Milli`, end
+value 0000110011100100  3300
+width 00010             block width 2
+delta 10 00 11          +1 0 -2 (zigzag 2 0 3)
+pad   00                padding
+bytes 42 11 ..
+```
+````

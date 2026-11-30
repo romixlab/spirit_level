@@ -55,25 +55,40 @@ fn push_blank(out: &mut String, s: &str) {
     out.extend(std::iter::repeat_n(' ', s.len()));
 }
 
+/// The character and run length of the fence a line opens: a run of at least 3 backticks or tildes
+fn fence_open(t: &str) -> Option<(char, usize)> {
+    let ch = t.chars().next().filter(|&c| c == '`' || c == '~')?;
+    let n = t.chars().take_while(|&c| c == ch).count();
+    (n >= 3).then_some((ch, n))
+}
+
+/// Whether the line closes a fence of `ch` opened with `len` backticks or tildes: a run of at least `len`,
+/// with nothing but whitespace after it (`CommonMark`: a fence closes only on as long a run as opened it)
+fn fence_close(t: &str, ch: char, len: usize) -> bool {
+    let n = t.chars().take_while(|&c| c == ch).count();
+    n >= len && t[n..].chars().all(char::is_whitespace)
+}
+
 /// A Markdown text with the lines of its fenced code blocks and snippet includes emptied
 pub fn prose_source(text: &str) -> String {
-    let mut fence: Option<&str> = None;
+    let mut fence: Option<(char, usize)> = None;
     let mut snippets = Snippets::default();
     let mut out = String::with_capacity(text.len());
     for l in text.lines() {
         let t = l.trim_start();
-        let marker = ["```", "~~~"].into_iter().find(|m| t.starts_with(m));
-        let hidden = match (fence, marker) {
-            (None, Some(m)) => {
-                fence = Some(m);
-                true
-            }
-            (Some(f), Some(m)) if f == m => {
+        let hidden = match fence {
+            Some((ch, len)) if fence_close(t, ch, len) => {
                 fence = None;
                 true
             }
-            (Some(_), _) => true,
-            (None, None) => snippets.includes(l),
+            Some(_) => true,
+            None => match fence_open(t) {
+                Some(f) => {
+                    fence = Some(f);
+                    true
+                }
+                None => snippets.includes(l),
+            },
         };
         if !hidden {
             out.push_str(l);
@@ -278,6 +293,16 @@ mod tests {
             mask_keep_links("[docs](https://x/?utm_source=y) \"note that\""),
             format!("[docs](https://x/?utm_source=y) {}", " ".repeat(11))
         );
+    }
+
+    #[test]
+    fn a_longer_fence_holds_a_shorter_one() {
+        let text = "````text\n```bits\nnot prose, even after the inner fence\n```\nstill not prose\n````\n\nAfter.\n";
+        let md = markdown_lines(text);
+        for (line, t) in &md[..6] {
+            assert_eq!(t, "", "line {line}");
+        }
+        assert_eq!(md[7], (8, "After.".into()));
     }
 
     #[test]

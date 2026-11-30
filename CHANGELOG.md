@@ -5,6 +5,7 @@
 ### Fixed
 
 - `sentence-words`, `paragraph-sentences`: only a capitalised "No." before a number is the abbreviation (PROSE-1).
+- A fence closes only on as long a run as it opened; a nested fence is no prose (PROSE-1).
 
 ## [0.10.1] - 2026-11-30
 
