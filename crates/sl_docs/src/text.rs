@@ -12,10 +12,43 @@ const ABBREVIATIONS: &[&str] = &[
     "e.g", "i.e", "etc", "vs", "cf", "approx", "no", "fig", "mr", "mrs", "dr",
 ];
 
+/// Whether a word is a quantity, such as `65`, `0.01` or `1,000`
+fn quantity(word: &str) -> bool {
+    word.ends_with(|c: char| c.is_ascii_digit()) && !word.contains(char::is_alphabetic)
+}
+
+/// Whether text starts with a capital letter, Markdown emphasis, brackets and quotes aside
+fn starts_capitalised(text: &str) -> bool {
+    text.trim_start()
+        .trim_start_matches(['*', '_', '[', '(', '"', '\'', '“', '‘'])
+        .starts_with(char::is_uppercase)
+}
+
+/// Whether the dot at the end of `head` belongs to the sentence `rest` goes on with
+fn dot_goes_on(head: &str, rest: &str) -> bool {
+    let mut back = head.rsplit(|c: char| c.is_whitespace() || c == '(');
+    let word = back.next().unwrap_or("");
+    let lower = word.to_lowercase();
+    if ABBREVIATIONS.contains(&lower.trim_end_matches('.')) {
+        return true;
+    }
+    let letter = word.chars().count() == 1 && word.chars().all(char::is_alphabetic);
+    let number = !word.is_empty() && word.chars().all(|c| c.is_ascii_digit());
+    if !letter && !number {
+        return false;
+    }
+    // "J. Smith" is an initial; "0.01 K. Its" is a unit after its quantity
+    let initial = letter
+        && word.starts_with(char::is_uppercase)
+        && !back.find(|w| !w.is_empty()).is_some_and(quantity);
+    initial || !starts_capitalised(rest)
+}
+
 /// The sentences of a paragraph
 ///
-/// A sentence ends after `.`, `!` or `?` followed by a space, unless the word before the dot is an abbreviation, a
-/// single letter or a number. A dot after code or a bracket (`` `x`. ``, `` [`x`]. ``, or either masked to spaces)
+/// A sentence ends after `.`, `!` or `?` followed by a space, unless the dot follows an abbreviation. A dot after a
+/// number or a single letter ends it only before a capital letter, and never after an initial (a capital letter
+/// that follows no number). A dot after code or a bracket (`` `x`. ``, `` [`x`]. ``, or either masked to spaces)
 /// ends a sentence.
 pub fn sentences(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
@@ -25,17 +58,8 @@ pub fn sentences(text: &str) -> Vec<&str> {
         if !matches!(c, b'.' | b'!' | b'?') || b.get(i + 1).is_some_and(|n| *n != b' ') {
             continue;
         }
-        if c == b'.' {
-            let before = text[start..i]
-                .rsplit(|ch: char| ch.is_whitespace() || ch == '(')
-                .next()
-                .unwrap_or("")
-                .to_lowercase();
-            let initial = before.chars().count() == 1 && before.chars().all(char::is_alphabetic);
-            let number = !before.is_empty() && before.chars().all(|ch| ch.is_ascii_digit());
-            if initial || number || ABBREVIATIONS.contains(&before.trim_end_matches('.')) {
-                continue;
-            }
+        if c == b'.' && dot_goes_on(&text[start..i], &text[i + 1..]) {
+            continue;
         }
         let s = text[start..=i].trim();
         if !s.is_empty() {
@@ -230,6 +254,36 @@ mod tests {
         );
         assert_eq!(sentences("Ask J. Smith. Then go.").len(), 2);
         assert_eq!(sentences("Do steps 1. and 2. in order.").len(), 1);
+    }
+
+    #[test]
+    fn a_number_or_unit_ends_a_sentence_before_a_capital() {
+        for (text, first) in [
+            (
+                "It compares it with 1 and 1000. What the type adds is a name.",
+                "It compares it with 1 and 1000.",
+            ),
+            (
+                "It moves in steps of 0.01 K. Its first parameter is the offset.",
+                "It moves in steps of 0.01 K.",
+            ),
+            (
+                "A u16 counts to 65 535. A float goes further.",
+                "A u16 counts to 65 535.",
+            ),
+            ("Wait for 5 s. **Then** read.", "Wait for 5 s."),
+        ] {
+            let got = sentences(text);
+            assert_eq!((got.len(), got[0]), (2, first), "{text}");
+        }
+        for text in [
+            "Ask J. K. Rowling and J. Smith about it",
+            "See Fig. A for the layout",
+            "Some units, e.g. A and V, i.e. SI ones",
+            "It counts to 5. then it stops",
+        ] {
+            assert_eq!(sentences(text), vec![text]);
+        }
     }
 
     #[test]
