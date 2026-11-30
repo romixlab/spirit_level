@@ -25,3 +25,7 @@ The sensor reports the temperature of the board in whole steps of 0.01 K. Its fi
 
 A comment is no text. <!-- This comment is long enough that its words alone would break the limit
 of the rule, since it goes on over a second line and then says even more about nothing at all. -->
+
+A lab instrument has to say no. A bench supply refuses an input that would push too much current into a load beyond its rated limit always.
+
+See No. 5 below for the wiring; it names the pin that carries the fault signal back to the controller board.

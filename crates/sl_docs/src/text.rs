@@ -7,9 +7,10 @@ pub fn words(text: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Abbreviations whose dot ends no sentence
+/// Abbreviations whose dot ends no sentence, case-insensitive. `No` is handled on its own: only capitalised and
+/// before a number is it the abbreviation, never the word "no"
 const ABBREVIATIONS: &[&str] = &[
-    "e.g", "i.e", "etc", "vs", "cf", "approx", "no", "fig", "mr", "mrs", "dr",
+    "e.g", "i.e", "etc", "vs", "cf", "approx", "fig", "mr", "mrs", "dr",
 ];
 
 /// Whether a word is a quantity, such as `65`, `0.01` or `1,000`
@@ -29,7 +30,13 @@ fn dot_goes_on(head: &str, rest: &str) -> bool {
     let mut back = head.rsplit(|c: char| c.is_whitespace() || c == '(');
     let word = back.next().unwrap_or("");
     let lower = word.to_lowercase();
-    if ABBREVIATIONS.contains(&lower.trim_end_matches('.')) {
+    let stem = lower.trim_end_matches('.');
+    if stem == "no" {
+        // "No." is the abbreviation only capitalised and before a number; lowercase "no." is the word
+        return word.trim_end_matches('.') == "No"
+            && rest.trim_start().starts_with(|c: char| c.is_ascii_digit());
+    }
+    if ABBREVIATIONS.contains(&stem) {
         return true;
     }
     let letter = word.chars().count() == 1 && word.chars().all(char::is_alphabetic);
@@ -254,6 +261,19 @@ mod tests {
         );
         assert_eq!(sentences("Ask J. Smith. Then go.").len(), 2);
         assert_eq!(sentences("Do steps 1. and 2. in order.").len(), 1);
+    }
+
+    #[test]
+    fn lowercase_no_ends_a_sentence() {
+        assert_eq!(
+            sentences("A lab instrument has to say no. A bench supply agrees."),
+            vec!["A lab instrument has to say no.", "A bench supply agrees."]
+        );
+        assert_eq!(
+            sentences("See No. 5 below. It is the odd one."),
+            vec!["See No. 5 below.", "It is the odd one."]
+        );
+        assert_eq!(sentences("No. Not that one."), vec!["No.", "Not that one."]);
     }
 
     #[test]
