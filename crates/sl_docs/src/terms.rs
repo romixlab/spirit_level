@@ -1,8 +1,8 @@
 //! The words a page names things with.
 //!
 //! Abbreviations against the project's lists (known, or with a long form shown on hover), terms used before the page defines them, and one concept named
-//! by several words of a project's word list. Heuristics on the prose as written; inline code is never read as
-//! words.
+//! by several words of a project's word list. Heuristics on the prose as written; inline code and the text of
+//! links are never read as words.
 
 use crate::page::{MarkKind, Page};
 use crate::text::sentences;
@@ -100,14 +100,15 @@ struct Prose {
 fn prose(page: &Page) -> Vec<Prose> {
     page.marked_prose()
         .map(|(text, line, marks)| {
-            let code = |i: usize| {
-                marks
-                    .iter()
-                    .any(|m| m.kind == MarkKind::Code && (m.start..m.end).contains(&i))
+            let skipped = |i: usize| {
+                marks.iter().any(|m| {
+                    matches!(m.kind, MarkKind::Code | MarkKind::Link)
+                        && (m.start..m.end).contains(&i)
+                })
             };
             let mut blank = String::with_capacity(text.len());
             for (i, c) in text.char_indices() {
-                if code(i) {
+                if skipped(i) {
                     blank.extend(std::iter::repeat_n(' ', c.len_utf8()));
                 } else {
                     blank.push(c);
@@ -534,6 +535,16 @@ mod tests {
         let found = abbreviations(&p, &[], &BTreeMap::new());
         let got: Vec<&str> = found.iter().map(|a| a.abbr.as_str()).collect();
         assert_eq!(got, ["I2C"]);
+    }
+
+    #[test]
+    fn link_text_is_no_abbreviation_use() {
+        let p = page(
+            "See [the ALP paper](https://example.org/alp) for the design.\n\nAn ALP runs in a loop.\n",
+        );
+        let found = abbreviations(&p, &[], &BTreeMap::new());
+        let got: Vec<(&str, u32)> = found.iter().map(|a| (a.abbr.as_str(), a.line)).collect();
+        assert_eq!(got, [("ALP", 3)]);
     }
 
     #[test]

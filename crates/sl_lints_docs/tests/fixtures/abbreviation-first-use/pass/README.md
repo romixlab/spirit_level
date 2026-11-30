@@ -15,3 +15,5 @@ USB (two ports) on the board.
 ```text
 SPI I2C personal computer (PC)
 ```
+
+See the [ALP paper](https://example.org/alp) for background.
