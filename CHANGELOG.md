@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-30
+
 ### Added
 
 - `glossary-terms`: `ignore` takes phrases (`points into`) whose words are no use of a term (DOCS-19).
