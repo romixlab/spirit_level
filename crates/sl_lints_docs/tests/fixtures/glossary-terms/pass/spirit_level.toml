@@ -3,4 +3,4 @@ extends = []
 [lints.glossary-terms]
 level = "warn"
 reason = "fixture"
-ignore = ["clock"]
+ignore = ["clock", "piece by piece"]

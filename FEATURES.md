@@ -147,6 +147,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `DOCS-16` code-card-links: a code or file card's head links its lines on GitHub at the book's commit, the card links the whole file too and, for a crate listed in `[book] on-crates-io`, to docs.rs; no card opens while the reader selects text. Moved to vhrd_zensical (REFS-2).
 - ✅ `DOCS-17` book-kit-settings: `glossary-terms` and `abbreviation-first-use` read the book kit's `vhrd_zensical.*` settings and files through `vz_core`, from `zensical.toml` or `mkdocs.yml`; `book-build-stamp` finds `vz stamp`, `vz prep` and `vz build`.
 - ✅ `DOCS-18` link-text-marks: the page model marks link text, and `glossary-terms` does not read it, as it does not read inline code.
+- ✅ `DOCS-19` glossary-ignore-phrases: an `ignore` entry of `glossary-terms` that names no term is a phrase, matched as whole words before the terms, so its words are no use of one.
 
 ## AI - code written with agents
 

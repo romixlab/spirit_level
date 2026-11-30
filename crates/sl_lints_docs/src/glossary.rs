@@ -5,7 +5,8 @@
 //! first uses it. Marking every occurrence would underline half of every page, so one mark per section is the rule.
 //! The words are matched without regard to sense: "blocks the thread" reads as the term "block", which is why the
 //! finding is an estimate and the lint's `ignore` list takes terms that are also everyday words. Inline code and the
-//! text of links are not read: no mark can go inside them.
+//! text of links are not read: no mark can go inside them. A phrase in `ignore` ("points into") hides its own words
+//! only.
 
 use crate::GLOSSARY_TERMS;
 use sl_analysis::Context;
@@ -53,15 +54,7 @@ pub(crate) fn run(cx: &Context<'_>, book: &Book) {
             return;
         }
     };
-    let ignore: BTreeSet<String> = cx
-        .config
-        .lint(id)
-        .params
-        .list("ignore")
-        .iter()
-        .map(|t| t.to_lowercase())
-        .collect();
-    let words = Words::new(&glossary, &ignore);
+    let words = Words::new(&glossary, cx.config.lint(id).params.list("ignore"));
     for page in book_pages(cx, book) {
         for section in sections(&page) {
             check(cx, &page, &section, &glossary, &words);
@@ -135,35 +128,56 @@ fn sections(page: &Page) -> Vec<Section<'_>> {
     out
 }
 
-/// The forms of the terms judged, longest first, so "content hash" is taken before "hash"
+/// The forms of the terms judged, longest first, so "content hash" is taken before "hash", and the phrases whose
+/// words are no use of a term
 struct Words {
     forms: Vec<(String, String)>,
+    phrases: Vec<String>,
 }
 
 impl Words {
-    fn new(glossary: &Glossary, ignore: &BTreeSet<String>) -> Self {
-        let mut forms: Vec<(String, String)> = glossary
-            .terms
+    /// `ignore` holds the names of terms not judged and phrases: an entry that is no term's name is a phrase
+    fn new(glossary: &Glossary, ignore: &[String]) -> Self {
+        let mut phrases: BTreeSet<String> = ignore
             .iter()
-            .filter(|t| !ignore.contains(&t.name.to_lowercase()))
-            .flat_map(|t| t.all_forms().map(|f| (f.to_lowercase(), t.name.clone())))
+            .map(|e| {
+                e.split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .to_lowercase()
+            })
+            .filter(|e| !e.is_empty())
             .collect();
+        let mut forms = Vec::new();
+        let mut named = Vec::new();
+        for t in &glossary.terms {
+            let name = t.name.to_lowercase();
+            if phrases.contains(&name) {
+                named.push(name);
+            } else {
+                forms.extend(t.all_forms().map(|f| (f.to_lowercase(), t.name.clone())));
+            }
+        }
+        for name in named {
+            phrases.remove(&name);
+        }
         forms.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
-        Self { forms }
+        Self {
+            forms,
+            phrases: phrases.into_iter().collect(),
+        }
     }
 
-    /// The terms used in `text` outside `taken` ranges, each with the first form written
+    /// The terms used in `text` outside the `taken` ranges and the phrases, each with the first form written
     fn uses(&self, text: &str, taken: &mut Vec<(usize, usize)>) -> Vec<(String, String)> {
         let lower = text.to_lowercase();
+        for phrase in &self.phrases {
+            taken.extend(whole_words(&lower, phrase));
+        }
         let mut out = Vec::new();
         for (form, term) in &self.forms {
-            for (at, _) in lower.match_indices(form.as_str()) {
-                let end = at + form.len();
-                let word = |i: Option<char>| i.is_some_and(|c| c.is_alphanumeric() || c == '_');
-                if word(lower.get(..at).and_then(|s| s.chars().next_back()))
-                    || word(lower.get(end..).and_then(|s| s.chars().next()))
-                    || taken.iter().any(|&(a, b)| at < b && a < end)
-                {
+            for (at, end) in whole_words(&lower, form) {
+                if taken.iter().any(|&(a, b)| at < b && a < end) {
                     continue;
                 }
                 taken.push((at, end));
@@ -172,6 +186,17 @@ impl Words {
         }
         out
     }
+}
+
+/// The byte ranges where `needle` stands in `text` as whole words
+fn whole_words<'a>(text: &'a str, needle: &'a str) -> impl Iterator<Item = (usize, usize)> + 'a {
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+    text.match_indices(needle)
+        .map(|(at, found)| (at, at + found.len()))
+        .filter(move |&(at, end)| {
+            !word(text.get(..at).and_then(|s| s.chars().next_back()))
+                && !word(text.get(end..).and_then(|s| s.chars().next()))
+        })
 }
 
 /// The `[[...]]` references in a text outside its skipped ranges: their byte ranges and the term each names
@@ -263,7 +288,7 @@ mod tests {
     #[test]
     fn longer_forms_first_and_whole_words_only() {
         let g = glossary();
-        let w = Words::new(&g, &BTreeSet::new());
+        let w = Words::new(&g, &[]);
         let mut taken = Vec::new();
         let uses = w.uses(
             "The Content hash of two pieces, a piecemeal hash.",
@@ -283,7 +308,7 @@ mod tests {
     #[test]
     fn link_text_is_not_a_use() {
         let g = glossary();
-        let w = Words::new(&g, &BTreeSet::new());
+        let w = Words::new(&g, &[]);
         let found = |text: &str| {
             let page = Page::parse("p.md", Kind::Guide, text);
             sections(&page)
@@ -303,6 +328,24 @@ mod tests {
             found("See [Pieces](pieces.md), where a piece ends.\n"),
             [("piece".to_owned(), (1, "piece".to_owned()))]
         );
+    }
+
+    #[test]
+    fn an_ignored_phrase_hides_only_its_words() {
+        let g =
+            Glossary::parse("[[term]]\nname = \"point\"\nforms = [\"points\"]\nshort = \"x\"\n")
+                .unwrap();
+        let w = Words::new(&g, &["Points  into".to_owned()]);
+        let found = |text: &str| {
+            let uses = w.uses(text, &mut Vec::new());
+            uses.into_iter().map(|(_, form)| form).collect::<Vec<_>>()
+        };
+        assert_eq!(found("the pointer points into the buffer"), [""; 0]);
+        assert_eq!(found("a point on the line"), ["point"]);
+        assert_eq!(found("it points into one of two points"), ["points"]);
+        assert_eq!(found("it points intolerably"), ["points"]);
+        let whole = Words::new(&g, &["Point".to_owned()]);
+        assert_eq!(whole.uses("a point, two points", &mut Vec::new()), []);
     }
 
     #[test]

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `glossary-terms`: `ignore` takes phrases (`points into`) whose words are no use of a term (DOCS-19).
+
 ### Fixed
 
 - `glossary-terms` no longer reads link text, so a term in a chapter title link is no use (DOCS-18).

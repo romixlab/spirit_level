@@ -6,7 +6,7 @@ The clock of a tape counts time. The term `piece` in code is not prose.
 
 ## Links
 
-The next chapters are [The clock](#resuming) and [Pieces and their content hash](#resuming).
+The next chapters are [The clock](#resuming) and [Pieces and their content hash](#resuming). Read them piece by piece.
 
 ## Resuming
 
