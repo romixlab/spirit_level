@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-11-30
+
 ### Fixed
 
 - `sentence-words`, `paragraph-sentences`: only a capitalised "No." before a number is the abbreviation (PROSE-1).
