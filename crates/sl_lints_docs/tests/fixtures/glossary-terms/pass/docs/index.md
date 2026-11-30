@@ -4,6 +4,10 @@ A tape is written in [[pieces]]. Each piece ends in its [[content hash]], which 
 
 The clock of a tape counts time. The term `piece` in code is not prose.
 
+## Links
+
+The next chapters are [The clock](#resuming) and [Pieces and their content hash](#resuming).
+
 ## Resuming
 
 After a crash the writer reopens [[the last file|piece]], and every later piece goes on from it.

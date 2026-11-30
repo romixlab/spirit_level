@@ -81,7 +81,7 @@ pub enum Item {
         text: String,
         /// 1-based line of its first text
         line: u32,
-        /// Its bold and inline code, in order
+        /// Its bold, inline code and link text
         marks: Vec<Mark>,
         /// Whether it is a list item or a paragraph inside one
         list: bool,
@@ -125,12 +125,14 @@ pub enum MarkKind {
     Strong,
     /// Inline code: `` `name` ``
     Code,
+    /// The text of a link: `[text](target)` or `<a href>`
+    Link,
 }
 
 /// A marked part of a prose item's text
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mark {
-    /// Bold or code
+    /// Bold, code or a link
     pub kind: MarkKind,
     /// Byte offset in the text where it starts
     pub start: usize,
@@ -407,8 +409,23 @@ struct Open {
     marks: Vec<Mark>,
     /// Where the bold text being read starts
     strong: Option<usize>,
+    /// Where the text of each link open around the text being read starts
+    links: Vec<usize>,
     /// Whether it is a list item or inside one
     list: bool,
+}
+
+impl Open {
+    /// Marks the text from `start` to here, when there is any
+    fn mark(&mut self, kind: MarkKind, start: usize) {
+        if self.text.len() > start {
+            self.marks.push(Mark {
+                kind,
+                start,
+                end: self.text.len(),
+            });
+        }
+    }
 }
 
 /// The builder of a page's items, fed in document order by the Markdown parser or the HTML front end
@@ -581,6 +598,7 @@ impl Walk {
             o.text.clear();
             o.marks.clear();
             o.strong = None;
+            o.links.clear();
         }
     }
 
@@ -623,15 +641,35 @@ impl Walk {
         }
     }
 
+    /// The open paragraph that takes the text being read: none in a heading, an image's text or a table
+    fn prose_open(&mut self) -> Option<&mut Open> {
+        if self.heading.is_some() || self.alt.is_some() || self.table > 0 {
+            return None;
+        }
+        self.open.last_mut()
+    }
+
+    /// The start of a link's text
+    pub(crate) fn link_start(&mut self) {
+        if let Some(o) = self.prose_open() {
+            o.links.push(o.text.len());
+        }
+    }
+
+    /// The end of a link's text: the text since its start, marked
+    pub(crate) fn link_end(&mut self) {
+        if let Some(o) = self.prose_open()
+            && let Some(start) = o.links.pop()
+        {
+            o.mark(MarkKind::Link, start);
+        }
+    }
+
     /// Inline code: its text, marked
     pub(crate) fn code(&mut self, t: &str, line: u32) {
         let start = self.open.last().map(|o| o.text.len());
         self.text(t, line);
-        if self.heading.is_none()
-            && self.alt.is_none()
-            && self.table == 0
-            && let (Some(start), Some(o)) = (start, self.open.last_mut())
-        {
+        if let (Some(start), Some(o)) = (start, self.prose_open()) {
             o.marks.push(Mark {
                 kind: MarkKind::Code,
                 start,
@@ -665,10 +703,17 @@ impl Walk {
                 "a" => {
                     if let Some(href) = attr_value(attrs, "href") {
                         self.html_link.push(href.to_owned());
+                        // an HTML block's text is not prose, so only an inline link marks any
+                        if !block {
+                            self.link_start();
+                        }
                     }
                 }
                 "/a" => {
                     self.html_link.pop();
+                    if !block {
+                        self.link_end();
+                    }
                 }
                 "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => self.html_heading += 1,
                 "/h1" | "/h2" | "/h3" | "/h4" | "/h5" | "/h6" => {
@@ -787,6 +832,7 @@ impl Walk {
                     first_line_end: None,
                     marks: Vec::new(),
                     strong: None,
+                    links: Vec::new(),
                     list,
                 });
             }
@@ -806,6 +852,7 @@ impl Walk {
                     line,
                     dest: dest_url.into_string(),
                 });
+                self.link_start();
             }
             _ => {}
         }
@@ -843,13 +890,8 @@ impl Walk {
             TagEnd::Strong => {
                 if let Some(o) = self.open.last_mut()
                     && let Some(start) = o.strong.take()
-                    && o.text.len() > start
                 {
-                    o.marks.push(Mark {
-                        kind: MarkKind::Strong,
-                        start,
-                        end: o.text.len(),
-                    });
+                    o.mark(MarkKind::Strong, start);
                 }
             }
             TagEnd::Paragraph | TagEnd::Item if self.table == 0 => {
@@ -862,6 +904,7 @@ impl Walk {
             }
             TagEnd::Link => {
                 self.link.pop();
+                self.link_end();
             }
             TagEnd::Image => {
                 if let Some((alt, line)) = self.alt.take() {
@@ -1013,7 +1056,7 @@ impl Page {
         self.marked_prose().map(|(t, l, _)| (t, l))
     }
 
-    /// The text of the prose, item by item, with its line and its bold and inline code
+    /// The text of the prose, item by item, with its line and its bold, inline code and link text
     pub fn marked_prose(&self) -> impl Iterator<Item = (&str, u32, &[Mark])> {
         self.items.iter().filter_map(|i| match i {
             Item::Prose {
@@ -1114,6 +1157,27 @@ mod tests {
                 (MarkKind::Strong, "tier"),
                 (MarkKind::Code, "level"),
                 (MarkKind::Strong, "more")
+            ]
+        );
+    }
+
+    #[test]
+    fn link_text_is_marked() {
+        let p = page(
+            "See [the `tier` page](t.md), <https://x.org> and <a href=\"y.md\">more</a> of <a name=\"z\"></a>[![ci](c.svg)](x) it.\n\n## A [head](h.md)\n\n| [cell](c.md) |\n|---|\n\n- An [item\n  across lines](i.md).\n",
+        );
+        let got: Vec<(MarkKind, &str)> = p
+            .marked_prose()
+            .flat_map(|(text, _, marks)| marks.iter().map(move |m| (m.kind, &text[m.start..m.end])))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (MarkKind::Code, "tier"),
+                (MarkKind::Link, "the tier page"),
+                (MarkKind::Link, "https://x.org"),
+                (MarkKind::Link, "more"),
+                (MarkKind::Link, "item across lines"),
             ]
         );
     }

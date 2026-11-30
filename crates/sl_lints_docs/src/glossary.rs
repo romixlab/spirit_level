@@ -4,7 +4,8 @@
 //! A reader arrives in any section, from search or a link, and finds the card of each term where the section
 //! first uses it. Marking every occurrence would underline half of every page, so one mark per section is the rule.
 //! The words are matched without regard to sense: "blocks the thread" reads as the term "block", which is why the
-//! finding is an estimate and the lint's `ignore` list takes terms that are also everyday words.
+//! finding is an estimate and the lint's `ignore` list takes terms that are also everyday words. Inline code and the
+//! text of links are not read: no mark can go inside them.
 
 use crate::GLOSSARY_TERMS;
 use sl_analysis::Context;
@@ -97,8 +98,8 @@ struct Section<'a> {
 struct Para<'a> {
     text: &'a str,
     line: u32,
-    /// The byte ranges of its inline code
-    code: Vec<(usize, usize)>,
+    /// The byte ranges not read as prose: its inline code and link text
+    skipped: Vec<(usize, usize)>,
 }
 
 fn sections(page: &Page) -> Vec<Section<'_>> {
@@ -115,16 +116,16 @@ fn sections(page: &Page) -> Vec<Section<'_>> {
             Item::Prose {
                 text, line, marks, ..
             } => {
-                let code = marks
+                let skipped = marks
                     .iter()
-                    .filter(|m| m.kind == MarkKind::Code)
+                    .filter(|m| matches!(m.kind, MarkKind::Code | MarkKind::Link))
                     .map(|m| (m.start, m.end))
                     .collect();
                 if let Some(s) = out.last_mut() {
                     s.prose.push(Para {
                         text,
                         line: *line,
-                        code,
+                        skipped,
                     });
                 }
             }
@@ -173,10 +174,10 @@ impl Words {
     }
 }
 
-/// The `[[...]]` references in a text outside inline code: their byte ranges and the term each names
+/// The `[[...]]` references in a text outside its skipped ranges: their byte ranges and the term each names
 fn references(
     text: &str,
-    code: &[(usize, usize)],
+    skipped: &[(usize, usize)],
     glossary: &Glossary,
 ) -> Vec<(usize, usize, Option<String>)> {
     let mut out = Vec::new();
@@ -194,7 +195,7 @@ fn references(
             break;
         };
         let end = close + 2;
-        if !code.iter().any(|&(a, b)| open < b && a < end) {
+        if !skipped.iter().any(|&(a, b)| open < b && a < end) {
             let inner = text.get(open + 2..close).unwrap_or("");
             let name = inner.rsplit('|').next().unwrap_or(inner);
             out.push((open, end, glossary.find(name).map(|t| t.name.clone())));
@@ -204,23 +205,29 @@ fn references(
     out
 }
 
-fn check(cx: &Context<'_>, page: &Page, section: &Section<'_>, glossary: &Glossary, words: &Words) {
+/// The terms a section uses and never marks: each with the line and the form of its first use
+fn unmarked(
+    section: &Section<'_>,
+    glossary: &Glossary,
+    words: &Words,
+) -> BTreeMap<String, (u32, String)> {
     let mut marked = BTreeSet::new();
-    // the first unmarked use of each term: its line and the form written
-    let mut unmarked: BTreeMap<String, (u32, String)> = BTreeMap::new();
+    let mut unmarked = BTreeMap::new();
     for p in &section.prose {
-        let refs = references(p.text, &p.code, glossary);
+        let refs = references(p.text, &p.skipped, glossary);
         marked.extend(refs.iter().filter_map(|r| r.2.clone()));
-        let mut taken: Vec<(usize, usize)> = p.code.clone();
+        let mut taken: Vec<(usize, usize)> = p.skipped.clone();
         taken.extend(refs.iter().map(|&(a, b, _)| (a, b)));
         for (term, form) in words.uses(p.text, &mut taken) {
             unmarked.entry(term).or_insert((p.line, form));
         }
     }
-    for (term, (line, form)) in unmarked {
-        if marked.contains(&term) {
-            continue;
-        }
+    unmarked.retain(|term, _| !marked.contains(term));
+    unmarked
+}
+
+fn check(cx: &Context<'_>, page: &Page, section: &Section<'_>, glossary: &Glossary, words: &Words) {
+    for (term, (line, form)) in unmarked(section, glossary, words) {
         let at = if section.heading.is_empty() {
             "before the first heading".to_owned()
         } else {
@@ -244,6 +251,7 @@ fn check(cx: &Context<'_>, page: &Page, section: &Section<'_>, glossary: &Glossa
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sl_docs::page::Kind;
 
     fn glossary() -> Glossary {
         Glossary::parse(
@@ -269,6 +277,31 @@ mod tests {
                 ("piece", "pieces"),
                 ("hash", "hash")
             ]
+        );
+    }
+
+    #[test]
+    fn link_text_is_not_a_use() {
+        let g = glossary();
+        let w = Words::new(&g, &BTreeSet::new());
+        let found = |text: &str| {
+            let page = Page::parse("p.md", Kind::Guide, text);
+            sections(&page)
+                .iter()
+                .flat_map(|s| unmarked(s, &g, &w))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            found("See [Pieces](pieces.md) and [the hash](#hash).\n"),
+            []
+        );
+        assert_eq!(
+            found("See [Pieces](pieces.md).\n\nEach piece ends.\n"),
+            [("piece".to_owned(), (3, "piece".to_owned()))]
+        );
+        assert_eq!(
+            found("See [Pieces](pieces.md), where a piece ends.\n"),
+            [("piece".to_owned(), (1, "piece".to_owned()))]
         );
     }
 

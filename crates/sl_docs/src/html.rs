@@ -85,6 +85,8 @@ enum Role {
     Strong,
     /// Inline code
     Code,
+    /// A link whose text is read
+    Link,
     /// A figure of images: its text is not prose, its images count
     Figure,
     /// An element whose text is not prose
@@ -268,11 +270,18 @@ impl Front<'_> {
             self.role(tag, &classes, attr("data-lang"), attr("data"), line)
         };
         let lang = language(&classes, attr("data-lang"));
+        let href = if tag == "a" { attr("href") } else { None };
+        let role = if role == Role::Plain && reading && href.is_some() {
+            self.w.link_start();
+            Role::Link
+        } else {
+            role
+        };
         self.stack.push(Node {
             tag: tag.to_owned(),
             role,
             lang,
-            href: if tag == "a" { attr("href") } else { None },
+            href,
         });
     }
 
@@ -429,6 +438,7 @@ impl Front<'_> {
                     .end(TagEnd::Heading(pulldown_cmark::HeadingLevel::H1), line),
                 Role::Pre => self.w.end(TagEnd::CodeBlock, line),
                 Role::Strong => self.w.end(TagEnd::Strong, line),
+                Role::Link => self.w.link_end(),
                 _ => {}
             }
         }
@@ -528,7 +538,7 @@ pub fn parse(rel: impl Into<String>, kind: Kind, html: &str, m: Markup<'_>) -> O
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::page::Item;
+    use crate::page::{Item, MarkKind};
 
     const PAGE: &str = r##"<!doctype html>
 <html lang="en">
@@ -633,6 +643,9 @@ fn b() {}
         assert_eq!(&text[marks[0].start..marks[0].end], "three");
         let (text, _, marks) = p.marked_prose().nth(1).expect("prose");
         assert_eq!(&text[marks[0].start..marks[0].end], "seven");
+        let (text, _, marks) = p.marked_prose().nth(3).expect("prose");
+        assert_eq!(marks[0].kind, MarkKind::Link);
+        assert_eq!(&text[marks[0].start..marks[0].end], "ten");
     }
 
     #[test]

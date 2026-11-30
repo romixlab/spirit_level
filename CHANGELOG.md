@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `glossary-terms` no longer reads link text, so a term in a chapter title link is no use (DOCS-18).
+
 ## [0.9.1] - 2026-11-25
 
 ### Changed
