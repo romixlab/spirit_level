@@ -5,6 +5,7 @@
 ### Fixed
 
 - `sentence-words`, `paragraph-sentences`: a number or unit ends a sentence before a capital letter (PROSE-1).
+- A `--8<--` snippet include line is no text for docs lints, at any indentation (DOCS-14).
 
 ## [0.10.0] - 2026-11-30
 

@@ -1,5 +1,7 @@
-//! Text helpers: masking what is quoted or code, matching phrases on word boundaries, emoji. Words and sentences
-//! come from `sl_docs::text`.
+//! Text helpers: masking what is quoted or code, matching phrases on word boundaries, emoji. Words and
+//! sentences come from `sl_docs::text`.
+
+use sl_docs::dialect::Snippets;
 
 /// The line with inline code (`` `x` ``), quoted text ("x", “x”) and link targets (`](x)`) replaced by spaces:
 /// a phrase there is mentioned, not used. Byte offsets and so columns stay where they were
@@ -53,36 +55,44 @@ fn push_blank(out: &mut String, s: &str) {
     out.extend(std::iter::repeat_n(' ', s.len()));
 }
 
-/// The lines of a Markdown text with fenced code blocks emptied and the rest [`mask`]ed, numbered from 1
-pub fn markdown_lines(text: &str) -> Vec<(u32, String)> {
-    markdown_lines_with(text, mask)
-}
-
-/// Like [`markdown_lines`], but with [`mask_keep_links`] instead of [`mask`]: fenced code blocks still empty
-pub fn markdown_lines_keep_links(text: &str) -> Vec<(u32, String)> {
-    markdown_lines_with(text, mask_keep_links)
-}
-
-fn markdown_lines_with(text: &str, mask_line: impl Fn(&str) -> String) -> Vec<(u32, String)> {
+/// A Markdown text with the lines of its fenced code blocks and snippet includes emptied
+pub fn prose_source(text: &str) -> String {
     let mut fence: Option<&str> = None;
-    let mut out = Vec::new();
-    for (i, l) in text.lines().enumerate() {
+    let mut snippets = Snippets::default();
+    let mut out = String::with_capacity(text.len());
+    for l in text.lines() {
         let t = l.trim_start();
         let marker = ["```", "~~~"].into_iter().find(|m| t.starts_with(m));
-        match (fence, marker) {
+        let hidden = match (fence, marker) {
             (None, Some(m)) => {
                 fence = Some(m);
-                out.push((i as u32 + 1, String::new()));
+                true
             }
             (Some(f), Some(m)) if f == m => {
                 fence = None;
-                out.push((i as u32 + 1, String::new()));
+                true
             }
-            (Some(_), _) => out.push((i as u32 + 1, String::new())),
-            (None, None) => out.push((i as u32 + 1, mask_line(l))),
+            (Some(_), _) => true,
+            (None, None) => snippets.includes(l),
+        };
+        if !hidden {
+            out.push_str(l);
         }
+        out.push('\n');
     }
     out
+}
+
+/// The lines of a Markdown text as [`prose_source`] gives them, [`mask`]ed and numbered from 1
+pub fn markdown_lines(text: &str) -> Vec<(u32, String)> {
+    (1..).zip(prose_source(text).lines().map(mask)).collect()
+}
+
+/// Like [`markdown_lines`], but with [`mask_keep_links`] instead of [`mask`]
+pub fn markdown_lines_keep_links(text: &str) -> Vec<(u32, String)> {
+    (1..)
+        .zip(prose_source(text).lines().map(mask_keep_links))
+        .collect()
 }
 
 /// Byte offsets of every occurrence of `phrase` in `text`, case-insensitive (ASCII), standing as whole words:
@@ -164,6 +174,8 @@ mod tests {
         let md = markdown_lines("text\n```\nlet me\n```\nmore\n");
         assert_eq!(md[2], (3, String::new()));
         assert_eq!(md[4], (5, "more".into()));
+        let md = markdown_lines("a\n    --8<-- \"b.md\"\nc\n");
+        assert_eq!(md[1], (2, String::new()));
         assert_eq!(
             mask_keep_links("[docs](https://x/?utm_source=y) \"note that\""),
             format!("[docs](https://x/?utm_source=y) {}", " ".repeat(11))

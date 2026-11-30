@@ -6,6 +6,8 @@ Paragraphs and list items of the Markdown files in `files` are split into senten
 
 A dot ends no sentence after an abbreviation such as `e.g.` or an initial such as `J. Smith`. After a number or a single letter, such as the unit in `0.01 K.`, it ends one only before a capital letter.
 
+A snippet include (`--8<-- "file"`) is no text.
+
 ## How to fix
 
 Split it. Cut what changes nothing for the reader. Make several facts a list.

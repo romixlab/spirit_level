@@ -11,3 +11,9 @@ The next chapters are [The clock](#resuming) and [Pieces and their content hash]
 ## Resuming
 
 After a crash the writer reopens [[the last file|piece]], and every later piece goes on from it.
+
+## The recorded exchange
+
+??? example "A resumed write"
+
+    --8<-- "transcripts/2C-PIECE-STEP.md"

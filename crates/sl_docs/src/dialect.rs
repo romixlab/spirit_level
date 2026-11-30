@@ -3,6 +3,8 @@
 //!
 //! [`blocks`] finds them and gives back the text with each marker line blanked and each body dedented, so a
 //! `CommonMark` parser reads the body as Markdown instead of an indented code block. Line numbers stay as they were.
+//!
+//! [`Snippets`] finds the lines that include a file (`pymdownx.snippets`), which are no prose of the page.
 
 /// What a marker line opens
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,7 +70,42 @@ fn marker(line: &str) -> Option<BlockKind> {
     (line.starts_with("=== \"") || line.starts_with("===+ \"")).then_some(BlockKind::Tab)
 }
 
-/// The admonitions and tabs of a page, and its text with the markers blanked and the bodies dedented
+/// What follows the `--8<--` marker of a line that starts with one, dashes of any number
+fn snippet_rest(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix('-')?.trim_start_matches('-');
+    let rest = rest.strip_prefix("8<-")?;
+    Some(rest.trim_start_matches('-'))
+}
+
+/// The `pymdownx.snippets` include lines of a page, read line by line outside fenced code.
+///
+/// An include is `--8<-- "file"` on a line of its own, at any indentation, or a block of file names between two
+/// `--8<--` lines. An escaped `;--8<--` is text.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Snippets {
+    block: bool,
+}
+
+impl Snippets {
+    /// Whether the line belongs to an include and so is no text of the page
+    pub fn includes(&mut self, line: &str) -> bool {
+        let Some(rest) = snippet_rest(line.trim()) else {
+            return self.block;
+        };
+        if rest.is_empty() {
+            self.block = !self.block;
+            return true;
+        }
+        let path = rest.trim_start();
+        let quoted = ['"', '\'']
+            .into_iter()
+            .any(|q| path.len() > 2 && path.starts_with(q) && path.ends_with(q));
+        self.block || (quoted && path.len() < rest.len())
+    }
+}
+
+/// The admonitions and tabs of a page, and its text with the markers and include lines blanked and the bodies
+/// dedented
 pub fn blocks(text: &str) -> (String, Vec<Block>) {
     let lines: Vec<&str> = text.lines().collect();
     let mut out = String::with_capacity(text.len());
@@ -76,6 +113,7 @@ pub fn blocks(text: &str) -> (String, Vec<Block>) {
     // the body indent of each open block, innermost last
     let mut open: Vec<usize> = Vec::new();
     let mut fence: Option<&str> = None;
+    let mut snippets = Snippets::default();
     for (i, raw) in lines.iter().enumerate() {
         if raw.trim().is_empty() {
             out.push('\n');
@@ -94,6 +132,10 @@ pub fn blocks(text: &str) -> (String, Vec<Block>) {
                 fence = None;
             }
             _ => {}
+        }
+        if fence.is_none() && snippets.includes(t) {
+            out.push('\n');
+            continue;
         }
         if fence.is_none()
             && let Some(kind) = marker(t)
@@ -144,6 +186,21 @@ mod tests {
         assert_eq!(b[1].kind, BlockKind::Admonition("tip".into()));
         assert!(t.contains("\n!!! not a marker\n"), "{t}");
         assert!(t.contains("\nDeep.\n"), "{t}");
+    }
+
+    #[test]
+    fn include_lines_are_no_text() {
+        let src = "??? example\n\n    --8<-- \"t/2C-APP-STEP.md\"\n\n- item\n\n    -8<- 'a.md'\n\n--8<--\nb.md\n\nc.md:2:4\n--8<--\n\nAfter.\n";
+        let (t, _) = blocks(src);
+        let kept: Vec<&str> = t.lines().filter(|l| !l.is_empty()).collect();
+        assert_eq!(kept, ["- item", "After."]);
+        assert_eq!(t.lines().count(), src.lines().count());
+    }
+
+    #[test]
+    fn what_only_looks_like_an_include_stays() {
+        let src = ";--8<-- \"a.md\"\n\n```\n--8<-- \"in code\"\n```\n\nSee --8<-- \"a.md\"\n\n--8<-- and more\n\n---\n";
+        assert_eq!(blocks(src).0, src);
     }
 
     #[test]
