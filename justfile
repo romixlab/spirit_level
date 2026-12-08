@@ -9,7 +9,7 @@ default:
     @just --list
 
 # The tests. `just test`: all of them. `just test --changed`: only the crates changed against main and their
-# dependents (through tpm when installed, otherwise the full suite)
+# dependents (through changedtests)
 test *flags:
     {{ if flags == "--changed" { "changedtests run" } else { just_executable() + " test-all" } }}
 
