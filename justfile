@@ -68,7 +68,7 @@ docs-assets:
 # Build with the deploy profile and put spl on PATH
 install:
     cargo build --profile deploy --locked -p spirit_level_cli
-    if command -v tpm >/dev/null; then tpm install target/deploy/spl; else cargo install --locked --path crates/spirit_level_cli; fi
+    if command -v binkeep >/dev/null; then binkeep list put spirit_level "$PWD/deploy/binkeep.toml" && binkeep install spl "$PWD/target/deploy"; else cargo install --locked --path crates/spirit_level_cli; fi
 
 # For `tpm dist build` on a build node: spl, static musl (no glibc skew between the build node and a target)
 dist out:

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `just install` puts spl on PATH through binkeep when it is installed (`deploy/binkeep.toml`), else `cargo install`.
+
 ## [0.10.2] - 2026-11-30
 
 ### Fixed

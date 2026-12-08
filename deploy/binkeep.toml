@@ -1,0 +1,7 @@
+# spl's binkeep set, in a user's scope: `just install` puts this file as the drop-in spirit_level.toml
+# (`binkeep list put spirit_level`) and installs the set from target/deploy. No --self-check yet, so binkeep's
+# check runs `--version`.
+
+[[set.spl.bin]]
+name = "spl"
+kind = "cli"
