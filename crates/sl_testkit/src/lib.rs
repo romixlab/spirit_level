@@ -288,11 +288,11 @@ fn run_case(
     result
 }
 
-/// A wanted finding: where, a part of the message, the confidence
-type Want = (String, Option<String>, Confidence);
+/// A wanted finding: where, a part of the message, the confidence, the last line of its primary span
+type Want = (String, Option<String>, Confidence, Option<u32>);
 
-/// A finding of the run: where, the message, the confidence
-type Got = (String, String, Confidence);
+/// A finding of the run: where, the message, the confidence, the last line of its primary span
+type Got = (String, String, Confidence, u32);
 
 /// Runs a case's project: Ok(None) when it matches, Ok(Some(reason)) when it was skipped
 fn run_project(analysis: &dyn Analysis, c: &Case<'_>) -> Result<Option<String>, String> {
@@ -358,7 +358,8 @@ fn run_project(analysis: &dyn Analysis, c: &Case<'_>) -> Result<Option<String>, 
                     }
                 },
             );
-            (at, d.message.clone(), d.confidence)
+            let to = d.primary().map_or(0, sl_core::Span::last_line);
+            (at, d.message.clone(), d.confidence, to)
         })
         .collect();
     let want = wanted(expect)?;
@@ -400,7 +401,7 @@ fn case_config(c: &Case<'_>, env: &Env<'_>) -> Result<Config, String> {
     })
 }
 
-/// The `[[finding]]`s of expect.toml: where, a part of the message, the confidence
+/// The `[[finding]]`s of expect.toml: where, a part of the message, the confidence, the last line
 fn wanted(expect: &toml_edit::DocumentMut) -> Result<Vec<Want>, String> {
     let mut want: Vec<Want> = Vec::new();
     if let Some(arr) = expect.get("finding").and_then(|f| f.as_array_of_tables()) {
@@ -420,7 +421,15 @@ fn wanted(expect: &toml_edit::DocumentMut) -> Result<Vec<Want>, String> {
                 Some("candidate") => Confidence::Candidate,
                 Some(c) => return Err(format!("expect.toml: unknown confidence {c:?}")),
             };
-            want.push((at, contains, confidence));
+            let to = match t.get("to") {
+                None => None,
+                Some(v) => Some(
+                    v.as_integer()
+                        .and_then(|n| u32::try_from(n).ok())
+                        .ok_or_else(|| format!("expect.toml: `to` is not a line number: {v}"))?,
+                ),
+            };
+            want.push((at, contains, confidence, to));
         }
     }
     Ok(want)
@@ -449,18 +458,23 @@ fn bless(c: &Case<'_>, want: &[Want], got: &[Got]) -> Result<(), String> {
         }
     }
     let mut findings = toml_edit::ArrayOfTables::new();
-    for (at, m, conf) in got {
-        // a place and a `contains` written by hand stay while the finding still matches them
-        let kept = want.iter().find(|(a, w, _)| {
-            same_place(a, at) && w.as_ref().is_none_or(|w| m.contains(w.as_str()))
+    for (at, m, conf, last) in got {
+        // a place, a `contains` and a `to` written by hand stay while the finding still matches them
+        let kept = want.iter().find(|(a, w, _, to)| {
+            same_place(a, at)
+                && w.as_ref().is_none_or(|w| m.contains(w.as_str()))
+                && to.is_none_or(|t| t == *last)
         });
         let mut t = toml_edit::Table::new();
         t.insert(
             "at",
-            toml_edit::value(kept.map_or(at.as_str(), |(a, _, _)| a.as_str())),
+            toml_edit::value(kept.map_or(at.as_str(), |(a, _, _, _)| a.as_str())),
         );
-        if let Some(w) = kept.and_then(|(_, w, _)| w.as_ref()) {
+        if let Some(w) = kept.and_then(|(_, w, _, _)| w.as_ref()) {
             t.insert("contains", toml_edit::value(w.as_str()));
+        }
+        if let Some(to) = kept.and_then(|(_, _, _, to)| *to) {
+            t.insert("to", toml_edit::value(i64::from(to)));
         }
         match conf {
             Confidence::Certain => {}
@@ -495,25 +509,29 @@ fn same_place(want: &str, got: &str) -> bool {
 fn compare(want: &[Want], got: Vec<Got>) -> Result<(), String> {
     let mut diff = Vec::new();
     let mut left = got;
-    for (at, contains, confidence) in want {
-        match left.iter().position(|(g, m, c)| {
+    for (at, contains, confidence, to) in want {
+        match left.iter().position(|(g, m, c, last)| {
             same_place(at, g)
                 && c == confidence
                 && contains.as_ref().is_none_or(|w| m.contains(w.as_str()))
+                && to.is_none_or(|t| t == *last)
         }) {
             Some(i) => {
                 left.remove(i);
             }
             None => diff.push(format!(
-                "missing {confidence:?} finding at {at}{}",
+                "missing {confidence:?} finding at {at}{}{}",
+                to.map_or(String::new(), |t| format!(" to line {t}")),
                 contains
                     .as_ref()
                     .map_or(String::new(), |c| format!(" containing {c:?}"))
             )),
         }
     }
-    for (at, m, c) in left {
-        diff.push(format!("unexpected {c:?} finding at {at}: {m}"));
+    for (at, m, c, last) in left {
+        diff.push(format!(
+            "unexpected {c:?} finding at {at} to line {last}: {m}"
+        ));
     }
     if diff.is_empty() {
         Ok(())
@@ -713,6 +731,31 @@ mod tests {
     }
 
     #[test]
+    fn to_names_the_last_line_of_the_primary_span() {
+        let expect: toml_edit::DocumentMut = "[[finding]]\nat = \"README.md:3\"\nto = 4\n"
+            .parse()
+            .unwrap();
+        let want = wanted(&expect).unwrap();
+        let got = |last| {
+            vec![(
+                "README.md:3".to_owned(),
+                "a sentence".to_owned(),
+                Confidence::Certain,
+                last,
+            )]
+        };
+        assert!(compare(&want, got(4)).is_ok());
+        let e = compare(&want, got(3)).unwrap_err();
+        assert!(
+            e.contains("missing Certain finding at README.md:3 to line 4"),
+            "{e}"
+        );
+        let bad: toml_edit::DocumentMut =
+            "[[finding]]\nat = \"a:1\"\nto = \"x\"\n".parse().unwrap();
+        assert!(wanted(&bad).is_err());
+    }
+
+    #[test]
     fn bless_leaves_a_case_with_a_params_table_untouched_when_findings_still_match() {
         let dir =
             std::env::temp_dir().join(format!("sl_testkit_bless_same_{}", std::process::id()));
@@ -726,6 +769,7 @@ mod tests {
             "src/lib.rs:3".to_owned(),
             "a message".to_owned(),
             Confidence::Certain,
+            3,
         )];
         bless(&c, &want, &got).expect("bless");
         assert_eq!(
@@ -751,6 +795,7 @@ mod tests {
             "src/lib.rs:7".to_owned(),
             "a message".to_owned(),
             Confidence::Certain,
+            7,
         )];
         bless(&c, &want, &got).expect("bless");
         let after = std::fs::read_to_string(&path).unwrap();

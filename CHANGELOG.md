@@ -5,6 +5,7 @@
 ### Added
 
 - Map key `test` on a layer: its crates count as test code for every lint that skips test code (GRAPH-7).
+- Fixtures: `to = N` in a `[[finding]]` checks the last line of the finding's primary span (TESTKIT-2).
 
 ### Changed
 

@@ -14,6 +14,7 @@ params = { warn-above = 10 }
 at = "src/lib.rs:3"          # the primary place, file:line relative to the case
 contains = "RefCell"         # optional: a piece of the message
 confidence = "estimate"      # optional: estimate or candidate; absent means certain
+to = 5                       # optional: the last line of the primary span
 ```
 
 `pass/` expects no finding. A case may bring its own `spirit_level.toml` (for a crate map); then that file is the configuration and `params` is not used. `check(&ANALYSIS, "tests/fixtures")` runs every case with only that lint enabled at `deny` and today fixed at 2026-11-13, and fails with a list of every difference. It also fails when a lint of the analysis has no `pass` and `fail` case.

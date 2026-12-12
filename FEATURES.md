@@ -193,3 +193,4 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 ## TESTKIT - the golden fixture harness
 
 - ✅ `TESTKIT-1` `BLESS=1` rewrites only the fixture cases whose findings changed; an untouched case, including a `[params]` table, round-trips byte for byte (`sl_testkit::bless`).
+- ✅ `TESTKIT-2` `finding-end-line`: `to = N` in a fixture's `[[finding]]` checks the last line of its primary span.
