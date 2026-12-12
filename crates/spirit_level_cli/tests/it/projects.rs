@@ -498,3 +498,65 @@ fn baseline_knows_old_findings_and_fails_new_ones() {
         "{report}"
     );
 }
+
+/// Each finding of a report as `level item`
+fn levels(report: &serde_json::Value) -> Vec<String> {
+    let mut v: Vec<String> = report["diagnostics"]
+        .as_array()
+        .expect("a report has diagnostics")
+        .iter()
+        .map(|d| {
+            format!(
+                "{} {}",
+                d["level"].as_str().unwrap_or("?"),
+                d["item"].as_str().unwrap_or("?")
+            )
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn time_in_a_plain_number_fails_every_size_tier() {
+    let p = copy("time_core", "time_core");
+    let lib = p.join("src/lib.rs");
+    let plain = std::fs::read_to_string(&lib).expect("read lib.rs");
+    let args = [
+        "check",
+        "--format",
+        "json",
+        "--only",
+        "exact-units-quantity",
+    ];
+    for tier in ["small", "small-workspace", "medium", "big"] {
+        std::fs::write(
+            p.join("spirit_level.toml"),
+            format!("extends = \"{tier}\"\n"),
+        )
+        .expect("write the config");
+        std::fs::write(&lib, &plain).expect("write lib.rs");
+        let (code, report, err) = spl(&p, &args);
+        assert_eq!(code, 1, "{tier}: {err}{report}");
+        assert_eq!(
+            levels(&report),
+            [
+                "deny time_core:src/lib.rs:Flash::timeout_ms",
+                "warn time_core:src/lib.rs:Flash::flash_kib",
+            ],
+            "{tier}"
+        );
+        std::fs::write(
+            &lib,
+            plain.replace("timeout_ms: u32", "timeout: core::time::Duration"),
+        )
+        .expect("write lib.rs");
+        let (code, report, err) = spl(&p, &args);
+        assert_eq!(code, 0, "{tier}: {err}{report}");
+        assert_eq!(
+            levels(&report),
+            ["warn time_core:src/lib.rs:Flash::flash_kib"],
+            "{tier}"
+        );
+    }
+}

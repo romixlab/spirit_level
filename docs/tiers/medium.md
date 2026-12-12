@@ -33,7 +33,7 @@ Use it with `extends = "medium"` in `spirit_level.toml`.
 | [C0027](../lints/C0027.md) | cli-version-line | `warn` | the SHA and commit time say which build runs; older CLIs print other formats | [cli](sets.md#cli) |
 | [C0029](../lints/C0029.md) | cli-standard-flags | `warn` | short flags are habits across tools; a different meaning turns a habit into a mistake | [cli](sets.md#cli) |
 | [C0032](../lints/C0032.md) | float-partial-cmp-unwrap | `warn` | partial_cmp(..).unwrap() panics on the first NaN; total_cmp orders every float | [panics](sets.md#panics) |
-| [C0033](../lints/C0033.md) | exact-units-quantity | `warn` | a unit in a name is checked by no one; in the type the compiler checks every use. Names only, so a warning | [units](sets.md#units) |
+| [C0033](../lints/C0033.md) | exact-units-quantity | `deny` | a unit in a name is checked by no one; in the type the compiler checks every use. Time fails the run: `core::time::Duration` types it without a dependency. Other quantities warn | [units](sets.md#units) |
 | [C0035](../lints/C0035.md) | exact-units-bounds | `warn` | a range the code enforces belongs in the type, where every value is checked when it is made | [units](sets.md#units) |
 | [C0037](../lints/C0037.md) | cli-secret-flags | `warn` | a candidate: a flag's name is a guess at its purpose, so a human reads each hit; the shell history and the process list both see a value passed on the command line | [cli](sets.md#cli) |
 | [C0038](../lints/C0038.md) | cli-no-abbreviations | `deny` | clap defaults to exact subcommand names for free; turning inference on is a choice, not an accident | [medium](medium.md) |

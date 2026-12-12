@@ -222,6 +222,7 @@ impl<'a> Bodies<'a> {
             message,
             help,
             confidence: Confidence::Estimate,
+            capped: false,
         });
     }
 

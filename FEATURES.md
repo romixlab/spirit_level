@@ -114,6 +114,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CODE-11` exact_units lints (`sl_lints_units`): `exact-units-quantity` and `exact-units-bounds` from small, `exact-units-plain-number` in `units-strict`, `exact-units-in-bodies` in `units-paranoid`; `unit-suffix` only where the quantity lint is off.
 - ✅ `CODE-12` `cli-no-abbreviations`: a CLI's unique-prefix abbreviation of a subcommand (clap's `infer_subcommands`) runs that subcommand.
 - ✅ `CODE-14` `exact-units-quantity` reads names precisely: a byte buffer is no quantity, `X_per_Y` is a rate, `X_from_Y` a conversion factor, a point in time gets a point type of `exact_units::origins`, time help names `core::time::Duration` (only it in a published crate).
+- ✅ `CODE-15` Time core at deny: `exact-units-quantity` parameter `core` caps other words at warn; every size tier denies time; names that repeat their type's unit are reported; the book page on units.
 - ✅ `CODE-13` `cls-3`: a `service` module holds no call that panics in release, `assert!` included; `panic-in-library` checks library code in every tier, firmware too.
 - ✅ `CODE-6` `command-registry`: a CLI past a size parameter registers commands per module, not in one central Subcommand enum (estimate).
 - ✅ `CODE-5` `build-script-clock`: build.rs reads no clock and finds git through the real git dir, so worktree builds stay clean.

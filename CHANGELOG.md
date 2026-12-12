@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `exact-units-quantity` parameter `core`: findings on other words report at warn at most (CODE-15).
+- `exact-units-quantity` knows the unit `usec` (CODE-15).
+- `exact-units-quantity` reports a typed value whose name repeats its unit, `timeout_ms: Millis<u32>` (CODE-15).
+
+### Changed
+
+- Size tiers: `exact-units-quantity` denies time units and words; other quantities still warn (CODE-15).
+
 ## [0.13.0] - 2026-12-12
 
 ### Added

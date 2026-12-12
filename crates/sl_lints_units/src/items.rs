@@ -14,6 +14,21 @@ const NUMERIC: &[&str] = &[
     "f64",
 ];
 
+/// The `exact_units` types that hold a unit besides its aliases
+const UNIT_TYPES: &[&str] = &[
+    "Fixed",
+    "Point",
+    "Count",
+    "Index",
+    "IndexFrom1",
+    "Seq",
+    "Q15",
+    "Q31",
+];
+
+/// The first words of a function that converts to the unit its name ends in (`as_millis`, `to_secs`)
+const CONVERSIONS: &[&str] = &["as", "to", "into", "from", "in"];
+
 /// `exact_units`' aliases written out, so bounds can be added to them
 const ALIASES: &[(&str, &str)] = &[
     ("Nanos", "Fixed<Second, Nano, T>"),
@@ -38,6 +53,7 @@ const ALIASES: &[(&str, &str)] = &[
 pub(crate) fn tidy(ty: &syn::Type) -> String {
     ty.to_token_stream()
         .to_string()
+        .replace(" :: ", "::")
         .replace(" <", "<")
         .replace("< ", "<")
         .replace(" >", ">")
@@ -150,6 +166,8 @@ pub(crate) struct Items<'a> {
     reach: Reach,
     /// The struct, enum, impl or function the walk is in
     owner: Vec<String>,
+    /// The struct or enum the walk is in derives a serde trait
+    serde: bool,
     pub found: Vec<Found>,
 }
 
@@ -169,6 +187,7 @@ impl<'a> Items<'a> {
             ev,
             reach,
             owner: Vec::new(),
+            serde: false,
             found: Vec::new(),
         }
     }
@@ -195,9 +214,92 @@ impl<'a> Items<'a> {
     fn decl(&mut self, d: &Decl<'_>) {
         if let Some(storage) = numeric(d.ty) {
             self.plain_number(d, &storage);
-        } else if let syn::Type::Path(p) = d.ty {
+            return;
+        }
+        self.repeated(d);
+        if let syn::Type::Path(p) = d.ty {
             self.typed(d, p);
         }
+    }
+
+    /// How a serialized field keeps the name a file or message fixes, when the Rust name changes
+    fn serde_note(&self, d: &Decl<'_>) -> String {
+        if d.what == "field" && self.serde {
+            format!(
+                ", with `#[serde(rename = \"{}\")]` where a file or message fixes the name",
+                d.name
+            )
+        } else {
+            String::new()
+        }
+    }
+
+    /// Whether the type holds a unit: an `exact_units` type or a time span type, inside an `Option`, a `Vec`, an
+    /// array, a slice or a reference
+    fn unit_type(&self, ty: &syn::Type) -> bool {
+        match ty {
+            syn::Type::Path(p) if p.qself.is_none() => {
+                let Some(seg) = p.path.segments.last() else {
+                    return false;
+                };
+                let head = seg.ident.to_string();
+                let args = type_args(p);
+                let alias = |h: &str| self.tables.unbounded.iter().any(|u| u == h);
+                match head.as_str() {
+                    "Option" | "Vec" => args.first().is_some_and(|t| self.unit_type(t)),
+                    h if UNIT_TYPES.contains(&h) => true,
+                    h if self.tables.durations.iter().any(|d| d == h) => true,
+                    // an alias takes its storage; `Bytes` alone is the bytes crate's buffer
+                    h => {
+                        args.len() == 1
+                            && (alias(h)
+                                || ["Unix", "Device"]
+                                    .iter()
+                                    .any(|o| h.strip_prefix(o).is_some_and(alias)))
+                    }
+                }
+            }
+            syn::Type::Array(a) => self.unit_type(&a.elem),
+            syn::Type::Slice(s) => self.unit_type(&s.elem),
+            syn::Type::Reference(r) => self.unit_type(&r.elem),
+            syn::Type::Paren(p) => self.unit_type(&p.elem),
+            _ => false,
+        }
+    }
+
+    /// A value of a type that holds its unit, under a name that repeats it (`timeout_ms: Millis<u32>`); a
+    /// conversion (`fn as_millis() -> Millis<u64>`) names the unit it converts to
+    fn repeated(&mut self, d: &Decl<'_>) {
+        let t = self.tables;
+        if !self.cx.enabled(QUANTITY) || !self.unit_type(d.ty) {
+            return;
+        }
+        let Some((word, _)) = t.unit(d.name) else {
+            return;
+        };
+        let Some(rest) = without_word(d.name, &word) else {
+            return;
+        };
+        if d.what == "result of" && CONVERSIONS.contains(&rest.to_ascii_lowercase().as_str()) {
+            return;
+        }
+        self.found.push(Found {
+            lint: QUANTITY,
+            range: range(d.ty),
+            item: self.item(d.name),
+            message: format!(
+                "{} `{}` is a `{}`, and its name repeats the unit `{word}`",
+                d.what,
+                d.name,
+                tidy(d.ty)
+            ),
+            help: format!(
+                "name it `{rest}`: the type holds the unit, and a name that repeats it is wrong once the type changes{}",
+                self.serde_note(d)
+            ),
+            confidence: Confidence::Estimate,
+            capped: !t.in_core(&word),
+        });
     }
 
     /// A plain number: a unit word ends the name, else a word of a position or count, else a quantity word; a
@@ -226,7 +328,12 @@ impl<'a> Items<'a> {
         let point = if time { t.point(d.name) } else { None };
         let rename = without_word(d.name, &word)
             .filter(|_| kind == "unit")
-            .map(|n| format!("; the unit then lives in the type, so the name can drop it: `{n}`"))
+            .map(|n| {
+                format!(
+                    "; the unit then lives in the type, and the name drops it: `{n}`{}",
+                    self.serde_note(d)
+                )
+            })
             .unwrap_or_default();
         let shown = tidy(d.ty);
         let help = if time && self.reach == Reach::Published {
@@ -278,6 +385,7 @@ impl<'a> Items<'a> {
             ),
             help,
             confidence: Confidence::Estimate,
+            capped: lint == QUANTITY && !t.in_core(&word),
         });
     }
 
@@ -300,6 +408,7 @@ impl<'a> Items<'a> {
                         self.dep_note(false)
                     ),
                     confidence: Confidence::Estimate,
+                    capped: false,
                 });
             }
             return;
@@ -347,6 +456,7 @@ impl<'a> Items<'a> {
                 "use `{bounded}`: the type then refuses a value out of range where it is made, and the range is in the API"
             ),
             confidence: Confidence::Estimate,
+            capped: false,
         });
     }
 }
@@ -398,6 +508,16 @@ fn holes(ty: &str) -> String {
     }
 }
 
+/// Whether the attributes derive `Serialize` or `Deserialize`
+fn derives_serde(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|a| {
+        a.path().is_ident("derive") && {
+            let t = a.meta.to_token_stream().to_string();
+            t.contains("Serialize") || t.contains("Deserialize")
+        }
+    })
+}
+
 fn is_ffi(attrs: &[syn::Attribute], abi: Option<&syn::Abi>) -> bool {
     abi.is_some()
         || attrs
@@ -408,6 +528,7 @@ fn is_ffi(attrs: &[syn::Attribute], abi: Option<&syn::Abi>) -> bool {
 impl<'ast> Visit<'ast> for Items<'_> {
     fn visit_item_struct(&mut self, s: &'ast syn::ItemStruct) {
         self.owner.push(s.ident.to_string());
+        let outer = std::mem::replace(&mut self.serde, derives_serde(&s.attrs));
         for (i, f) in s.fields.iter().enumerate() {
             let name = f
                 .ident
@@ -421,10 +542,12 @@ impl<'ast> Visit<'ast> for Items<'_> {
             });
         }
         syn::visit::visit_item_struct(self, s);
+        self.serde = outer;
         self.owner.pop();
     }
 
     fn visit_item_enum(&mut self, e: &'ast syn::ItemEnum) {
+        let outer = std::mem::replace(&mut self.serde, derives_serde(&e.attrs));
         for v in &e.variants {
             self.owner.push(format!("{}::{}", e.ident, v.ident));
             for f in v.fields.iter().filter(|f| f.ident.is_some()) {
@@ -442,6 +565,7 @@ impl<'ast> Visit<'ast> for Items<'_> {
             }
             self.owner.pop();
         }
+        self.serde = outer;
         syn::visit::visit_item_enum(self, e);
     }
 

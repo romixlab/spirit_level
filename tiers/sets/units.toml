@@ -1,9 +1,37 @@
 [tier]
-description = "Quantities and bounds in exact_units types"
+description = "Quantities and bounds in exact_units types; time at deny"
 
 [lints.exact-units-quantity]
-level = "warn"
-reason = "a unit in a name is checked by no one; in the type the compiler checks every use. Names only, so a warning"
+level = "deny"
+reason = "a unit in a name is checked by no one; in the type the compiler checks every use. Time fails the run: `core::time::Duration` types it without a dependency. Other quantities warn"
+core = [
+  "ns",
+  "nanos",
+  "us",
+  "micros",
+  "usec",
+  "ms",
+  "millis",
+  "s",
+  "sec",
+  "secs",
+  "seconds",
+  "min",
+  "mins",
+  "minutes",
+  "h",
+  "hours",
+  "days",
+  "timeout",
+  "delay",
+  "interval",
+  "period",
+  "latency",
+  "elapsed",
+  "ttl",
+  "backoff",
+  "deadline",
+]
 
 [lints.exact-units-bounds]
 level = "warn"

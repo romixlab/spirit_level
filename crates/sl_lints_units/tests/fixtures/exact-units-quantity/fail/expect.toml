@@ -100,3 +100,23 @@ confidence = "estimate"
 [[finding]]
 at = "src/lib.rs:57:20"
 confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:64:21"
+contains = "name it `timeout`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:65:24"
+contains = "`Option<core::time::Duration>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:70:20"
+contains = "#[serde(rename = \"period_ms\")]"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:73:24"
+contains = "name it `elapsed`"
+confidence = "estimate"
