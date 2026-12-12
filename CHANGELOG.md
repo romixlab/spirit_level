@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `page-links`: pages a book takes from third repos are looked up there, by its `book_sources.toml` (DOCS-22).
+- `[docs.book] checkouts`: where the git sources of the book's `book_sources.toml` are checked out (DOCS-22).
+
 ### Changed
 
 - `exact-units-quantity`: byte buffers pass; `X_per_Y` is a rate, `X_from_Y` a conversion factor (CODE-14).

@@ -565,7 +565,7 @@ fn docs_site_table() {
 fn docs_book_table() {
     assert_eq!(load("extends = \"small\"\n").unwrap().docs.book, None);
     let b = load(
-        "extends = \"small\"\n[docs.book]\ndir = \"docs/\"\nat = \"docs/format\"\nadded = [\"conformance.md\"]\nrepo = \"../book\"\n",
+        "extends = \"small\"\n[docs.book]\ndir = \"docs/\"\nat = \"docs/format\"\nadded = [\"conformance.md\"]\nrepo = \"../book\"\ncheckouts = \"../cache\"\n",
     )
     .unwrap()
     .docs
@@ -583,6 +583,7 @@ fn docs_book_table() {
     assert_eq!(b.local("docs/api/calls.md"), None);
     assert_eq!(b.local("docs/format/conformance.md"), None);
     assert!(b.checkout().is_some_and(|c| c.ends_with("../book")));
+    assert!(b.checkouts_dir().is_some_and(|c| c.ends_with("../cache")));
     let m = messages(load(
         "extends = \"small\"\n[docs.book]\ndir = \"../docs\"\nurl = 1\n",
     ));

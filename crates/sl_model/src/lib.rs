@@ -26,7 +26,7 @@ pub use justfile::Justfile;
 pub use lines::{LineCount, count_lines};
 pub use project::{
     Dep, DepKind, HAKARI_CONFIG_PATHS, LoadError, Package, Project, TargetKind, command,
-    git_url_key,
+    git_url_key, package_dirs,
 };
 pub use source::{FileKind, SourceFile};
 pub use toml_edit;

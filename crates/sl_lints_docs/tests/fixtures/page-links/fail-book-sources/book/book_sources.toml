@@ -1,0 +1,18 @@
+# The repos the book takes pages from: one through the package Cargo.lock pins, one by git URL
+[[source]]
+package = "units"
+pages = "../docs"
+into = "std"
+
+[[source]]
+git = "https://example.org/x/codecs.git"
+branch = "main"
+pages = "docs"
+into = "serdes"
+
+# taken by git, never checked out here
+[[source]]
+git = "https://example.org/x/tools"
+branch = "main"
+pages = "docs"
+into = "tools"

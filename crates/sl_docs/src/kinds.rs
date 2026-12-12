@@ -275,6 +275,7 @@ mod tests {
             at: "docs/api".to_owned(),
             added: Vec::new(),
             repo: repo.map(str::to_owned),
+            checkouts: None,
             base: base.to_path_buf(),
             origin: sl_config::Origin {
                 file: "spirit_level.toml".to_owned(),
