@@ -19,6 +19,7 @@ lint!(EXACT_UNITS_QUANTITY, "C0033", "exact-units-quantity", "units", "a number 
         ("words", StrList, "[\"voltage=Fixed<Volt, P, T>\", \"vbat=Fixed<Volt, P, T>\", \"vref=Fixed<Volt, P, T>\", \"frequency=Fixed<Hertz, P, T>\", \"freq=Fixed<Hertz, P, T>\", \"temperature=Point<Celsius, Fixed<Kelvin, P, T>>\", \"temp=Point<Celsius, Fixed<Kelvin, P, T>>\", \"pressure=Fixed<Pascal, P, T>\", \"power=Fixed<Watt, P, T>\", \"energy=Fixed<Joule, P, T>\", \"resistance=Fixed<Ohm, P, T>\", \"capacitance=Fixed<Farad, P, T>\", \"inductance=Fixed<Henry, P, T>\", \"angle=Fixed<Turn, P, T>\", \"speed=Fixed<Speed, P, T>\", \"velocity=Fixed<Speed, P, T>\", \"timeout=Fixed<Second, P, T>\", \"delay=Fixed<Second, P, T>\", \"interval=Fixed<Second, P, T>\", \"period=Fixed<Second, P, T>\", \"latency=Fixed<Second, P, T>\", \"elapsed=Fixed<Second, P, T>\", \"ttl=Fixed<Second, P, T>\", \"backoff=Fixed<Second, P, T>\", \"deadline=Fixed<Second, P, T>\", \"size=Fixed<Byte, P, T>\", \"duty=Fixed<Ratio, P, T>\", \"gain=Fixed<Ratio, P, T>\", \"ratio=Fixed<Ratio, P, T>\", \"percent=Fixed<Ratio, Centi, T>\", \"percentage=Fixed<Ratio, Centi, T>\"]", "quantity words, matched anywhere in a name without a unit word, with the type that holds them; P is the scale to choose"),
         ("untyped-units", StrList, "[\"ticks\", \"cycles\", \"words\", \"pages\", \"sectors\", \"blocks\", \"count\", \"items\", \"entries\", \"elements\", \"chars\", \"lines\", \"samples\", \"frames\", \"packets\", \"px\", \"pt\", \"lsb\", \"b\"]", "unit words with no type in the units table: a name that ends in one says its unit and passes the quantity words"),
         ("qualifiers", StrList, "[\"max\", \"min\", \"limit\", \"nominal\", \"typ\", \"default\", \"target\", \"threshold\", \"step\", \"lo\", \"hi\"]", "words that may follow the unit at the end of a name (`latency_ms_max`)"),
+        ("points", StrList, "[\"now\", \"timestamp\", \"ts\", \"at\", \"epoch\", \"unix\", \"utc\", \"expires\", \"expiry\", \"expiration\", \"created\", \"updated\", \"modified\", \"started\", \"deadline\"]", "words that make a time a point in time (`now_ms`, `created_at_s`), unless the name also holds a word of a time span"),
     ],
     needs: [], fix: None);
 lint!(EXACT_UNITS_PLAIN_NUMBER, "C0034", "exact-units-plain-number", "units", "an index, a count, a sequence number or a duration carries what it counts in its type",
@@ -106,9 +107,14 @@ fn run_package(cx: &Context<'_>, pkg: &Package) {
         .collect();
     let ev = evidence::Evidence::new(files.iter().map(|(f, ast)| (f.rel.as_str(), ast)));
     let has_dep = pkg.deps.iter().any(|d| d.name == CRATE);
+    let reach = match (has_dep, pkg.publish) {
+        (true, _) => items::Reach::Depends,
+        (false, true) => items::Reach::Published,
+        (false, false) => items::Reach::Addable,
+    };
     let fns = bodies::signatures(files.iter().map(|(_, ast)| ast), &tables);
     for (f, ast) in &files {
-        let mut v = items::Items::new(cx, &tables, &ev, has_dep);
+        let mut v = items::Items::new(cx, &tables, &ev, reach);
         v.visit_file(ast);
         let mut found = v.found;
         if cx.enabled(BODIES) {

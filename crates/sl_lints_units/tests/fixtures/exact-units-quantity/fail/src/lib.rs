@@ -32,3 +32,27 @@ impl Clock for Rtc {
         0
     }
 }
+
+/// Rates: the unit is the quotient, not the unit at the end.
+pub struct Link {
+    pub tx_bytes_per_s: u32,
+    pub kib_per_ms: u32,
+    pub samples_per_s: u32,
+    pub step_per_s_max: u16,
+}
+
+/// Points in time, and spans whose name mentions one.
+pub struct Log {
+    pub now_ms: u64,
+    pub created_at_s: u32,
+    pub ts_us: u64,
+    pub deadline: u32,
+    pub started_min: u16,
+    pub now_latency_ms: u32,
+}
+
+/// Lists of numbers that are not bytes stay numbers.
+pub struct Trace {
+    pub times_ms: Vec<u32>,
+    pub levels_mv: [i16; 4],
+}

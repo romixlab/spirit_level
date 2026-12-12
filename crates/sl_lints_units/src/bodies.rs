@@ -37,7 +37,7 @@ pub(crate) fn signatures<'a>(
                     };
                     let storage = numeric(&t.ty)?;
                     let (w, tpl) = self.tables.unit(&p.ident.to_string())?;
-                    Some((w, render(tpl, &storage)))
+                    Some((w, render(&tpl, &storage)))
                 })
                 .collect();
             let e = self
@@ -273,7 +273,7 @@ impl<'ast> Visit<'ast> for Bodies<'_> {
                 (None, None) => None,
             };
             if let (Some(storage), Some((word, tpl))) = (storage, self.tables.unit(&name)) {
-                let ty = render(tpl, &storage);
+                let ty = render(&tpl, &storage);
                 let shown = ty_or(ty.clone(), l);
                 self.push(
                     range(&p.ident),

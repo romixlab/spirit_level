@@ -11,20 +11,29 @@ The lint looks at struct and enum fields, constants, statics, function parameter
 - The name ends in a unit word from `units` (`timeout_ms`, `vbat_mv`, `latency_ms_max`, where `max` is a qualifier). The message names the type that holds that unit.
 - The name holds a quantity word from `words` (`timeout`, `voltage`, `gain`) but no unit. The message names the type, with the scale `P` left for you to choose.
 
-A name that ends in a unit with no type in the table, such as `frame_size_px`, passes. Trait implementations are skipped, because the trait owns their signatures; so are `extern` functions and FFI declarations. Test code is not checked, nor every crate of a test layer (`test = true` in the [crate map](../map.md#test-layers)). The lint reads names only, so each finding is an estimate.
+A name `X_per_Y` that ends in a unit is a rate: `tx_bytes_per_s` is a `Fixed<Per<Byte, Second>, One, T>`, and `samples_per_s` a `Fixed<Per<Of, Second>, One, T>`, where `Of` is what is counted. A name `X_from_Y` between two units, such as `MS_FROM_S`, is a conversion factor and holds no quantity of its own; [exact-units-in-bodies](C0036.md) is the lint for those.
+
+A time whose name holds a word of `points` (`now_ms`, `created_at_s`) is a point in time, unless a word of a span is in it too (`now_latency_ms`). The suggestion is a point type of `exact_units::origins`: `UnixSecs`, `UnixMillis`, `UnixMicros` or `UnixNanos` for a time since the Unix epoch, `DeviceMillis` and its siblings for a time since boot.
+
+A byte buffer (`&[u8]`, `Vec<u8>`, `[u8; 4]`) holds bytes, not a quantity, and passes whatever its name. So does a name that ends in a unit with no type in the table, such as `frame_size_px`. Trait implementations are skipped, because the trait owns their signatures; so are `extern` functions and FFI declarations. Test code is not checked, nor every crate of a test layer (`test = true` in the [crate map](../map.md#test-layers)). The lint reads names only, so each finding is an estimate.
 
 ```rust
 pub struct Config {
     pub timeout_ms: u32,          // reported: Fixed<Second, Milli, u32>
     pub fan_duty_pct: u8,         // reported: Fixed<Ratio, Centi, u8>
     pub voltage: u16,             // reported: Fixed<Volt, P, u16>
+    pub tx_bytes_per_s: u32,      // reported: Fixed<Per<Byte, Second>, One, u32>
+    pub now_ms: u64,              // reported: UnixMillis<u64> or DeviceMillis<u64>
     pub timeout: Millis<u32>,     // passes
+    pub payload_bytes: Vec<u8>,   // passes: a byte buffer
 }
 ```
 
 When the crate gives the value a range, the suggestion carries it as bounds. A range comes from a doc comment (`0 to 100`), an assertion, an early return, or a `clamp` assignment; see [exact-units-bounds](C0035.md).
 
 ## How to fix
+
+A time span has a type in `core`: `core::time::Duration` needs no dependency, at 12 or 16 bytes where the plain number took 4 or 8. A published crate takes `Duration` for time, because it cannot depend on `exact_units`, which is not on crates.io; the help of a time finding in a published crate names only `Duration`.
 
 1. Add `exact_units` to the crate's dependencies, with the feature of the unit group (`time`, `electrical`, `dimensionless`).
 2. Replace the plain type with the suggested one, and drop the unit word from the name: `timeout: Millis<u32>`.

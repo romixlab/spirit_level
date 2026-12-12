@@ -1,5 +1,6 @@
 [[finding]]
 at = "src/lib.rs:4:21"
+contains = "`core::time::Duration` needs none"
 confidence = "estimate"
 
 [[finding]]
@@ -46,3 +47,56 @@ confidence = "estimate"
 at = "src/lib.rs:25:25"
 confidence = "estimate"
 
+[[finding]]
+at = "src/lib.rs:38:25"
+contains = "`Fixed<Per<Byte, Second>, One, u32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:39:21"
+contains = "`Fixed<Per<Byte, Second>, P, u32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:40:24"
+contains = "`Fixed<Per<Of, Second>, One, u32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:41:25"
+contains = "(the unit `per_s`)"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:46:17"
+contains = "`UnixMillis<u64>` from exact_units::origins"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:47:23"
+contains = "`UnixSecs<u32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:48:16"
+contains = "`DeviceMicros<u64>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:49:19"
+contains = "`Point<UnixEpoch, Fixed<Second, P, u32>>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:51:25"
+contains = "holds a quantity"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:56:19"
+contains = "`Vec<Fixed<Second, Milli, u32>>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:57:20"
+confidence = "estimate"
