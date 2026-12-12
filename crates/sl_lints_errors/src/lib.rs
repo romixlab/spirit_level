@@ -42,7 +42,7 @@ impl Analysis for Errors {
             let files: Vec<_> = p
                 .sources(pkg)
                 .iter()
-                .filter(|f| f.kind == FileKind::Src)
+                .filter(|f| f.kind == FileKind::Src && !p.is_test_file(pkg, f))
                 .filter_map(|f| Some((f, without_tests(f.ast().ok()?))))
                 .collect();
             // every enum of the package, and the types it implements `Error` for

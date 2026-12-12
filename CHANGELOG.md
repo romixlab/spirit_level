@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `error-enum-growth` leaves out the files of `#[cfg(test)]` modules, as other code lints do (CODE-2).
+
 ## [0.11.0] - 2026-12-12
 
 ### Added
