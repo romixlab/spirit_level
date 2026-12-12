@@ -24,14 +24,14 @@ pub(crate) fn run(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
     let limit = crate::limit(params, "region-percent");
     let mut out = Vec::new();
     for r in &fw.memory {
-        if r.length == 0 || r.is_registers() {
+        if r.length.get() == 0 || r.is_registers() {
             continue;
         }
         let mut used = 0;
         for s in elf.alloc_sections() {
             // what runs here, and the initial values of .data stored here
             if r.contains(s.addr) || (s.is_init_data() && r.contains(s.load)) {
-                used += s.size;
+                used += s.size.get();
             }
         }
         // a region made for one fixed-size blob (the RP2040's BOOT2) is full by design
@@ -40,7 +40,7 @@ pub(crate) fn run(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
             .filter(|s| r.contains(s.addr))
             .map(|s| s.size)
             .eq([r.length]);
-        if used * 100 >= limit * r.length && !one_blob {
+        if used * 100 >= limit * r.length.get() && !one_blob {
             out.push(
                 Diagnostic::new(
                     "siz-1",
@@ -48,9 +48,9 @@ pub(crate) fn run(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
                     format!(
                         "{} is {} % used: {} of {} in {}",
                         r.name,
-                        used * 100 / r.length,
+                        used * 100 / r.length.get(),
                         bytes(used),
-                        bytes(r.length),
+                        bytes(r.length.get()),
                         elf.rel
                     ),
                 )

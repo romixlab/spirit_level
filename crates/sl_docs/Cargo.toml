@@ -12,6 +12,7 @@ publish = false
 [dependencies]
 html5gum.workspace = true
 pulldown-cmark.workspace = true
+exact_units = { workspace = true, features = ["dimensionless", "information", "serde"] }
 serde.workspace = true
 sl_config.workspace = true
 sl_core.workspace = true

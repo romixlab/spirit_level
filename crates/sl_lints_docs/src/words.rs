@@ -261,7 +261,7 @@ fn passive(cx: &Context<'_>, p: &Page, s: &sl_docs::Stats) {
         return;
     }
     let max = params.float("max-percent");
-    if let Some(pct) = s.passive_percent.filter(|pct| *pct > max) {
+    if let Some(pct) = s.passive.map(|pct| pct.get()).filter(|pct| *pct > max) {
         cx.emit(
             Diagnostic::new(
                 id,

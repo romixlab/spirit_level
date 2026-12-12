@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 sl_board_model.workspace = true
+exact_units = { workspace = true, features = ["information"] }
 serde.workspace = true
 serde_json.workspace = true
 sl_docs.workspace = true

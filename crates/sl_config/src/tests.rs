@@ -3,6 +3,7 @@
     reason = "a test removes its scratch directory as far as it can"
 )]
 use super::*;
+use exact_units::Days;
 use sl_core::{FixKind, ParamSpec, Source};
 
 static A: LintMeta = LintMeta {
@@ -769,7 +770,7 @@ fn excludes_name_crates_or_paths_with_reason_and_expiry() {
     assert!(c.excluded(None, Some("legacy/src/lib.rs")).is_some());
     assert!(c.excluded(Some("new"), Some("src/lib.rs")).is_none());
     let today = Date::parse("2026-11-13").unwrap();
-    assert_eq!(c.excludes[0].days_left(today), Some(18));
+    assert_eq!(c.excludes[0].days_left(today), Some(Days::new(18)));
     assert_eq!(c.excludes[1].days_left(today), None);
 }
 

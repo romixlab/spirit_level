@@ -37,7 +37,7 @@ pub(crate) fn run(fw: &Firmware<'_>, _params: &Params) -> Vec<Diagnostic> {
         .map_or((start, end), |r| (r.origin, r.end()));
     let mut out = Vec::new();
     for s in &elf.symbols {
-        if s.kind != SymKind::Object || s.size == 0 || !(start..end).contains(&s.addr) {
+        if s.kind != SymKind::Object || s.size.get() == 0 || !(start..end).contains(&s.addr) {
             continue;
         }
         let ty = fw

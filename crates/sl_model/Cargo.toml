@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 cargo_metadata.workspace = true
+exact_units = { workspace = true, features = ["dimensionless"] }
 proc-macro2.workspace = true
 sl_core.workspace = true
 syn.workspace = true

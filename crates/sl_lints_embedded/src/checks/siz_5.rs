@@ -54,7 +54,7 @@ fn elf(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
     let fmt: Vec<usize> = (0..elf.symbols.len())
         .filter(|&i| is_fmt(&elf.symbols[i]))
         .collect();
-    let total: u64 = fmt.iter().map(|&i| elf.symbols[i].size).sum();
+    let total: u64 = fmt.iter().map(|&i| elf.symbols[i].size.get()).sum();
     if fmt.is_empty() || total < crate::limit(params, "fmt-bytes") {
         return Vec::new();
     }

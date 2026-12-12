@@ -7,6 +7,8 @@
 //! every `bl` in the function's bytes and every `b` / `b.w` that leaves it (a tail call), decoded linearly: a literal pool in the middle of a function can read as an
 //! instruction, so a call graph from this is an estimate, and calls through a pointer (`blx rN`) are only counted.
 
+use exact_units::Bytes;
+
 /// Halfwords of a prologue looked at
 pub(crate) const PROLOGUE: usize = 32;
 
@@ -14,7 +16,7 @@ pub(crate) const PROLOGUE: usize = 32;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Code {
     /// Bytes the prologue takes from the stack (pushes and the frame); `None` when no prologue was recognized
-    pub frame: Option<u32>,
+    pub frame: Option<Bytes<u32>>,
     /// Targets of `bl` and of `b.w` that leave the function, as addresses
     pub calls: Vec<u64>,
     /// `blx rN`: calls through a pointer
@@ -128,7 +130,7 @@ enum Step {
     /// Go on with the next instruction
     Next,
     /// The frame is known (or, `None`, the prologue is not one that can be read)
-    Done(Option<u32>),
+    Done(Option<Bytes<u32>>),
     /// A branch or a return: the prologue is over
     End,
 }
@@ -137,7 +139,7 @@ enum Step {
 #[derive(Default)]
 struct Prologue {
     /// Bytes pushed
-    total: u32,
+    total: Bytes<u32>,
     /// Whether anything was pushed
     seen: bool,
     /// Registers loaded with a constant
@@ -153,15 +155,15 @@ impl Prologue {
     fn wide(&mut self, pc: u64, h1: u16, h2: u16, literal: &impl Fn(u64) -> Option<u32>) -> Step {
         // push.w {reglist} (stmdb sp!, {..})
         if h1 == 0xE92D {
-            self.total += 4 * (h2 & 0xDFFF).count_ones();
+            self.total += Bytes::new(4 * (h2 & 0xDFFF).count_ones());
             self.seen = true;
         // str.w rT, [sp, #-4]!
         } else if h1 == 0xF84D && h2 & 0x0FFF == 0x0D04 {
-            self.total += 4;
+            self.total += Bytes::new(4);
             self.seen = true;
         // vpush {d..} / {s..}: imm8 words
         } else if (h1 & 0xFFBF) == 0xED2D && (h2 & 0x0E00) == 0x0A00 {
-            self.total += 4 * (h2 & 0xFF) as u32;
+            self.total += Bytes::new(4 * (h2 & 0xFF) as u32);
             self.seen = true;
         // sub.w sp, sp, #const (T3)
         } else if (h1 & 0xFBFF) == 0xF1AD && (h2 & 0x8F00) == 0x0D00 {
@@ -170,17 +172,17 @@ impl Prologue {
                 ((h2 >> 12) & 7) as u32,
                 (h2 & 0xFF) as u32,
             );
-            return Step::Done(Some(self.total + v));
+            return Step::Done(Some(self.total + Bytes::new(v)));
         // subw sp, sp, #imm12 (T4)
         } else if (h1 & 0xFBFF) == 0xF2AD && (h2 & 0x8F00) == 0x0D00 {
             let v = (((h1 >> 10) & 1) as u32) << 11
                 | (((h2 >> 12) & 7) as u32) << 8
                 | (h2 & 0xFF) as u32;
-            return Step::Done(Some(self.total + v));
+            return Step::Done(Some(self.total + Bytes::new(v)));
         // sub.w sp, sp, rM (T2 register, no shift)
         } else if h1 == 0xEBAD && (h2 & 0xFFF0) == 0x0D00 {
             let rm = (h2 & 0xF) as usize;
-            return Step::Done(self.consts[rm].map(|v| self.total + v));
+            return Step::Done(self.consts[rm].map(|v| self.total + Bytes::new(v)));
         // movw rD, #imm16
         } else if (h1 & 0xFBF0) == 0xF240 && h2 & 0x8000 == 0 {
             let rd = ((h2 >> 8) & 0xF) as usize;
@@ -219,12 +221,12 @@ impl Prologue {
         match h1 {
             // push {reglist[, lr]}
             h if h & 0xFE00 == 0xB400 => {
-                self.total += 4 * (h & 0xFF).count_ones() + 4 * ((h >> 8) & 1) as u32;
+                self.total += Bytes::new(4 * (h & 0xFF).count_ones() + 4 * ((h >> 8) & 1) as u32);
                 self.seen = true;
             }
             // sub sp, #imm7*4
             h if h & 0xFF80 == 0xB080 => {
-                return Step::Done(Some(self.total + 4 * (h & 0x7F) as u32));
+                return Step::Done(Some(self.total + Bytes::new(4 * (h & 0x7F) as u32)));
             }
             // ldr rT, [pc, #imm8*4]
             h if h & 0xF800 == 0x4800 => {
@@ -239,7 +241,9 @@ impl Prologue {
             // add sp, rM: the constant is negative (the frame)
             h if h & 0xFF87 == 0x4485 => {
                 let rm = ((h >> 3) & 0xF) as usize;
-                return Step::Done(self.consts[rm].map(|v| self.total + v.wrapping_neg()));
+                return Step::Done(
+                    self.consts[rm].map(|v| self.total + Bytes::new(v.wrapping_neg())),
+                );
             }
             // b, bx, blx, a conditional branch, pop: the prologue is over
             h if h & 0xF800 == 0xE000
@@ -255,7 +259,7 @@ impl Prologue {
     }
 }
 
-fn prologue(addr: u64, code: &[u8], literal: &impl Fn(u64) -> Option<u32>) -> Option<u32> {
+fn prologue(addr: u64, code: &[u8], literal: &impl Fn(u64) -> Option<u32>) -> Option<Bytes<u32>> {
     let mut p = Prologue::default();
     let mut i = 0;
     while i < PROLOGUE * 2 {
@@ -328,16 +332,19 @@ mod tests {
     fn frames_of_usual_prologues() {
         let none = |_| None;
         // push {r4-r7, lr}; sub sp, #16
-        assert_eq!(read(0, &bytes(&[0xB5F0, 0xB084]), none).frame, Some(36));
+        assert_eq!(
+            read(0, &bytes(&[0xB5F0, 0xB084]), none).frame,
+            Some(Bytes::new(36))
+        );
         // push.w {r4-r11, lr}; sub.w sp, sp, #0x400
         assert_eq!(
             read(0, &bytes(&[0xE92D, 0x4FF0, 0xF5AD, 0x6D80]), none).frame,
-            Some(36 + 0x400)
+            Some(Bytes::new(36 + 0x400))
         );
         // push {r7, lr}; subw sp, sp, #0xFF0
         assert_eq!(
             read(0, &bytes(&[0xB580, 0xF6AD, 0x7DF0]), none).frame,
-            Some(8 + 0xFF0)
+            Some(Bytes::new(8 + 0xFF0))
         );
         // M0+: push {r4, lr}; ldr r4, [pc, #4]; add sp, r4; b .; .word -0x2000
         let code = bytes(&[0xB510, 0x4C01, 0x44A5, 0xE7FE, 0xE000, 0xFFFF]);
@@ -346,7 +353,7 @@ mod tests {
             code.get(a..a + 4)
                 .map(|w| u32::from_le_bytes(w.try_into().unwrap()))
         };
-        assert_eq!(read(0, &code, lit).frame, Some(8 + 0x2000));
+        assert_eq!(read(0, &code, lit).frame, Some(Bytes::new(8 + 0x2000)));
         // movw r12, #0x7c30; sub.w sp, sp, r12 after push.w {r4-r11, lr}
         assert_eq!(
             read(
@@ -355,7 +362,7 @@ mod tests {
                 none
             )
             .frame,
-            Some(36 + 0x7C30)
+            Some(Bytes::new(36 + 0x7C30))
         );
         // a leaf without a prologue
         assert_eq!(read(0, &bytes(&[0x4770]), none).frame, None);
@@ -365,10 +372,10 @@ mod tests {
     fn calls_round_trip_through_the_encoder() {
         let code = encode::function(0x0800_0100, 0x300, &[0x0800_0000, 0x0804_0000]);
         let c = read(0x0800_0100, &code, |_| None);
-        assert_eq!(c.frame, Some(0x300));
+        assert_eq!(c.frame, Some(Bytes::new(0x300)));
         assert_eq!(c.calls, vec![0x0800_0000, 0x0804_0000]);
         let code = encode::function(0x100, 1000, &[]);
-        assert_eq!(read(0x100, &code, |_| None).frame, Some(1000));
+        assert_eq!(read(0x100, &code, |_| None).frame, Some(Bytes::new(1000)));
         // HardFault: mov r0, lr; ...; b _HardFault (T2) 8 bytes on
         let c = read(0x10, &bytes(&[0x4670, 0xE002]), |_| None);
         assert_eq!(c.calls, vec![0x10 + 2 + 4 + 4]);

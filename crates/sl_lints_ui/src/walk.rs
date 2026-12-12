@@ -2,6 +2,7 @@
 
 use crate::paths::{Uses, is_literal, macro_args, method_in, number, path_in, size_numbers, texts};
 use crate::text::{self, Edit};
+use core::time::Duration;
 use sl_analysis::Context;
 use sl_analysis::syntax::{Range, range, type_idents};
 use sl_core::Confidence;
@@ -49,7 +50,7 @@ struct P {
     hex: bool,
     size_calls: Vec<String>,
     size_fields: Vec<String>,
-    size_allowed: Vec<f64>,
+    allowed_literals: Vec<f64>,
     disable_calls: Vec<String>,
     reason_calls: Vec<String>,
     destructive_calls: Vec<String>,
@@ -74,7 +75,7 @@ struct P {
     repaint_calls: Vec<String>,
     repaint_after: Vec<String>,
     ui_types: Vec<String>,
-    repaint_ms_min: f64,
+    repaint_min: Duration,
     panel_paths: Vec<String>,
     context_types: Vec<String>,
     context_method: String,
@@ -121,7 +122,7 @@ impl P {
         if let Some(q) = get("ui-size-literal") {
             p.size_calls = q.list("calls").to_vec();
             p.size_fields = q.list("fields").to_vec();
-            p.size_allowed = q
+            p.allowed_literals = q
                 .list("allowed")
                 .iter()
                 .filter_map(|v| v.parse().ok())
@@ -174,7 +175,7 @@ impl P {
             p.repaint_calls = q.list("calls").to_vec();
             p.repaint_after = q.list("after-calls").to_vec();
             p.ui_types = q.list("ui-types").to_vec();
-            p.repaint_ms_min = q.int("interval-ms-min") as f64;
+            p.repaint_min = Duration::from_millis(q.int("interval-ms-min") as u64);
         }
         if let Some(q) = get("egui-panel-api") {
             p.panel_paths = q.list("constructors").to_vec();
@@ -500,7 +501,7 @@ impl Walk<'_> {
             size_numbers(a, &mut nums);
         }
         for (v, r) in nums {
-            if !self.p.size_allowed.contains(&v) {
+            if !self.p.allowed_literals.contains(&v) {
                 self.push("ui-size-literal", r, format!("{what} takes the size {v} as a number"), "take it from the theme's tokens (spacing, radius, stroke, type scale), or learn a width from the content".into(), Confidence::Certain);
             }
         }
@@ -550,28 +551,30 @@ impl Walk<'_> {
                 self.push("egui-repaint-every-frame", range(m), format!("`{name}()` on every frame keeps the UI repainting without pause"), "request a repaint where something changed (a worker that has news, an animation still running), or `request_repaint_after` a delay".into(), Confidence::Estimate);
             }
             if self.p.repaint_after.contains(&name)
-                && let Some(ms) = m.args.first().and_then(duration_ms)
-                && ms < self.p.repaint_ms_min
+                && let Some(every) = m.args.first().and_then(literal_duration)
+                && every < self.p.repaint_min
             {
+                let ms = every.as_secs_f64() * 1000.0;
                 self.push("egui-repaint-every-frame", range(m), format!("`{name}` every {ms} ms on every frame is a busy loop"), "repaint where something changed, or wait at least the `interval-ms-min` parameter".into(), Confidence::Estimate);
             }
         }
     }
 }
 
-/// The milliseconds of a `Duration::from_*` with a literal
-fn duration_ms(e: &Expr) -> Option<f64> {
+/// The span of a `Duration::from_*` with a literal
+fn literal_duration(e: &Expr) -> Option<Duration> {
     let Expr::Call(c) = e else { return None };
     let Expr::Path(p) = &*c.func else { return None };
     let f = p.path.segments.last()?.ident.to_string();
     let v = number(c.args.first()?)?;
-    Some(match f.as_str() {
-        "from_millis" => v,
-        "from_micros" => v / 1000.0,
-        "from_nanos" => v / 1e6,
-        "from_secs" | "from_secs_f32" | "from_secs_f64" => v * 1000.0,
+    let secs = match f.as_str() {
+        "from_millis" => v / 1e3,
+        "from_micros" => v / 1e6,
+        "from_nanos" => v / 1e9,
+        "from_secs" | "from_secs_f32" | "from_secs_f64" => v,
         _ => return None,
-    })
+    };
+    Duration::try_from_secs_f64(secs).ok()
 }
 
 /// The label text of a control-building call reachable from `e`: a call matching `label_calls` (a method, or a

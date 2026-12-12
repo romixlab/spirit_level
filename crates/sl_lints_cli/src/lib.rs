@@ -230,7 +230,7 @@ fn probe_tool(cx: &Context<'_>, exe: &Path, tool: &mut Tool) -> std::io::Result<
     };
     let sb = run::Sandbox::new(
         &format!("{}-{}", tool.krate, tool.bin),
-        Duration::from_secs(probe.timeout_secs),
+        Duration::from(probe.timeout),
     )?;
     probe::probe(&sb, exe, &wants, tool)
 }

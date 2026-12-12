@@ -123,7 +123,7 @@ pub(crate) fn run(fw: &Firmware<'_>, _params: &Params) -> Vec<Diagnostic> {
         .symbols
         .iter()
         .filter(|s| s.name.starts_with("core::fmt::float::"))
-        .map(|s| s.size)
+        .map(|s| s.size.get())
         .sum();
     if float > 0 {
         out.push(

@@ -12,6 +12,7 @@
 mod chip;
 mod pcb;
 
+use exact_units::Bytes;
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::ops::Range;
@@ -24,9 +25,9 @@ pub use sl_board_model as model;
 use sl_board_model::{Description, LoadError, Located};
 
 /// The largest chip JSON read; stm32-data's biggest chip files are under 1 MiB
-const CHIP_JSON_BYTES_MAX: u64 = 16 << 20;
+const CHIP_JSON_MAX: Bytes<u64> = Bytes::new(16 << 20);
 /// The largest geometry JSON read; a whole board's is a few hundred KiB
-const GEOMETRY_JSON_BYTES_MAX: u64 = 16 << 20;
+const GEOMETRY_JSON_MAX: Bytes<u64> = Bytes::new(16 << 20);
 
 /// An input of the checks.
 #[derive(Debug)]
@@ -104,7 +105,7 @@ fn chip(root: &Path, desc: &Description, dir: &str) -> Input<ChipData> {
         ));
     }
     let path = root.join(dir).join(format!("{upper}.json"));
-    let text = match read_bounded(&path, CHIP_JSON_BYTES_MAX) {
+    let text = match read_bounded(&path, CHIP_JSON_MAX) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Input::Missing(format!(
@@ -169,7 +170,7 @@ fn mcu_pins(
             shown(root, &path)
         ));
     }
-    let text = match read_bounded(&path, GEOMETRY_JSON_BYTES_MAX) {
+    let text = match read_bounded(&path, GEOMETRY_JSON_MAX) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Input::Missing(format!("PCB missing: {} is not there", shown(root, &path)));
@@ -187,15 +188,15 @@ fn mcu_pins(
     }
 }
 
-fn read_bounded(path: &Path, max_bytes: u64) -> std::io::Result<String> {
+fn read_bounded(path: &Path, max: Bytes<u64>) -> std::io::Result<String> {
     let mut text = String::new();
     std::fs::File::open(path)?
-        .take(max_bytes + 1)
+        .take(max.get() + 1)
         .read_to_string(&mut text)?;
-    if text.len() as u64 > max_bytes {
+    if text.len() as u64 > max.get() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            format!("longer than {max_bytes} bytes"),
+            format!("longer than {} bytes", max.get()),
         ));
     }
     Ok(text)

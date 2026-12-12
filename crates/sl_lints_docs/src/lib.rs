@@ -13,6 +13,7 @@ mod links;
 mod reading;
 mod words;
 
+use core::time::Duration;
 pub use words::{Synonym, Words};
 
 use sl_analysis::{Analysis, Context, lint};
@@ -387,8 +388,8 @@ pub(crate) fn reading_speed(config: &Config) -> ReadingSpeed {
     let p = &config.lint(PAGE_READING_TIME.id).params;
     ReadingSpeed {
         wpm: p.float("wpm"),
-        image_first_seconds: p.float("image-first-seconds"),
-        image_min_seconds: p.float("image-min-seconds"),
+        image_first: Duration::from_secs_f64(p.float("image-first-seconds")),
+        image_min: Duration::from_secs_f64(p.float("image-min-seconds")),
         image_falloff_count: p.count("image-falloff-count"),
     }
 }

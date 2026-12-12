@@ -23,6 +23,7 @@
 //! flags = "rwx"
 //! ```
 
+use exact_units::Bytes;
 use sl_model::toml_edit::{DocumentMut, Item, Table};
 use std::collections::BTreeMap;
 
@@ -40,7 +41,7 @@ pub struct Spec {
 struct SectionSpec {
     name: String,
     addr: u64,
-    size: Option<u64>,
+    size: Option<Bytes<u64>>,
     flags: String,
     nobits: bool,
     load: Option<u64>,
@@ -59,7 +60,7 @@ struct FunctionSpec {
 struct SymbolSpec {
     name: String,
     addr: u64,
-    size: u64,
+    size: Bytes<u64>,
     kind: Option<String>,
     section: Option<String>,
 }
@@ -186,7 +187,7 @@ impl SectionSpec {
         Ok(Self {
             name: k.req_str("name")?,
             addr: k.req_int("addr")?,
-            size: k.int("size")?,
+            size: k.int("size")?.map(Bytes::new),
             flags: k.str("flags")?.unwrap_or_default(),
             nobits: k.bool("nobits")?,
             load: k.int("load")?,
@@ -213,7 +214,7 @@ impl SymbolSpec {
         Ok(Self {
             name: k.req_str("name")?,
             addr: k.req_int("addr")?,
-            size: k.int("size")?.unwrap_or(0),
+            size: Bytes::new(k.int("size")?.unwrap_or(0)),
             kind: k.str("kind")?,
             section: k.str("section")?,
         })
@@ -236,7 +237,7 @@ impl SegmentSpec {
 struct Sym {
     name: String,
     value: u64,
-    size: u64,
+    size: Bytes<u64>,
     kind: u8,
     section: Option<String>,
 }
@@ -352,7 +353,7 @@ pub fn write(spec: &Spec) -> Result<Vec<u8>, String> {
 struct Sec {
     name: String,
     addr: u64,
-    size: u64,
+    size: Bytes<u64>,
     flags: u64,
     nobits: bool,
     load: u64,
@@ -400,7 +401,8 @@ fn sections(spec: &Spec, code: &[(String, u64, Vec<u8>)]) -> Vec<Sec> {
                 .map(|(_, a, c)| a + c.len() as u64)
                 .max()
                 .unwrap_or(s.addr);
-            let size = s.size.unwrap_or(end - s.addr).max(end - s.addr);
+            let size = s.size.map_or(end - s.addr, Bytes::get).max(end - s.addr);
+            let size_bytes = Bytes::new(size);
             let mut data = if s.nobits {
                 Vec::new()
             } else {
@@ -422,7 +424,7 @@ fn sections(spec: &Spec, code: &[(String, u64, Vec<u8>)]) -> Vec<Sec> {
             Sec {
                 name: s.name.clone(),
                 addr: s.addr,
-                size,
+                size: size_bytes,
                 flags,
                 nobits: s.nobits,
                 load: s.load.unwrap_or(s.addr),
@@ -440,7 +442,7 @@ fn symbols(spec: &Spec, code: &[(String, u64, Vec<u8>)], secs: &[Sec], arm: bool
         syms.push(Sym {
             name: f.name.clone(),
             value: if arm { f.addr | 1 } else { f.addr },
-            size: c.len() as u64,
+            size: Bytes::new(c.len() as u64),
             kind: 2,
             section: Some(sec.clone()),
         });
@@ -448,7 +450,7 @@ fn symbols(spec: &Spec, code: &[(String, u64, Vec<u8>)], secs: &[Sec], arm: bool
     for s in &spec.symbol {
         let section = s.section.clone().or_else(|| {
             secs.iter()
-                .find(|x| s.addr >= x.addr && s.addr < x.addr + x.size.max(1))
+                .find(|x| s.addr >= x.addr && s.addr < x.addr + x.size.get().max(1))
                 .map(|x| x.name.clone())
         });
         let kind = match s.kind.as_deref() {
@@ -483,12 +485,12 @@ fn program_headers(spec: &Spec, secs: &[Sec]) -> Vec<[u64; 6]> {
     let mut phdrs: Vec<[u64; 6]> = Vec::new(); // vaddr, paddr, filesz, memsz, flags, section index (or MAX)
     if spec.segment.is_empty() {
         for (i, s) in secs.iter().enumerate() {
-            if s.flags & 2 == 0 || s.size == 0 {
+            if s.flags & 2 == 0 || s.size.get() == 0 {
                 continue;
             }
             let flags = 4 | if s.flags & 1 != 0 { 2 } else { 0 } | u64::from(s.flags & 4 != 0);
-            let filesz = if s.nobits { 0 } else { s.size };
-            phdrs.push([s.addr, s.load, filesz, s.size, flags, i as u64]);
+            let filesz = if s.nobits { 0 } else { s.size.get() };
+            phdrs.push([s.addr, s.load, filesz, s.size.get(), flags, i as u64]);
         }
     } else {
         for g in &spec.segment {
@@ -512,7 +514,7 @@ fn symbol_table(syms: &[Sym], sym_names: &[u64], secs: &[Sec]) -> Vec<u8> {
     for (s, &n) in syms.iter().zip(sym_names) {
         put32(&mut symtab, n);
         put32(&mut symtab, s.value);
-        put32(&mut symtab, s.size);
+        put32(&mut symtab, s.size.get());
         symtab.push((1 << 4) | s.kind);
         symtab.push(0);
         let shndx = s
@@ -548,7 +550,10 @@ fn section_headers(
     shdr(b, [0; 10]);
     for (s, &n) in secs.iter().zip(sec_names) {
         let ty = if s.nobits { 8 } else { 1 };
-        shdr(b, [n, ty, s.flags, s.addr, s.offset, s.size, 0, 0, 4, 0]);
+        shdr(
+            b,
+            [n, ty, s.flags, s.addr, s.offset, s.size.get(), 0, 0, 4, 0],
+        );
     }
     let strtab_idx = secs.len() as u64 + 2;
     shdr(

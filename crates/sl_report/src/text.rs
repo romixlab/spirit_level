@@ -112,7 +112,7 @@ pub fn text(r: &Report, lints: &[&LintMeta], o: TextOptions) -> String {
     excluded(&mut s, &r.excluded, o);
     if o.timings {
         for t in &r.timings {
-            let line = format!("  {:>6} ms  {}", t.ms, t.analysis);
+            let line = format!("  {:>6} ms  {}", t.elapsed.get(), t.analysis);
             let _ = writeln!(s, "{}", o.paint.paint(DIM, &line));
         }
     }
@@ -351,6 +351,7 @@ fn excluded(s: &mut String, excluded: &[Excluded], o: TextOptions) {
             ));
         }
         let left = e.days_left.map_or_else(String::new, |d| {
+            let d = d.get();
             format!(" ({d} day{})", if d == 1 { "" } else { "s" })
         });
         let _ = writeln!(
@@ -464,6 +465,7 @@ fn num(v: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use exact_units::Days;
     use sl_core::Span;
 
     fn report(ds: Vec<Diagnostic>) -> Report {
@@ -527,7 +529,7 @@ mod tests {
                 paths: Vec::new(),
                 reason: "frozen".into(),
                 expires: "2027-03-31".into(),
-                days_left: Some(138),
+                days_left: Some(Days::new(138)),
                 origin: "spirit_level.toml:3".into(),
                 findings: 40,
             },

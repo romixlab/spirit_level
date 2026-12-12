@@ -15,6 +15,7 @@ synth = []
 
 [dependencies]
 addr2line.workspace = true
+exact_units = { workspace = true, features = ["information"] }
 object.workspace = true
 proc-macro2.workspace = true
 quote.workspace = true

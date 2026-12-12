@@ -1,5 +1,6 @@
 //! Checks of the text a person reads: counts of hidden items, punctuation, debug formatting, destructive verbs.
 
+use core::ops::Range;
 use sl_analysis::syntax::range;
 
 /// One replacement: byte start, byte end, new text
@@ -64,12 +65,12 @@ pub(crate) fn destructive_verb(value: &str, verbs: &[String]) -> Option<String> 
         .then(|| first.to_owned())
 }
 
-/// The byte range of a string literal's source text in `text`
-fn literal_bytes(text: &str, lit: &syn::LitStr) -> Option<(usize, usize)> {
+/// Where a string literal's source text lies in `text`, as byte offsets
+fn literal_range(text: &str, lit: &syn::LitStr) -> Option<Range<usize>> {
     let ((l0, c0), (l1, c1)) = range(lit);
     let start = byte_at(text, l0, c0)?;
     let end = byte_at(text, l1, c1)?;
-    (start < end).then_some((start, end))
+    (start < end).then_some(start..end)
 }
 
 /// The byte offset of a 1-based line and character column
@@ -90,7 +91,7 @@ fn byte_at(text: &str, line: u32, col: u32) -> Option<usize> {
 
 /// The edits that write each "..." of a literal as "…"
 pub(crate) fn ellipsis_edits(text: &str, lit: &syn::LitStr) -> Vec<Edit> {
-    let Some((s, e)) = literal_bytes(text, lit) else {
+    let Some(Range { start: s, end: e }) = literal_range(text, lit) else {
         return Vec::new();
     };
     text[s..e]
@@ -105,7 +106,7 @@ pub(crate) fn full_stop_edit(text: &str, lit: &syn::LitStr) -> Option<Edit> {
     if !v.ends_with('.') || v.ends_with("..") {
         return None;
     }
-    let (s, e) = literal_bytes(text, lit)?;
+    let Range { start: s, end: e } = literal_range(text, lit)?;
     let src = &text[s..e];
     let q = src.rfind('"')?;
     (src[..q].ends_with('.') && !src[..q].ends_with(".."))

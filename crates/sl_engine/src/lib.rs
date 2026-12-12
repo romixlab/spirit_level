@@ -8,6 +8,7 @@ pub mod waiver;
 
 pub use progress::{Event, Progress, Silent};
 
+use exact_units::{Days, Millis};
 use serde::Serialize;
 use sl_analysis::{Analysis, Context};
 use sl_config::Config;
@@ -148,7 +149,7 @@ pub struct Excluded {
     /// When it stops holding: a date or a release
     pub expires: String,
     /// Days until a date expiry; None for a release
-    pub days_left: Option<i64>,
+    pub days_left: Option<Days<i64>>,
     /// Where it is written
     pub origin: String,
     /// The findings it left out of this run
@@ -160,8 +161,9 @@ pub struct Excluded {
 pub struct Timing {
     /// The analysis
     pub analysis: String,
-    /// Milliseconds
-    pub ms: u128,
+    /// How long it took, written as milliseconds
+    #[serde(rename = "ms")]
+    pub elapsed: Millis<u64>,
 }
 
 /// The result of a run
@@ -695,7 +697,7 @@ pub fn run(
         diagnostics.extend(out.diagnostics);
         timings.push(Timing {
             analysis: a.name().to_owned(),
-            ms: start.elapsed().as_millis(),
+            elapsed: Millis::new(u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX)),
         });
         progress.event(Event::Finished { analysis: a.name() });
     }

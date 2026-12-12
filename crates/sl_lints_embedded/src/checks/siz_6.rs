@@ -22,7 +22,7 @@ pub(crate) fn run(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
     };
     let mut out = Vec::new();
     for s in &elf.symbols {
-        if s.kind != SymKind::Object || s.size < crate::limit(params, "data-init") {
+        if s.kind != SymKind::Object || s.size.get() < crate::limit(params, "data-init") {
             continue;
         }
         let Some(sec) = s.section.as_ref().and_then(|n| elf.section(n)) else {
@@ -38,7 +38,7 @@ pub(crate) fn run(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
                 format!(
                     "`{}` is {} of {}: its initial value is stored in flash and copied to RAM at startup",
                     s.name,
-                    bytes(s.size),
+                    bytes(s.size.get()),
                     sec.name
                 ),
             )

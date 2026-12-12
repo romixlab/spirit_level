@@ -12,12 +12,14 @@
 
 use crate::error::ConfigError;
 use crate::reader::Reader;
+use exact_units::Secs;
 
 /// How the CLI lints build and probe the tools; the same for every CLI lint
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CliProbe {
-    /// One run of a tool is killed after this many seconds
-    pub timeout_secs: u64,
+    /// One run of a tool is killed after this long, written as `timeout_secs`
+    #[serde(rename = "timeout_secs")]
+    pub timeout: Secs<u64>,
     /// How many subcommand levels below the tool are probed
     pub depth_max: u32,
     /// How many commands of one tool are probed at most
@@ -33,7 +35,7 @@ pub struct CliProbe {
 impl Default for CliProbe {
     fn default() -> Self {
         Self {
-            timeout_secs: 10,
+            timeout: Secs::new(10),
             depth_max: 4,
             commands_max: 1000,
             build_args: Vec::new(),
@@ -47,7 +49,7 @@ impl CliProbe {
     pub(crate) fn read(mut r: Reader<'_>, errs: &mut Vec<ConfigError>) -> Self {
         let d = Self::default();
         let int = |r: &mut Reader<'_>, k: &str, errs: &mut Vec<ConfigError>| r.opt_int(k, 1, errs);
-        let timeout_secs = int(&mut r, "timeout-secs", errs).map_or(d.timeout_secs, |v| v as u64);
+        let timeout = int(&mut r, "timeout-secs", errs).map_or(d.timeout, |v| Secs::new(v as u64));
         let depth_max = int(&mut r, "depth-max", errs).map_or(d.depth_max, |v| v as u32);
         let commands_max = int(&mut r, "commands-max", errs).map_or(d.commands_max, |v| v as u32);
         let build_args = r
@@ -59,7 +61,7 @@ impl CliProbe {
             .unwrap_or(d.commands_heading);
         r.finish(errs);
         Self {
-            timeout_secs,
+            timeout,
             depth_max,
             commands_max,
             build_args,

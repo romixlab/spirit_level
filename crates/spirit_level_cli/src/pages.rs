@@ -128,13 +128,13 @@ fn table(pages: &[PageReport]) -> String {
                 p.page.clone(),
                 p.kind.name().to_owned(),
                 s.words.to_string(),
-                format!("{:.1}m", s.reading_minutes),
+                format!("{:.1}m", s.reading.as_secs_f64() / 60.0),
                 s.longest_run.to_string(),
                 s.longest_paragraph_run.to_string(),
                 s.paragraph_max.to_string(),
                 format!("{:.0}", s.sentence_median),
                 score(s.flesch),
-                score(s.passive_percent),
+                score(s.passive.map(|p| p.get())),
                 w.abbreviations.len().to_string(),
                 w.early_terms.len().to_string(),
                 w.synonyms.len().to_string(),
@@ -196,7 +196,9 @@ fn detail(p: &PageReport) -> String {
     let _ = writeln!(
         out,
         "  words {} ({} of prose), reading time {:.1} min",
-        s.words, s.prose_words, s.reading_minutes
+        s.words,
+        s.prose_words,
+        s.reading.as_secs_f64() / 60.0
     );
     let runs: Vec<String> = s
         .runs
@@ -270,7 +272,7 @@ fn detail(p: &PageReport) -> String {
         "  passive sentences {} of {} ({}%)",
         s.passive_sentences,
         s.sentences,
-        score(s.passive_percent)
+        score(s.passive.map(|p| p.get()))
     );
     let w = &p.words;
     let abbr: Vec<String> = w

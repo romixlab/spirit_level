@@ -10,6 +10,7 @@ homepage.workspace = true
 publish = false
 
 [dependencies]
+exact_units = { workspace = true, features = ["time", "serde"] }
 serde.workspace = true
 sl_core.workspace = true
 sl_model.workspace = true

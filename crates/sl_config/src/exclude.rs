@@ -11,6 +11,7 @@
 //! included. An expired entry is an error, as an expired exception is.
 
 use crate::Origin;
+use exact_units::Days;
 use sl_core::{Date, Expiry, glob};
 
 /// Crates or paths no lint reports about
@@ -36,9 +37,9 @@ impl Exclude {
     }
 
     /// Days from `today` to a date expiry; None for a release
-    pub fn days_left(&self, today: Date) -> Option<i64> {
+    pub fn days_left(&self, today: Date) -> Option<Days<i64>> {
         match self.expires {
-            Expiry::Date(d) => Some(d.days() - today.days()),
+            Expiry::Date(d) => Some(d.since_epoch() - today.since_epoch()),
             Expiry::Version(_) => None,
         }
     }

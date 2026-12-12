@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 annotate-snippets.workspace = true
+exact_units = { workspace = true, features = ["time"] }
 serde_json.workspace = true
 sl_config.workspace = true
 sl_core.workspace = true

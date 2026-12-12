@@ -339,6 +339,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "exact_units"
+version = "0.1.1"
+source = "git+https://github.com/romixlab/exact_units#cf60c926ebec7c6c5358a04e8da05a19546667f5"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1046,6 +1054,7 @@ dependencies = [
 name = "sl_board"
 version = "0.15.0"
 dependencies = [
+ "exact_units",
  "serde",
  "serde_json",
  "sl_board_model",
@@ -1076,6 +1085,7 @@ dependencies = [
 name = "sl_config"
 version = "0.15.0"
 dependencies = [
+ "exact_units",
  "serde",
  "sl_core",
  "sl_model",
@@ -1086,6 +1096,7 @@ dependencies = [
 name = "sl_core"
 version = "0.15.0"
 dependencies = [
+ "exact_units",
  "serde",
 ]
 
@@ -1103,6 +1114,7 @@ dependencies = [
 name = "sl_docs"
 version = "0.15.0"
 dependencies = [
+ "exact_units",
  "html5gum",
  "pulldown-cmark",
  "serde",
@@ -1117,6 +1129,7 @@ dependencies = [
 name = "sl_engine"
 version = "0.15.0"
 dependencies = [
+ "exact_units",
  "serde",
  "sl_analysis",
  "sl_config",
@@ -1133,6 +1146,7 @@ name = "sl_firmware"
 version = "0.15.0"
 dependencies = [
  "addr2line",
+ "exact_units",
  "object",
  "proc-macro2",
  "quote",
@@ -1174,6 +1188,7 @@ dependencies = [
 name = "sl_lints_cli"
 version = "0.15.0"
 dependencies = [
+ "exact_units",
  "sl_analysis",
  "sl_core",
  "sl_model",
@@ -1355,6 +1370,7 @@ name = "sl_model"
 version = "0.15.0"
 dependencies = [
  "cargo_metadata",
+ "exact_units",
  "proc-macro2",
  "sl_core",
  "syn 3.0.10",
@@ -1367,6 +1383,7 @@ name = "sl_report"
 version = "0.15.0"
 dependencies = [
  "annotate-snippets",
+ "exact_units",
  "serde_json",
  "sl_config",
  "sl_core",

@@ -63,7 +63,7 @@ pub(crate) fn run(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
             })
             .filter_map(|c| c.frame)
             .max();
-        let Some(frame) = frame.filter(|&fr| u64::from(fr) >= crate::limit(params, "move-frame")) else {
+        let Some(frame) = frame.filter(|&fr| u64::from(fr.get()) >= crate::limit(params, "move-frame")) else {
             continue;
         };
         out.push(
@@ -73,7 +73,7 @@ pub(crate) fn run(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
                 format!(
                     "`{}` moves a value into the static `{cell}` with `.init(..)`; its frame in the ELF is {}: the value is built on the stack first",
                     f.path,
-                    bytes(frame as u64)
+                    bytes(u64::from(frame.get()))
                 ),
             )
             .span(Span::at(&call.loc.file, call.loc.line, call.loc.column))

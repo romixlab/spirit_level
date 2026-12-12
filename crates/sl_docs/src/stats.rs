@@ -2,41 +2,53 @@
 
 use crate::page::{Break, Item, MarkKind, Page};
 use crate::text::{flesch, passive, sentences, syllables, words};
+use core::time::Duration;
+use exact_units::Percent;
 
 /// The constants of the reading time
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub struct ReadingSpeed {
     /// Words read per minute
     pub wpm: f64,
-    /// Seconds the first figure costs
-    pub image_first_seconds: f64,
-    /// Seconds every figure costs at least
-    pub image_min_seconds: f64,
+    /// What the first figure costs
+    #[serde(serialize_with = "seconds")]
+    pub image_first: Duration,
+    /// What every figure costs at least
+    #[serde(serialize_with = "seconds")]
+    pub image_min: Duration,
     /// Figures over which the cost falls from the first to the floor
     pub image_falloff_count: usize,
 }
 
 impl ReadingSpeed {
-    /// Seconds the `i`-th figure (1-based) costs: falling from the first figure's cost to the floor over
+    /// What the `i`-th figure (1-based) costs: falling from the first figure's cost to the floor over
     /// `image_falloff_count` figures, then the floor
-    pub fn image_seconds(&self, i: usize) -> f64 {
-        let (first, floor, n) = (
-            self.image_first_seconds,
-            self.image_min_seconds,
-            self.image_falloff_count,
-        );
+    pub fn image_time(&self, i: usize) -> Duration {
+        let (first, floor, n) = (self.image_first, self.image_min, self.image_falloff_count);
         if n <= 1 || i > n {
             return floor;
         }
-        let step = (first - floor) / (n - 1) as f64;
-        (first - step * (i - 1) as f64).max(floor)
+        let step = first.saturating_sub(floor).div_f64((n - 1) as f64);
+        first
+            .saturating_sub(step.mul_f64((i - 1) as f64))
+            .max(floor)
     }
 
-    /// Minutes to read `words` words and look at `figures` figures
-    pub fn minutes(&self, words: usize, figures: usize) -> f64 {
-        let images: f64 = (1..=figures).map(|i| self.image_seconds(i)).sum();
-        (words as f64 / self.wpm * 60.0 + images) / 60.0
+    /// The time to read `words` words and look at `figures` figures
+    pub fn reading_time(&self, words: usize, figures: usize) -> Duration {
+        let images: Duration = (1..=figures).map(|i| self.image_time(i)).sum();
+        Duration::from_secs_f64(words as f64 / self.wpm * 60.0) + images
     }
+}
+
+/// Serializes a time as plain seconds
+fn seconds<S: serde::Serializer>(d: &Duration, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_f64(d.as_secs_f64())
+}
+
+/// Serializes a time as plain minutes
+fn minutes<S: serde::Serializer>(d: &Duration, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_f64(d.as_secs_f64() / 60.0)
 }
 
 /// A run of prose between two visual breaks
@@ -66,8 +78,9 @@ pub struct Stats {
     pub words: usize,
     /// Words of prose
     pub prose_words: usize,
-    /// Reading time in minutes, figures included
-    pub reading_minutes: f64,
+    /// Reading time, figures included; written as `reading_minutes`
+    #[serde(rename = "reading_minutes", serialize_with = "minutes")]
+    pub reading: Duration,
     /// The runs of prose between visual breaks, in order
     pub runs: Vec<Run>,
     /// The longest run's words
@@ -123,7 +136,8 @@ pub struct Stats {
     /// Sentences that read as passive ([`passive`]); 0 for a page not in English
     pub passive_sentences: usize,
     /// Percent of the sentences that read as passive; None for a page not in English or without sentences
-    pub passive_percent: Option<f64>,
+    #[serde(rename = "passive_percent")]
+    pub passive: Option<Percent<f64>>,
 }
 
 fn median(mut v: Vec<usize>) -> f64 {
@@ -222,12 +236,13 @@ pub struct Lookup {
 
 impl Lookup {
     /// The share of the page its items, tables and code make, in percent; 0 for an empty page
-    pub fn percent(&self) -> f64 {
+    pub fn share(&self) -> Percent<f64> {
         let looked_up = self.items + self.tables + self.code;
-        match looked_up + self.prose {
+        let percent = match looked_up + self.prose {
             0 => 0.0,
             all => looked_up as f64 * 100.0 / all as f64,
-        }
+        };
+        Percent::try_new(percent).unwrap_or_default()
     }
 }
 
@@ -307,7 +322,7 @@ pub fn stats(page: &Page, speed: &ReadingSpeed, english: bool) -> Stats {
     Stats {
         words,
         prose_words,
-        reading_minutes: speed.minutes(words, figures),
+        reading: speed.reading_time(words, figures),
         longest_run: runs.iter().map(|r| r.words).max().unwrap_or(0),
         runs,
         longest_paragraph_run: paragraph_runs.iter().map(|r| r.words).max().unwrap_or(0),
@@ -347,8 +362,9 @@ pub fn stats(page: &Page, speed: &ReadingSpeed, english: bool) -> Stats {
             None
         },
         passive_sentences: passives,
-        passive_percent: (english && !sent.is_empty())
-            .then(|| passives as f64 * 100.0 / sent.len() as f64),
+        passive: (english && !sent.is_empty()).then(|| {
+            Percent::try_new(passives as f64 * 100.0 / sent.len() as f64).unwrap_or_default()
+        }),
     }
 }
 
@@ -359,8 +375,8 @@ mod tests {
 
     const SPEED: ReadingSpeed = ReadingSpeed {
         wpm: 230.0,
-        image_first_seconds: 12.0,
-        image_min_seconds: 3.0,
+        image_first: Duration::from_secs(12),
+        image_min: Duration::from_secs(3),
         image_falloff_count: 10,
     };
 
@@ -377,18 +393,18 @@ mod tests {
             prose: 4,
         };
         assert_eq!(got, want);
-        assert!((got.percent() - 500.0 / 9.0).abs() < 1e-9);
-        assert!(l("").percent().abs() < 1e-9);
+        assert!((got.share().get() - 500.0 / 9.0).abs() < 1e-9);
+        assert!(l("").share().get().abs() < 1e-9);
     }
 
     #[test]
     fn image_time_falls_to_the_floor() {
-        assert_eq!(SPEED.image_seconds(1), 12.0);
-        assert_eq!(SPEED.image_seconds(10), 3.0);
-        assert_eq!(SPEED.image_seconds(11), 3.0);
-        assert!((SPEED.image_seconds(2) - 11.0).abs() < 1e-9);
-        assert!((SPEED.minutes(230, 0) - 1.0).abs() < 1e-9);
-        assert!((SPEED.minutes(0, 1) - 0.2).abs() < 1e-9);
+        assert_eq!(SPEED.image_time(1), Duration::from_secs(12));
+        assert_eq!(SPEED.image_time(10), Duration::from_secs(3));
+        assert_eq!(SPEED.image_time(11), Duration::from_secs(3));
+        assert!((SPEED.image_time(2).as_secs_f64() - 11.0).abs() < 1e-9);
+        assert!((SPEED.reading_time(230, 0).as_secs_f64() - 60.0).abs() < 1e-9);
+        assert!((SPEED.reading_time(0, 1).as_secs_f64() - 12.0).abs() < 1e-9);
     }
 
     #[test]
@@ -406,8 +422,8 @@ mod tests {
         assert_eq!(s.code_lines, 1);
         assert!(s.flesch.is_some());
         assert_eq!(stats(&p, &SPEED, false).flesch, None);
-        assert_eq!(s.passive_percent, Some(0.0));
-        assert_eq!(stats(&p, &SPEED, false).passive_percent, None);
+        assert_eq!(s.passive.map(Percent::get), Some(0.0));
+        assert_eq!(stats(&p, &SPEED, false).passive, None);
     }
 
     #[test]
@@ -419,7 +435,7 @@ mod tests {
         );
         let s = stats(&p, &SPEED, true);
         assert_eq!(s.passive_sentences, 2);
-        assert_eq!(s.passive_percent, Some(50.0));
+        assert_eq!(s.passive.map(Percent::get), Some(50.0));
     }
 
     #[test]

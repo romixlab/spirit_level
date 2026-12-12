@@ -77,7 +77,7 @@ pub(crate) fn run(fw: &Firmware<'_>, _params: &Params) -> Vec<Diagnostic> {
             .span(span())
             .help(format!(
                 "make room for the stack: RAM sections take the whole region ({}); check for an empty section at the end of RAM (flip-link 0.1.12) and for oversized statics",
-                region.map_or_else(String::new, |r| bytes(r.length))
+                region.map_or_else(String::new, |r| bytes(r.length.get()))
             )),
         );
     }

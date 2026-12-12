@@ -60,7 +60,7 @@ fn moves(cx: &Context<'_>, c: &Commit) {
     };
     for ch in changes
         .iter()
-        .filter(|ch| ch.status == 'R' && ch.similarity.is_some_and(|s| s < 100))
+        .filter(|ch| ch.status == 'R' && ch.similarity.is_some_and(|s| s.get() < 100))
     {
         let Some(from) = &ch.from else { continue };
         if !p.list("files").iter().any(|g| glob::matches(g, &ch.path)) {

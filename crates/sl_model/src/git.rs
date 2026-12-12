@@ -7,6 +7,7 @@
 //! engine reads `Spirit-Level: allow(lint) reason` trailers of the commits a lint checked as waivers of that commit.
 
 use crate::project::command;
+use exact_units::Percent;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -47,7 +48,7 @@ pub struct Change {
     /// The path before, for a rename or a copy
     pub from: Option<String>,
     /// The similarity git found for a rename or a copy, in percent
-    pub similarity: Option<u8>,
+    pub similarity: Option<Percent<u8>>,
 }
 
 impl Commit {
@@ -255,7 +256,7 @@ pub fn changes(root: &Path, c: &Commit) -> Result<Vec<Change>, String> {
     let mut v = Vec::new();
     while let Some(st) = parts.next() {
         let status = st.chars().next().unwrap_or('M');
-        let similarity = st[status.len_utf8()..].parse().ok();
+        let similarity = st[status.len_utf8()..].parse().ok().map(Percent::new);
         let first = parts.next().unwrap_or_default().to_owned();
         let (path, from) = if matches!(status, 'R' | 'C') {
             (parts.next().unwrap_or_default().to_owned(), Some(first))

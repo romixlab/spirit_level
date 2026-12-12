@@ -185,9 +185,11 @@ impl Description {
 }
 
 /// The largest description read: a board with every pin described twice over is under 100 KiB.
+// spirit-level: allow(exact-units-quantity) expires=2027-03-31 exact_units is not on crates.io, and this crate is published
 pub const DESCRIPTION_BYTES_MAX: u64 = 4 << 20;
 
 /// Reads a UTF-8 file of at most `max_bytes`; a longer one is an `InvalidData` error.
+// spirit-level: allow(exact-units-quantity) expires=2027-03-31 exact_units is not on crates.io, and this crate is published
 pub(crate) fn read_bounded(path: &Path, max_bytes: u64) -> std::io::Result<String> {
     use std::io::Read;
     let mut text = String::new();

@@ -5,6 +5,7 @@
 
 use super::Region;
 use super::thumb;
+use exact_units::Bytes as ByteCount;
 use object::elf;
 use object::read::elf::{FileHeader, ProgramHeader, SectionHeader, Sym};
 use sl_core::Span;
@@ -32,7 +33,7 @@ pub struct Section {
     /// Where it runs (VMA)
     pub addr: u64,
     /// Size in bytes
-    pub size: u64,
+    pub size: ByteCount<u64>,
     /// Where it is stored (LMA), from the LOAD segment that holds it; the VMA when no segment does
     pub load: u64,
     /// Takes memory at run time (`SHF_ALLOC`)
@@ -48,7 +49,7 @@ pub struct Section {
 impl Section {
     /// The first address after it
     pub fn end(&self) -> u64 {
-        self.addr + self.size
+        self.addr + self.size.get()
     }
 
     /// Copied from flash at startup: stored somewhere else than it runs
@@ -99,7 +100,7 @@ pub struct Symbol {
     /// The address; bit 0 (Thumb) cleared for functions
     pub addr: u64,
     /// Size in bytes
-    pub size: u64,
+    pub size: ByteCount<u64>,
     /// What it is
     pub kind: SymKind,
     /// The output section it is in
@@ -112,7 +113,7 @@ pub struct FnCode {
     /// Index into [`Elf::symbols`]
     pub symbol: usize,
     /// Bytes the prologue takes from the stack, `None` when it has none that was recognized
-    pub frame: Option<u32>,
+    pub frame: Option<ByteCount<u32>>,
     /// Indices into [`Elf::symbols`] of the functions it calls (`bl`, `b.w` out of the function)
     pub calls: Vec<usize>,
     /// Calls through a pointer
@@ -221,7 +222,7 @@ impl Elf {
             sections.push(Section {
                 name,
                 addr,
-                size,
+                size: ByteCount::new(size),
                 load,
                 alloc,
                 write: flags & elf::SHF_WRITE != 0,
@@ -287,10 +288,10 @@ impl Elf {
                 .as_ref()
                 .and_then(|n| self.section(n))
                 .is_some_and(|x| x.exec);
-            if s.size == 0 || !exec {
+            if s.size.get() == 0 || !exec {
                 continue;
             }
-            let Some(code) = bytes_at(addr, s.size) else {
+            let Some(code) = bytes_at(addr, s.size.get()) else {
                 continue;
             };
             let c = thumb::read(addr, code, literal);
@@ -341,7 +342,7 @@ impl Elf {
 
     /// Sections that take memory at run time and have a size
     pub fn alloc_sections(&self) -> impl Iterator<Item = &Section> {
-        self.sections.iter().filter(|s| s.alloc && s.size > 0)
+        self.sections.iter().filter(|s| s.alloc && s.size.get() > 0)
     }
 }
 
@@ -397,7 +398,7 @@ impl<'e> CallDepths<'e> {
             }
         }
         self.on_path.pop();
-        let d = c.frame.unwrap_or(0) as u64 + best.0;
+        let d = u64::from(c.frame.map_or(0, ByteCount::get)) + best.0;
         self.memo.insert(sym, (d, best.1));
         d
     }
@@ -528,7 +529,7 @@ fn read_symbols(
                 name: demangle(&raw),
                 raw,
                 addr,
-                size: sym.st_size(endian).into(),
+                size: ByteCount::new(sym.st_size(endian).into()),
                 kind,
                 section,
             });

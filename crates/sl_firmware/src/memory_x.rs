@@ -5,6 +5,8 @@
 //! `l`), with expressions of numbers (`0x0800_0000` is not valid in a linker script, `512K`, `1M`), `+ - *`,
 //! parentheses and `ORIGIN(R)` / `LENGTH(R)` of a region above. A region whose expressions can't be read is left out.
 
+use exact_units::Bytes;
+
 /// One region of `MEMORY`
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Region {
@@ -15,7 +17,7 @@ pub struct Region {
     /// Its start address
     pub origin: u64,
     /// Its size in bytes
-    pub length: u64,
+    pub length: Bytes<u64>,
     /// The 1-based line of the name in memory.x
     pub line: u32,
 }
@@ -23,7 +25,7 @@ pub struct Region {
 impl Region {
     /// The first address after it
     pub fn end(&self) -> u64 {
-        self.origin + self.length
+        self.origin + self.length.get()
     }
 
     /// Whether an address is inside it
@@ -134,7 +136,7 @@ pub fn regions(text: &str) -> Vec<Region> {
                 name: name.clone(),
                 attrs,
                 origin,
-                length,
+                length: Bytes::new(length),
                 line: line_at(text, name_at),
             });
         }
@@ -320,7 +322,7 @@ impl Parser<'_> {
                 Some(if f == "ORIGIN" {
                     region.origin
                 } else {
-                    region.length
+                    region.length.get()
                 })
             }
             _ => None,
@@ -338,7 +340,10 @@ mod tests {
             "MEMORY { FLASH : ORIGIN = 0x08000000, LENGTH = 512K  RAM : ORIGIN = 0x20000000, LENGTH = 144K }",
         );
         assert_eq!(r.len(), 2);
-        assert_eq!((r[0].origin, r[0].length), (0x0800_0000, 512 * 1024));
+        assert_eq!(
+            (r[0].origin, r[0].length),
+            (0x0800_0000, Bytes::new(512 * 1024))
+        );
         assert_eq!(r[1].name, "RAM");
         assert!(r[0].is_flash() && r[1].is_ram());
 
@@ -346,12 +351,12 @@ mod tests {
         let r = regions(text);
         assert_eq!(r.len(), 3, "{r:?}");
         assert_eq!(r[0].origin, 0x0800_4000);
-        assert_eq!(r[0].length, 240 * 1024);
+        assert_eq!(r[0].length, Bytes::new(240 * 1024));
         assert_eq!(r[0].attrs, "rx");
         assert_eq!(r[0].line, 5);
         assert_eq!(r[1].line, 6);
         assert!(r[1].is_ram());
         assert_eq!(r[2].origin, 0x2002_0000);
-        assert_eq!(r[2].length, 8);
+        assert_eq!(r[2].length, Bytes::new(8));
     }
 }

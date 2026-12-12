@@ -28,7 +28,7 @@ pub(crate) fn run(fw: &Firmware<'_>, _params: &Params) -> Vec<Diagnostic> {
     let Some(elf) = &fw.elf else {
         return Vec::new();
     };
-    let Some(s) = elf.section(".cnt_bkp_buffer").filter(|s| s.size > 0) else {
+    let Some(s) = elf.section(".cnt_bkp_buffer").filter(|s| s.size.get() > 0) else {
         return Vec::new();
     };
     let span = match fw.region_at(s.addr) {

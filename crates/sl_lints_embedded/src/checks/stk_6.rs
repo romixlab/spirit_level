@@ -29,7 +29,7 @@ pub(crate) fn run(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
     };
     let mut out = Vec::new();
     for c in &elf.code {
-        let Some(frame) = c.frame.filter(|&f| u64::from(f) > crate::limit(params, "frame")) else {
+        let Some(frame) = c.frame.filter(|&f| u64::from(f.get()) > crate::limit(params, "frame")) else {
             continue;
         };
         let s = &elf.symbols[c.symbol];
@@ -40,7 +40,7 @@ pub(crate) fn run(fw: &Firmware<'_>, params: &Params) -> Vec<Diagnostic> {
                 format!(
                     "`{}` takes {} of stack in one frame (budget {})",
                     s.name,
-                    bytes(frame as u64),
+                    bytes(u64::from(frame.get())),
                     bytes(crate::limit(params, "frame"))
                 ),
             )

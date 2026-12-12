@@ -83,18 +83,19 @@ fn reading_time(cx: &Context<'_>, p: &Page) {
     let speed = reading_speed(cx.config);
     let s = sl_docs::stats::stats(p, &speed, false);
     let max = params.float("max-minutes");
-    if s.reading_minutes > max {
+    let minutes = s.reading.as_secs_f64() / 60.0;
+    if minutes > max {
         cx.emit(
             Diagnostic::new(
                 id,
                 p.rel.clone(),
                 format!(
                     "the page takes {:.1} minutes to read at {} words a minute (budget {max})",
-                    s.reading_minutes, speed.wpm
+                    minutes, speed.wpm
                 ),
             )
             .span(Span::new(p.rel.clone(), 1))
-            .metric("minutes", s.reading_minutes, Some(max))
+            .metric("minutes", minutes, Some(max))
             .confidence(Confidence::Estimate)
             .help("split it into pages a reader finishes in one sitting, or move the details to a reference page"),
         );

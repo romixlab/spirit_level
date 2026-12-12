@@ -1,5 +1,6 @@
 //! Running a CLI binary in a scratch directory: a clean environment, no input, output into pipes, a time limit.
 
+use exact_units::Bytes;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -97,15 +98,15 @@ impl Sandbox {
 
 /// The most output read from one stream of one run; a tool that prints more is cut there and killed at the time
 /// limit
-const OUTPUT_BYTES_MAX: u64 = 4 << 20;
+const OUTPUT_MAX: Bytes<u64> = Bytes::new(4 << 20);
 
-/// Reads a pipe to its end, or to [`OUTPUT_BYTES_MAX`], on a thread of its own, so a full pipe never blocks the
+/// Reads a pipe to its end, or to [`OUTPUT_MAX`], on a thread of its own, so a full pipe never blocks the
 /// child
 fn reader(r: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
     std::thread::spawn(move || {
         let mut buf = Vec::new();
         // a read error ends the output there; what was read is still reported
-        r.take(OUTPUT_BYTES_MAX).read_to_end(&mut buf).ok();
+        r.take(OUTPUT_MAX.get()).read_to_end(&mut buf).ok();
         buf
     })
 }

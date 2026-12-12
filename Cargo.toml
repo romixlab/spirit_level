@@ -6,7 +6,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.15.0"
 edition = "2024"
-rust-version = "1.91"
+rust-version = "1.99"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/romixlab/spirit_level"
 homepage = "https://spl.vhrd.tech/"
@@ -68,6 +68,9 @@ addr2line = { version = "0.27", default-features = false, features = ["std"] }
 object = { version = "0.38", default-features = false, features = ["read_core", "elf", "std"] }
 quote = { version = "1", default-features = false }
 rustc-demangle = { version = "0.1", default-features = false }
+
+# quantities in the types of spirit_level's own code (P2645#12dec-1811); by git, Cargo.lock pins the commit; not in the published sl_board_model
+exact_units = { git = "https://github.com/romixlab/exact_units", default-features = false }
 
 # workspace crates:
 sl_analysis = { path = "crates/sl_analysis" }

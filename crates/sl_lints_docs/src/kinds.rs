@@ -71,7 +71,9 @@ fn layout(cx: &Context<'_>, p: &Page) {
     let params = cx.params(ID);
     let l = lookup(p);
     let min = params.count("min-percent") as f64;
-    if p.kind != Kind::Guide || l.items + l.tables < params.count("min-items") || l.percent() < min
+    if p.kind != Kind::Guide
+        || l.items + l.tables < params.count("min-items")
+        || l.share().get() < min
     {
         return;
     }
@@ -81,7 +83,7 @@ fn layout(cx: &Context<'_>, p: &Page) {
             p.rel.clone(),
             format!(
                 "probably a reference page, and nothing says its kind: items, tables and code are {:.0} % of it (items {}, tables {}, code blocks {}, paragraphs {})",
-                l.percent(),
+                l.share().get(),
                 l.items,
                 l.tables,
                 l.code,
@@ -89,7 +91,7 @@ fn layout(cx: &Context<'_>, p: &Page) {
             ),
         )
         .span(Span::new(p.rel.clone(), 1))
-        .metric("percent", l.percent(), Some(min))
+        .metric("percent", l.share().get(), Some(min))
         .confidence(Confidence::Candidate)
         .help("write `kind: reference` in its front matter or match its path in `reference` of `[docs]`; `kind: guide` when it is read from start to end"),
     );

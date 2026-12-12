@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- spirit_level types its own quantities with exact_units; the baseline is gone and `rust-version` is 1.99 (P2645#12dec-1811).
+- `Date::from_days` and `Date::days` become `Date::from_epoch` and `Date::since_epoch`, typed in days (P2645#12dec-1811).
+
 ## [0.15.0] - 2026-12-12
 
 ### Added

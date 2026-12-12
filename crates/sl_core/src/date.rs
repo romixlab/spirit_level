@@ -1,5 +1,6 @@
 //! Calendar dates without a date crate, and the expiry of an override: a date or a release version.
 
+use exact_units::Days;
 use serde::Serialize;
 use std::fmt;
 
@@ -34,8 +35,8 @@ impl Date {
     }
 
     /// The date of a count of days since 1970-01-01 (Howard Hinnant's civil-from-days)
-    pub fn from_days(days: i64) -> Self {
-        let z = days + 719_468;
+    pub fn from_epoch(days: Days<i64>) -> Self {
+        let z = days.get() + 719_468;
         let era = z.div_euclid(146_097);
         let doe = z - era * 146_097;
         let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
@@ -47,15 +48,15 @@ impl Date {
         Self { year, month, day }
     }
 
-    /// The count of days since 1970-01-01, the inverse of [`Self::from_days`] (Howard Hinnant's days-from-civil)
-    pub fn days(self) -> i64 {
+    /// The count of days since 1970-01-01, the inverse of [`Self::since_epoch`] (Howard Hinnant's days-from-civil)
+    pub fn since_epoch(self) -> Days<i64> {
         let y = i64::from(self.year) - i64::from(self.month <= 2);
         let era = y.div_euclid(400);
         let yoe = y - era * 400;
         let m = i64::from(self.month);
         let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(self.day) - 1;
         let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        era * 146_097 + doe - 719_468
+        Days::new(era * 146_097 + doe - 719_468)
     }
 
     /// Today in UTC from the system clock. Callers that must be deterministic (tests, the engine) take the date
@@ -64,7 +65,7 @@ impl Date {
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
-        Self::from_days(secs.div_euclid(86_400))
+        Self::from_epoch(Days::new(secs.div_euclid(86_400)))
     }
 }
 
@@ -162,10 +163,17 @@ mod tests {
 
     #[test]
     fn days() {
-        assert_eq!(Date::from_days(0).to_string(), "1970-01-01");
-        assert_eq!(Date::from_days(20_405).to_string(), "2025-11-13");
+        assert_eq!(Date::from_epoch(Days::new(0)).to_string(), "1970-01-01");
+        assert_eq!(
+            Date::from_epoch(Days::new(20_405)).to_string(),
+            "2025-11-13"
+        );
         for d in [-800_000, -1, 0, 59, 60, 20_405, 21_000, 3_000_000] {
-            assert_eq!(Date::from_days(d).days(), d, "{d}");
+            assert_eq!(
+                Date::from_epoch(Days::new(d)).since_epoch(),
+                Days::new(d),
+                "{d}"
+            );
         }
     }
 

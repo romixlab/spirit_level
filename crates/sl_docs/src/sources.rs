@@ -19,6 +19,7 @@
 //! folder comes from `cargo metadata --offline` in the book's checkout; a git source's checkout is the folder of
 //! its name in the checkouts folder.
 
+use exact_units::Bytes;
 use sl_model::{ConfigNode, TomlFile};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -37,7 +38,7 @@ const CHECKOUTS_ENV: &str = "WW_BOOK_CHECKOUTS";
 const CHECKOUTS_CACHE: &str = "ww_book";
 
 /// The largest manifest read
-const FILE_BYTES_MAX: u64 = 1024 * 1024;
+const FILE_MAX: Bytes<u64> = Bytes::new(1024 * 1024);
 
 /// Where one source's repo is found
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,11 +94,11 @@ impl Sources {
             return Ok(None);
         };
         let mut text = String::new();
-        f.take(FILE_BYTES_MAX + 1)
+        f.take(FILE_MAX.get() + 1)
             .read_to_string(&mut text)
             .map_err(|e| format!("{FILE}: {e}"))?;
-        if text.len() as u64 > FILE_BYTES_MAX {
-            return Err(format!("{FILE}: over {FILE_BYTES_MAX} bytes"));
+        if text.len() as u64 > FILE_MAX.get() {
+            return Err(format!("{FILE}: over {} bytes", FILE_MAX.get()));
         }
         let tree = TomlFile::parse(FILE, text)?.tree();
         let sources = tree
