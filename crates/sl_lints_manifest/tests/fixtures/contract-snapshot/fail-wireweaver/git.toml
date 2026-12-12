@@ -1,0 +1,5 @@
+# The branch edits the snapshot of a version main has, and deletes another.
+[[commit]]
+message = "ww_edited, ww_removed: snapshots touched"
+files = { "crates/ww_edited/api_snapshots/ww_edited_0_1_0.ron" = "(version: \"0.1.0\", extra: true)\n" }
+remove = ["crates/ww_removed/api_snapshots/ww_removed_0_1_0.ron"]

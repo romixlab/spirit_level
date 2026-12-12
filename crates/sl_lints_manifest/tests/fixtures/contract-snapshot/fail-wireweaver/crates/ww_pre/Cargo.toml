@@ -1,0 +1,7 @@
+[package]
+name = "ww_pre"
+version = "0.1.0-dev"
+edition = "2024"
+
+[package.metadata.wire_weaver]
+wire = "w3.0"

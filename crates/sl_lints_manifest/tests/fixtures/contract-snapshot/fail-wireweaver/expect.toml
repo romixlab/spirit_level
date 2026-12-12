@@ -1,0 +1,15 @@
+[[finding]]
+at = "crates/ww_edited/api_snapshots/ww_edited_0_1_0.ron:1"
+contains = "crates/ww_edited/api_snapshots/ww_edited_0_1_0.ron changed or was removed since main"
+
+[[finding]]
+at = "crates/ww_missing/Cargo.toml:3"
+contains = "ww_missing is at version 0.2.0 but crates/ww_missing/api_snapshots/ww_missing_0_2_0.ron is missing"
+
+[[finding]]
+at = "crates/ww_pre/Cargo.toml:3"
+contains = "contract crate ww_pre is at version 0.1.0-dev, not MAJOR.MINOR.PATCH"
+
+[[finding]]
+at = "crates/ww_removed/api_snapshots/ww_removed_0_1_0.ron:1"
+contains = "crates/ww_removed/api_snapshots/ww_removed_0_1_0.ron changed or was removed since main"

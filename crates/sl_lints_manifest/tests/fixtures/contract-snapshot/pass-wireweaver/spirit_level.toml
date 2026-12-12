@@ -1,0 +1,12 @@
+[lints.contract-snapshot]
+level = "deny"
+reason = "fixture"
+version = "package"
+snapshot = "api_snapshots/{crate}_{major}_{minor}_{patch}.ron"
+
+[map.layers.contracts]
+allow = ["contracts"]
+
+[map.crates]
+ww_a = { layer = "contracts", contract = true }
+ww_b = { layer = "contracts", contract = true }

@@ -1,0 +1,5 @@
+# The branch bumps ww_a to 0.3.0 with a new snapshot; `ww api save` rewrites the index and keeps a superseded
+# definition, and the snapshots of 0.1.0 and 0.2.0 stay as main has them.
+[[commit]]
+message = "ww_a: 0.3.0"
+files = { "crates/ww_a/Cargo.toml" = "[package]\nname = \"ww_a\"\nversion = \"0.3.0\"\nedition = \"2024\"\n\n[package.metadata.wire_weaver]\nwire = \"w3.0\"\n", "crates/ww_a/api_snapshots/ww_a_0_3_0.ron" = "(version: \"0.3.0\")\n", "crates/ww_a/api_snapshots/index.toml" = "index_format = 1\n# 0.3.0\n", "crates/ww_a/api_snapshots/superseded/ww_a_0_3_0-trait-A-0123456789abcdef.ww" = "trait A\n" }

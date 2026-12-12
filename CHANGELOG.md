@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `contract-snapshot`: `version = "package"` and snapshot placeholders `{crate}` `{major}` `{minor}` `{patch}`, for WireWeaver crates (MAN-21).
+
 ### Changed
 
 - `just install` puts spl on PATH through binkeep when it is installed (`deploy/binkeep.toml`), else `cargo install`.

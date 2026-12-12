@@ -1,0 +1,14 @@
+[lints.contract-snapshot]
+level = "deny"
+reason = "fixture"
+version = "package"
+snapshot = "api_snapshots/{crate}_{major}_{minor}_{patch}.ron"
+
+[map.layers.contracts]
+allow = ["contracts"]
+
+[map.crates]
+ww_edited = { layer = "contracts", contract = true }
+ww_missing = { layer = "contracts", contract = true }
+ww_pre = { layer = "contracts", contract = true }
+ww_removed = { layer = "contracts", contract = true }
