@@ -132,6 +132,7 @@ dir = "docs"                # the folder of pages the book takes
 at = "docs/format"          # where the folder stands in the book's repo
 added = ["conformance.md"]  # optional: pages the book's repo keeps in that folder itself
 repo = "../the_book"        # optional: that repo's checkout, relative to this file
+checkouts = "~/.cache/ww_book"  # optional: the checkouts of the repos its sources manifest takes by git
 ```
 
 [page-links](lints/D0021.md) then resolves a link of a page under `dir` from the page's place in the book:
@@ -140,8 +141,33 @@ repo = "../the_book"        # optional: that repo's checkout, relative to this f
 |---|---|
 | into `at` | the file exists under `dir` in this repo |
 | to a page of `added` | as another page of the book |
-| to another page of the book | the file exists in `repo`; a miss is a candidate, since the book may take that page from a third repo |
+| to another page of the book | the file exists in `repo`, else in a repo the book's sources manifest takes pages from |
 | to another page, and `repo` is not set or not checked out | not judged |
+
+A book can take some of its pages from third repos while it builds, so those pages are not in its checkout. When the checkout has a sources manifest, `book_sources.toml` at its root, page-links looks such a page up in the repo that brings it. The manifest lists each repo as a `[[source]]`: its pages folder (`pages`), the folder under `docs/` those pages go to (`into`), and where the repo is found.
+
+```toml
+[[source]]
+package = "ww_si"    # a package the book's Cargo.lock pins
+name = "ww_base"     # optional: the repo's name
+pages = "../docs"    # relative to the package's folder
+into = "std_library"
+
+[[source]]
+git = "https://github.com/vhrdtech/ww_stdlib"  # a repo taken by URL and branch
+branch = "main"
+pages = "docs"                                 # relative to the root of its checkout
+into = "std_library"
+```
+
+A package's folder comes from `cargo metadata --offline` in the book's checkout, so the repo must be fetched there (`cargo fetch`). A repo taken by git is looked up in the folder of its name under `checkouts`. Without that key, the folder is where ww_book keeps its checkouts: `$WW_BOOK_CHECKOUTS`, else `ww_book` in `$XDG_CACHE_HOME` or `~/.cache`.
+
+| A page missing from the checkout | Result |
+|---|---|
+| is in the pages of a source whose `into` holds it | no finding |
+| is in no source | a finding |
+| is not in the sources looked at, and one could not be looked at | a candidate; the message says why |
+| and the checkout has no sources manifest | a candidate |
 
 The navigation of that book, read from `repo`, also says which of the pages are reference pages (see [Kinds of page](#kinds-of-page)).
 

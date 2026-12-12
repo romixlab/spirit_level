@@ -599,6 +599,35 @@ fn metadata(dir: &Path) -> Result<Metadata, LoadError> {
         .map_err(|e| LoadError::Metadata(e.to_string()))
 }
 
+/// The directory of every package the workspace at `dir` resolves, dependencies included, by package name
+///
+/// A full `cargo metadata --offline` (`--locked` with a Cargo.lock) answers, so a package cargo has not fetched is
+/// an error, never a download.
+///
+/// # Errors
+/// cargo cannot run, or cannot resolve the workspace offline
+pub fn package_dirs(dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+    let mut cmd = cargo(dir);
+    cmd.args(["metadata", "--format-version", "1", "--offline"]);
+    if dir.join("Cargo.lock").exists() {
+        cmd.arg("--locked");
+    }
+    let out = cmd.output().map_err(|e| format!("cannot run cargo: {e}"))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned());
+    }
+    let meta = cargo_metadata::MetadataCommand::parse(String::from_utf8_lossy(&out.stdout))
+        .map_err(|e| e.to_string())?;
+    Ok(meta
+        .packages
+        .into_iter()
+        .filter_map(|p| {
+            let dir = p.manifest_path.parent()?.as_std_path().to_path_buf();
+            Some((p.name.to_string(), dir))
+        })
+        .collect())
+}
+
 /// `cargo` with the environment of an outer cargo removed, so a run under `cargo test` or a build script sees
 /// the project as a person would (`CARGO_HOME` and registry settings stay)
 fn cargo(dir: &Path) -> Command {

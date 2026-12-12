@@ -154,6 +154,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `DOCS-19` glossary-ignore-phrases: an `ignore` entry of `glossary-terms` that names no term is a phrase, matched as whole words before the terms, so its words are no use of one.
 - ✅ `DOCS-20` page-kinds: a page's kind comes from its front matter (`kind`), the `records` patterns, the navigation of its book (`reference-sections`, also of the book `[docs.book] repo` names), then the `reference` patterns; `page-kind` hints at a page laid out to be looked up.
 - ✅ `DOCS-21` `known-terms`: `abbreviation-first-use` knows common software terms, the `embedded` tier adds hardware terms, `also-known` adds a repo's, and pages of `[docs.book]` take the long forms of the book in its `repo`.
+- ✅ `DOCS-22` book-sources: `page-links` looks a page the book takes from a third repo up in that repo, by the book's `book_sources.toml`: a package through `cargo metadata`, a git repo in its checkout.
 
 ## AI - code written with agents
 

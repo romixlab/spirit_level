@@ -1,0 +1,16 @@
+[[finding]]
+at = "docs/wire.md:3"
+contains = "nor in the pages of `units`"
+
+[[finding]]
+at = "docs/wire.md:5"
+contains = "nor in the pages of `codecs`"
+
+[[finding]]
+at = "docs/wire.md:7"
+contains = "no repo its `book_sources.toml` lists brings it"
+
+[[finding]]
+at = "docs/wire.md:9"
+contains = "`tools` not looked at: no checkout at"
+confidence = "candidate"

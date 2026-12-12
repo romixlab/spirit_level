@@ -27,6 +27,7 @@
 //! at = "docs/serdes"             # where they stand in the book's repo
 //! added = ["conformance.md"]     # pages the book's repo keeps in that folder itself, relative to `at`
 //! repo = "../wire_weaver"        # that repo's checkout, relative to this file: its other pages are looked up there
+//! checkouts = "~/.cache/ww_book" # the checkouts of the git sources its book_sources.toml names; default: ww_book's
 //! ```
 //!
 //! Without `dir`, `content`, `sources` and `url`, the generator's own settings decide: zola reads `main` from
@@ -217,6 +218,9 @@ pub struct Book {
     pub added: Vec<String>,
     /// The book's repo checkout, as written; None: links to its other pages are not looked up
     pub repo: Option<String>,
+    /// The folder of the checkouts of the git sources the book's sources manifest names, as written (`~/` is the
+    /// home folder); None: where `ww_book` keeps them
+    pub checkouts: Option<String>,
     /// The directory a relative `repo` starts from: the directory of the file the table is in
     pub base: PathBuf,
     /// Where the table is written
@@ -247,12 +251,14 @@ impl Book {
         let at = folder("at", errs);
         let added = r.opt_list("added", true, errs).unwrap_or_default();
         let repo = r.opt_str("repo", errs);
+        let checkouts = r.opt_str("checkouts", errs);
         r.finish(errs);
         Some(Self {
             dir: dir?,
             at: at?,
             added,
             repo,
+            checkouts,
             base: base.to_path_buf(),
             origin,
         })
@@ -274,6 +280,16 @@ impl Book {
     /// The book's repo checkout; None when the table names none
     pub fn checkout(&self) -> Option<PathBuf> {
         self.repo.as_ref().map(|r| self.base.join(r))
+    }
+
+    /// The folder of the git sources' checkouts the table names: relative to the file, `~/` from the home folder;
+    /// None when it names none, or `~/` and there is no home folder
+    pub fn checkouts_dir(&self) -> Option<PathBuf> {
+        let c = self.checkouts.as_deref()?;
+        match c.strip_prefix("~/") {
+            Some(rest) => Some(PathBuf::from(std::env::var_os("HOME")?).join(rest)),
+            None => Some(self.base.join(c)),
+        }
     }
 }
 

@@ -1,0 +1,16 @@
+extends = []
+
+# `book/` stands for the checkout of the repo that builds the book, `units/` for a repo it takes pages from by a
+# package, `cache/` for the checkouts of those it takes by git
+[docs]
+skip = ["book/**", "units/**", "cache/**"]
+
+[docs.book]
+dir = "docs"
+at = "docs/format"
+repo = "book"
+checkouts = "cache"
+
+[lints.page-links]
+level = "deny"
+reason = "fixture"
