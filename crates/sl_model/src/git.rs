@@ -1,5 +1,8 @@
 //! The commits of a branch, read with git: `base..HEAD`, merges left out, oldest first.
 //!
+//! The commits the base's upstream has are left out too: a local `main` behind its remote would count pushed history
+//! as the branch's work.
+//!
 //! A commit's findings are placed at `commit:<12 hex>` with the line of its message (the subject is line 1). The
 //! engine reads `Spirit-Level: allow(lint) reason` trailers of the commits a lint checked as waivers of that commit.
 
@@ -134,6 +137,19 @@ pub fn newest_tag(root: &Path, glob: &str) -> Result<Option<String>, String> {
     Ok(out.lines().next().map(str::to_owned))
 }
 
+/// The remote-tracking branch a local branch follows: its upstream, else `origin/<branch>`; `None` when `base` is no
+/// local branch or neither is known here
+fn upstream(root: &Path, base: &str) -> Option<String> {
+    let resolve = |rev: &str| {
+        git(root, &["rev-parse", "--verify", "--quiet", rev])
+            .ok()
+            .map(|h| h.trim().to_owned())
+    };
+    resolve(&format!("refs/heads/{base}"))?;
+    resolve(&format!("{base}@{{upstream}}^{{commit}}"))
+        .or_else(|| resolve(&format!("refs/remotes/origin/{base}^{{commit}}")))
+}
+
 fn read(root: &Path, base: &str) -> Result<Vec<Commit>, String> {
     git(
         root,
@@ -145,16 +161,16 @@ fn read(root: &Path, base: &str) -> Result<Vec<Commit>, String> {
         ],
     )
     .map_err(|e| format!("`{base}` is not a commit here: {e}"))?;
-    let log = git(
-        root,
-        &[
-            "log",
-            "--no-merges",
-            "--reverse",
-            "--format=%H%x1f%B%x1e",
-            &format!("{base}..HEAD"),
-        ],
-    )?;
+    let mut args = vec![
+        "log".to_owned(),
+        "--no-merges".to_owned(),
+        "--reverse".to_owned(),
+        "--format=%H%x1f%B%x1e".to_owned(),
+        format!("{base}..HEAD"),
+    ];
+    args.extend(upstream(root, base).map(|u| format!("^{u}")));
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let log = git(root, &args)?;
     Ok(log
         .split('\x1e')
         .filter_map(|rec| {
