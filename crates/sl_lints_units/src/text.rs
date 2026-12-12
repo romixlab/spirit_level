@@ -222,7 +222,7 @@ fn parse_help(units: &[String]) -> String {
         ""
     };
     format!(
-        "read the number with its unit as `exact_units::Exact<U>` (`FromStr`: `1.5 ms`, `24 MHz`, any SI prefix) and convert it into the field's `Fixed`; a serde field takes `exact_units::serde::with_unit`{time}"
+        "read the number with its unit as `exact_units::Exact<U>` (`FromStr`: `1.5 ms`, `24 MHz`, any metric prefix) and convert it into the field's `Fixed`; a serde field takes `exact_units::serde::with_unit`{time}"
     )
 }
 
