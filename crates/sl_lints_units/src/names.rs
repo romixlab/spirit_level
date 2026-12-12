@@ -123,9 +123,19 @@ impl Tables {
         (!span).then(|| point.clone())
     }
 
-    /// Whether the name ends in a unit word that has no type in the table (`frame_size_px`)
+    /// Whether the name ends in a unit word that has no type in the table (`frame_size_px`), or counts things: it
+    /// ends in the plural of a qualifier (`MAX_RATE_LIMITS`, a count of rate limits) that is no unit word
     pub fn untyped(&self, name: &str) -> bool {
-        self.last(name).is_some_and(|l| self.untyped.contains(&l))
+        self.last(name).is_some_and(|l| self.untyped.contains(&l)) || self.counts(name)
+    }
+
+    /// Whether the name's last word is the plural of a qualifier and no unit word
+    fn counts(&self, name: &str) -> bool {
+        words(name).last().is_some_and(|w| {
+            lookup(&self.units, w).is_none()
+                && w.strip_suffix('s')
+                    .is_some_and(|one| self.qualifiers.iter().any(|q| q == one))
+        })
     }
 
     /// A quantity word anywhere in the name and its type
@@ -390,9 +400,10 @@ pub(crate) mod tests {
                     &[
                         "latency=Fixed<Second, P, T>",
                         "deadline=Fixed<Second, P, T>",
+                        "rate=Fixed<Hertz, P, T>",
                     ],
                 ),
-                ("qualifiers", &["max"]),
+                ("qualifiers", &["max", "limit"]),
                 ("untyped-units", &["ticks"]),
                 ("points", &["now", "deadline"]),
                 ("core", &["ms", "Latency"]),
@@ -434,6 +445,15 @@ pub(crate) mod tests {
             ["Fixed<Meter, Nano, T>", "Fixed<Torque, One, T>"]
         );
         assert_eq!(fixed_parts(t), Some(("Meter", "Nano")));
+    }
+
+    #[test]
+    fn a_plural_qualifier_counts_things() {
+        let t = tables();
+        assert!(t.untyped("MAX_RATE_LIMITS"));
+        assert!(t.quantity("MAX_RATE_LIMITS").is_some());
+        assert!(!t.untyped("rate_limit"));
+        assert!(!t.untyped("rate_max"));
     }
 
     #[test]

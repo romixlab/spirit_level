@@ -105,3 +105,6 @@ impl Typed2 {
         self.wait + core::time::Duration::from_millis(extra)
     }
 }
+
+/// A name that ends in the plural of a qualifier counts those things: no rate.
+pub const MAX_RATE_LIMITS: usize = 8;

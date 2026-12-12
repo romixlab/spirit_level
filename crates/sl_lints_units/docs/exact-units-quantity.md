@@ -20,7 +20,7 @@ A name that says neither takes its unit from what reads it, then from its doc co
 - `Duration::from_millis(n)` and the other constructors give the unit of a parameter, a constant or a field (`self.wait`) passed to them.
 - A doc comment names the unit as `in ms`, `, bytes` at the end of a line, `(ms)`, or a first word such as `Seconds since boot`. The parameter `doc-units` lists the words. A finding from the doc comment alone reports at `warn` at most.
 
-A byte buffer (`&[u8]`, `Vec<u8>`, `[u8; 4]`) holds bytes, not a quantity, and passes whatever its name. So does a name that ends in a unit with no type in the table, such as `frame_size_px`. Trait implementations are skipped, because the trait owns their signatures; so are `extern` functions and FFI declarations. Test code is not checked, nor every crate of a test layer (`test = true` in the [crate map](../map.md#test-layers)). The lint reads names only, so each finding is an estimate.
+A byte buffer (`&[u8]`, `Vec<u8>`, `[u8; 4]`) holds bytes, not a quantity, and passes whatever its name. So does a name that ends in a unit with no type in the table, such as `frame_size_px`, or in the plural of a qualifier, which counts things: `MAX_RATE_LIMITS`. Trait implementations are skipped, because the trait owns their signatures; so are `extern` functions and FFI declarations. Test code is not checked, nor every crate of a test layer (`test = true` in the [crate map](../map.md#test-layers)). The lint reads names only, so each finding is an estimate.
 
 ```rust
 pub struct Config {
