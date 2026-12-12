@@ -329,3 +329,4 @@ D0023 = { id = "page-figures", group = "docs", status = "active" }
 D0024 = { id = "paragraph-run-words", group = "docs", status = "active" }
 D0025 = { id = "prose-per-element", group = "docs", status = "active" }
 D0026 = { id = "glossary-terms", group = "docs", status = "active" }
+D0027 = { id = "page-kind", group = "docs", status = "active" }

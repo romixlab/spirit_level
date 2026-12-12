@@ -5,9 +5,8 @@
 //! quotes. Headings, code, figures, tables, videos, details and calls to action are what they are in Markdown;
 //! labels, captions, term lists and other marked elements are none of them.
 
-use crate::page::{
-    Admonition, Break, Kind, Link, Page, Source, Walk, diagram, image_file, level_of,
-};
+use crate::kinds::PageKind;
+use crate::page::{Admonition, Break, Link, Page, Source, Walk, diagram, image_file, level_of};
 use html5gum::{DefaultEmitter, Token, Tokenizer};
 use pulldown_cmark::{CodeBlockKind, CowStr, Tag, TagEnd};
 
@@ -473,7 +472,7 @@ impl Front<'_> {
 }
 
 /// Reads a built page; None when it has no content element (a redirect, a page outside the site's layout)
-pub fn parse(rel: impl Into<String>, kind: Kind, html: &str, m: Markup<'_>) -> Option<Page> {
+pub fn parse(rel: impl Into<String>, kind: PageKind, html: &str, m: Markup<'_>) -> Option<Page> {
     let mut f = Front {
         m,
         w: Walk::new(html).with_rules(m.images),
@@ -520,7 +519,9 @@ pub fn parse(rel: impl Into<String>, kind: Kind, html: &str, m: Markup<'_>) -> O
     }
     Some(Page {
         rel: rel.into(),
-        kind,
+        kind: kind.kind,
+        kind_from: kind.from,
+        kind_unknown: None,
         source: Source::Html,
         language: f.language,
         title: f
@@ -577,7 +578,7 @@ fn b() {}
         let capture = ["term-fig".to_owned()];
         parse(
             "public/index.html",
-            Kind::Guide,
+            PageKind::default(),
             html,
             Markup {
                 content: &sel,
@@ -594,7 +595,9 @@ fn b() {}
         p.items
             .iter()
             .map(|i| match i {
-                Item::Heading { level, text, line } => format!("h{level}:{text}@{line}"),
+                Item::Heading {
+                    level, text, line, ..
+                } => format!("h{level}:{text}@{line}"),
                 Item::Prose { text, line, .. } => format!("p:{text}@{line}"),
                 Item::Code { lang, lines, .. } => {
                     format!("code:{}:{lines}", lang.as_deref().unwrap_or("-"))

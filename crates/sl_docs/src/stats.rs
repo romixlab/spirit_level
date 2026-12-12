@@ -1,6 +1,6 @@
 //! The reading metrics of a page: how much there is to read and how it is shaped.
 
-use crate::page::{Break, Item, Page};
+use crate::page::{Break, Item, MarkKind, Page};
 use crate::text::{flesch, passive, sentences, syllables, words};
 
 /// The constants of the reading time
@@ -206,6 +206,60 @@ pub fn elements(page: &Page) -> usize {
     n
 }
 
+/// How much of a page is made to be looked up: its items (a section heading or a list item that opens with inline
+/// code, the name of what it describes), its tables and its code, against its prose
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lookup {
+    /// Section headings and list items that open with inline code
+    pub items: usize,
+    /// Tables
+    pub tables: usize,
+    /// Code blocks
+    pub code: usize,
+    /// Paragraphs and the other list items
+    pub prose: usize,
+}
+
+impl Lookup {
+    /// The share of the page its items, tables and code make, in percent; 0 for an empty page
+    pub fn percent(&self) -> f64 {
+        let looked_up = self.items + self.tables + self.code;
+        match looked_up + self.prose {
+            0 => 0.0,
+            all => looked_up as f64 * 100.0 / all as f64,
+        }
+    }
+}
+
+/// What a page's layout is made of; headings of plain words, figures and other breaks count on neither side
+pub fn lookup(page: &Page) -> Lookup {
+    let mut l = Lookup {
+        items: 0,
+        tables: 0,
+        code: 0,
+        prose: 0,
+    };
+    for item in &page.items {
+        match item {
+            Item::Heading { level, code, .. } => l.items += usize::from(*code && *level > 1),
+            Item::Prose { marks, list, .. } => {
+                let named = *list
+                    && marks
+                        .iter()
+                        .any(|m| m.kind == MarkKind::Code && m.start == 0);
+                if named {
+                    l.items += 1;
+                } else {
+                    l.prose += 1;
+                }
+            }
+            Item::Code { .. } => l.code += 1,
+            Item::Break { what, .. } => l.tables += usize::from(*what == Break::Table),
+        }
+    }
+    l
+}
+
 /// The metrics of a page; `english` turns Flesch reading ease on
 pub fn stats(page: &Page, speed: &ReadingSpeed, english: bool) -> Stats {
     let mut para = Vec::new();
@@ -309,6 +363,23 @@ mod tests {
         image_min_seconds: 3.0,
         image_falloff_count: 10,
     };
+
+    #[test]
+    fn lookup_counts_items_tables_and_code_against_prose() {
+        let l = |text: &str| lookup(&Page::parse("p.md", Kind::Guide, text));
+        let got = l(
+            "# `pins`\n\nIntro.\n\n## `read`\n\nReads.\n\n## Use of `read`\n\n- `a` - one\n- **`b`** - two\n- see `c`\n\n| a |\n|---|\n| b |\n\n```rust\nfn x() {}\n```\n\n`d` opens a paragraph.\n",
+        );
+        let want = Lookup {
+            items: 3,
+            tables: 1,
+            code: 1,
+            prose: 4,
+        };
+        assert_eq!(got, want);
+        assert!((got.percent() - 500.0 / 9.0).abs() < 1e-9);
+        assert!(l("").percent().abs() < 1e-9);
+    }
 
     #[test]
     fn image_time_falls_to_the_floor() {

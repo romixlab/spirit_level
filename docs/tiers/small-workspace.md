@@ -57,6 +57,7 @@ Use it with `extends = "small-workspace"` in `spirit_level.toml`.
 | [D0024](../lints/D0024.md) | paragraph-run-words | `warn` | short paragraphs under many headings are still a wall of text when nothing else sits between them | [reading](sets.md#reading) |
 | [D0025](../lints/D0025.md) | prose-per-element | `warn` | a page of sentences with little else between them is skimmed; the reader needs something to look at | [reading](sets.md#reading) |
 | [D0026](../lints/D0026.md) | glossary-terms | `warn` | a reader arriving in a section finds a term's definition only where the section marks it | [book](sets.md#book) |
+| [D0027](../lints/D0027.md) | page-kind | `warn` | a page that is looked up fails the limits of a guide; its kind decides which limits apply | [reading](sets.md#reading) |
 | [G0003](../lints/G0003.md) | crate-cycles | `warn` | crates in a cycle cannot be built or tested apart | [workspace](sets.md#workspace) |
 | [M0001](../lints/M0001.md) | default-features-off | `warn` | dependencies are added with default-features = false and only the features in use | [deps](sets.md#deps) |
 | [M0002](../lints/M0002.md) | duplicate-versions | `warn` | two versions of a crate double its build time and split its types | [workspace](sets.md#workspace) |

@@ -1,0 +1,13 @@
+extends = []
+
+[docs]
+reference = ["docs/cli/**"]
+
+[docs.book]
+dir = "docs"
+at = "docs/std_library"
+repo = "not-checked-out"
+
+[lints.page-kind]
+level = "deny"
+reason = "fixture"

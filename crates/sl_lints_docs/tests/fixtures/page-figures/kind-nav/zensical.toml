@@ -1,0 +1,11 @@
+[project]
+site_name = "fx"
+nav = [
+  { "Reference" = "about.md" },
+  { "Basic" = ["start.md"] },
+  { "Reference" = [
+    { "Library" = ["library/pins.md"] },
+    "commands.md",
+    "tour.md",
+  ] },
+]

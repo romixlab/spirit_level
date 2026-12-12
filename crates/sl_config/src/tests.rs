@@ -451,11 +451,13 @@ fn docs_table() {
     assert_eq!(d.files, ["**/*.md"]);
     assert_eq!(d.skip, ["**/tests/**"]);
     assert!(d.records.iter().any(|r| r == "**/CHANGELOG.md"));
+    assert_eq!(d.reference_sections, ["Reference"]);
     let d = load(
-        "extends = \"small\"\n[docs]\nfiles = \"docs/**/*.md\"\nreference = [\"docs/lints/**\"]\nrecords = [\"NEWS.md\"]\nlanguage = \"de\"\n",
+        "extends = \"small\"\n[docs]\nfiles = \"docs/**/*.md\"\nreference = [\"docs/lints/**\"]\nrecords = [\"NEWS.md\"]\nreference-sections = [\"API\", \"Commands\"]\nlanguage = \"de\"\n",
     )
     .unwrap()
     .docs;
+    assert_eq!(d.reference_sections, ["API", "Commands"]);
     assert_eq!(d.files, ["docs/**/*.md"]);
     assert_eq!(d.skip, Docs::default().skip);
     assert_eq!(d.reference, ["docs/lints/**"]);

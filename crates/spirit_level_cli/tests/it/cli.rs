@@ -401,6 +401,11 @@ fn pages_table_detail_and_json() {
     std::fs::create_dir_all(p.0.join("docs/ref")).expect("docs folder");
     std::fs::write(p.0.join("docs/guide.md"), guide).expect("guide");
     std::fs::write(p.0.join("docs/ref/api.md"), "# API\n\nLooked up.\n").expect("reference");
+    std::fs::write(
+        p.0.join("docs/errors.md"),
+        "---\nkind: reference\n---\n# Errors\n",
+    )
+    .expect("errors");
     let o = run(&p.0, &["pages"]);
     assert_eq!(o.status.code(), Some(0), "{}", text(&o));
     let t = text(&o);
@@ -414,6 +419,10 @@ fn pages_table_detail_and_json() {
     );
     let o = run(&p.0, &["pages", "--page", "docs/guide.md"]);
     let t = text(&o);
+    assert!(
+        t.starts_with("docs/guide.md (guide, from the default)"),
+        "{t}"
+    );
     assert!(t.contains("runs (words@line): 5@3 18@9"), "{t}");
     assert!(t.contains("passive sentences 1 of 6"), "{t}");
     assert!(t.contains("abbreviations not spelled out: MCU@11"), "{t}");
@@ -428,6 +437,14 @@ fn pages_table_detail_and_json() {
     let o = run(&p.0, &["pages", "--format", "json"]);
     let v: serde_json::Value = serde_json::from_slice(&o.stdout).expect("JSON");
     assert_eq!(v["schema"], "spirit_level.pages/1");
+    let from = |page: &str| {
+        let pages = v["pages"].as_array().expect("pages");
+        let p = pages.iter().find(|p| p["page"] == page).expect("the page");
+        format!("{} {}", p["kind"], p["kind_from"])
+    };
+    assert_eq!(from("docs/ref/api.md"), "\"reference\" \"path\"");
+    assert_eq!(from("docs/errors.md"), "\"reference\" \"front-matter\"");
+    assert_eq!(from("docs/guide.md"), "\"guide\" \"default\"");
     let g = v["pages"]
         .as_array()
         .and_then(|a| a.iter().find(|x| x["page"] == "docs/guide.md"))

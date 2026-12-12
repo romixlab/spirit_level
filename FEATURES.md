@@ -149,6 +149,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `DOCS-17` book-kit-settings: `glossary-terms` and `abbreviation-first-use` read the book kit's `vhrd_zensical.*` settings and files through `vz_core`, from `zensical.toml` or `mkdocs.yml`; `book-build-stamp` finds `vz stamp`, `vz prep` and `vz build`.
 - ✅ `DOCS-18` link-text-marks: the page model marks link text, and `glossary-terms` does not read it, as it does not read inline code.
 - ✅ `DOCS-19` glossary-ignore-phrases: an `ignore` entry of `glossary-terms` that names no term is a phrase, matched as whole words before the terms, so its words are no use of one.
+- ✅ `DOCS-20` page-kinds: a page's kind comes from its front matter (`kind`), the navigation of its book (`reference-sections`, also of the book `[docs.book] repo` names), then the path patterns; `page-kind` hints at a page laid out to be looked up.
 
 ## AI - code written with agents
 

@@ -40,6 +40,7 @@ scan = ["~/git"]
 
 [docs]                               # the pages the docs lints read: Markdown, or a built site
 reference = ["docs/lints/**"]        # pages that are looked up, not read through
+reference-sections = ["Reference"]   # sections of the book's navigation that hold such pages
 
 [cli]                                # how the CLI lints build and run the tools
 timeout-secs = 20

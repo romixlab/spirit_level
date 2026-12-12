@@ -1,0 +1,8 @@
+site_name: fx
+nav:
+  - Reference:
+      - start.md
+  - Commands:
+      - commands.md
+  - api:
+      - pins.md

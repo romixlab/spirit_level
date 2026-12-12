@@ -129,6 +129,7 @@ Pages as a reader meets them: length, headings, figures, prose runs, links.
 | [D0023](../lints/D0023.md) | page-figures | `warn` |
 | [D0024](../lints/D0024.md) | paragraph-run-words | `warn` |
 | [D0025](../lints/D0025.md) | prose-per-element | `warn` |
+| [D0027](../lints/D0027.md) | page-kind | `warn` |
 
 ### prose { #prose }
 

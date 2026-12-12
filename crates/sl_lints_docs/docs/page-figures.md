@@ -38,4 +38,4 @@ Every row is measured with the defaults and the repository's own `spirit_level.t
 
 Find what the text explains step by step and draw it: the layout of a block, the order of calls, the states and the moves between them. Put the figure next to the text that describes it and refer to it. A diagram block (```` ```mermaid ````) keeps the figure in the source and in review.
 
-A page of lookups (options, error codes, a list of lints) is a reference page: list it under `[docs] reference` and it is not judged.
+A page of lookups (options, error codes, lints) is a reference page and is not judged: write [`kind: reference`](../reading.md#kinds-of-page) in its front matter.

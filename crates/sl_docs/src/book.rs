@@ -27,6 +27,8 @@ pub struct NavEntry {
     pub path: String,
     /// 1-based line in the book's configuration file
     pub line: u32,
+    /// The titles of the sections it stands under, the outermost first
+    pub sections: Vec<String>,
 }
 
 /// One key written in the book's configuration file, as `zensical-keys` checks it
@@ -79,18 +81,35 @@ fn is_page_path(s: &str) -> bool {
     !(s.contains("://") || s.starts_with('/') || s.starts_with('#') || s.starts_with("mailto:"))
 }
 
-fn nav_entries(node: &ConfigNode, out: &mut Vec<NavEntry>) {
+/// The page entries under a navigation node; `sections` are the titles of the sections around it. A title whose
+/// value is a path is the page's own, not a section's.
+fn nav_entries(node: &ConfigNode, sections: &[String], out: &mut Vec<NavEntry>) {
     match &node.value {
         ConfigValue::Scalar(s) => {
             if is_page_path(s) {
                 out.push(NavEntry {
                     path: s.clone(),
                     line: node.line,
+                    sections: sections.to_vec(),
                 });
             }
         }
-        ConfigValue::Sequence(items) => items.iter().for_each(|n| nav_entries(n, out)),
-        ConfigValue::Mapping(entries) => entries.iter().for_each(|(_, _, v)| nav_entries(v, out)),
+        ConfigValue::Sequence(items) => {
+            for n in items {
+                nav_entries(n, sections, out);
+            }
+        }
+        ConfigValue::Mapping(entries) => {
+            for (title, _, v) in entries {
+                if matches!(v.value, ConfigValue::Scalar(_)) {
+                    nav_entries(v, sections, out);
+                } else {
+                    let mut inner = sections.to_vec();
+                    inner.push(title.clone());
+                    nav_entries(v, &inner, out);
+                }
+            }
+        }
         ConfigValue::Null => {}
     }
 }
@@ -224,7 +243,7 @@ impl Book {
                 .to_owned(),
             nav: get("nav").map(|n| {
                 let mut out = Vec::new();
-                nav_entries(n, &mut out);
+                nav_entries(n, &[], &mut out);
                 out
             }),
             not_in_nav: patterns(get("not_in_nav")),
@@ -291,6 +310,28 @@ impl Book {
         }
     }
 
+    /// The titles of the navigation sections a page (relative to the root) stands under. A navigation built from the
+    /// folders names its sections after them, with spaces for `-` and `_`.
+    pub fn sections(&self, rel: &str) -> Vec<String> {
+        let Some(p) = self.docs_path(rel) else {
+            return Vec::new();
+        };
+        match &self.nav {
+            Some(nav) => nav
+                .iter()
+                .filter(|e| e.path.trim_start_matches("./") == p)
+                .flat_map(|e| e.sections.iter().cloned())
+                .collect(),
+            None if self.in_nav(rel) => p
+                .rsplit_once('/')
+                .map(|(folders, _)| folders.split('/').map(|f| f.replace(['-', '_'], " ")))
+                .into_iter()
+                .flatten()
+                .collect(),
+            None => Vec::new(),
+        }
+    }
+
     /// Whether `not_in_nav` leaves a page (relative to the root) out of the navigation on purpose
     pub fn left_out(&self, rel: &str) -> bool {
         self.docs_path(rel)
@@ -301,6 +342,9 @@ impl Book {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A page under no section
+    const NONE: [&str; 0] = [];
 
     fn book(name: &str, file: &str, text: &str) -> Book {
         let dir = std::env::temp_dir().join(format!("sl_docs_book_{}_{name}", std::process::id()));
@@ -360,6 +404,45 @@ mod tests {
         );
         assert_eq!(b.features, ["navigation.instant", "navigation.tabs"]);
         assert_eq!(b.site_url.as_deref(), Some("https://example.org"));
+    }
+
+    #[test]
+    fn sections_of_a_declared_nav() {
+        let b = toml_book(
+            "sections",
+            "[project]\nnav = [\n  { \"Reference\" = \"ref.md\" },\n  { \"Reference\" = [{ \"Library\" = [{ \"Pins\" = \"lib/pins.md\" }] }, \"all.md\"] },\n  { \"Basic\" = [\"./all.md\"] },\n]\n",
+        );
+        assert_eq!(b.sections("docs/lib/pins.md"), ["Reference", "Library"]);
+        assert_eq!(b.sections("docs/all.md"), ["Reference", "Basic"]);
+        assert_eq!(b.sections("docs/ref.md"), NONE, "a page's own title");
+        assert_eq!(b.sections("docs/other.md"), NONE);
+        assert_eq!(b.sections("README.md"), NONE);
+    }
+
+    #[test]
+    fn sections_of_a_mkdocs_nav() {
+        let b = book(
+            "sections-yml",
+            FILE_MKDOCS,
+            "nav:\n  - Home: index.md\n  - Reference:\n      - Pins: lib/pins.md\n      - lib/uart.md\n",
+        );
+        assert_eq!(b.sections("docs/index.md"), NONE);
+        assert_eq!(b.sections("docs/lib/pins.md"), ["Reference"]);
+        assert_eq!(b.sections("docs/lib/uart.md"), ["Reference"]);
+    }
+
+    #[test]
+    fn sections_of_a_nav_built_from_folders() {
+        let b = toml_book(
+            "sections-folders",
+            "[project]\nsite_name = \"x\"\nnot_in_nav = \"hidden.md\"\n",
+        );
+        assert_eq!(
+            b.sections("docs/api-reference/v1/a.md"),
+            ["api reference", "v1"]
+        );
+        assert_eq!(b.sections("docs/a.md"), NONE);
+        assert_eq!(b.sections("docs/reference/hidden.md"), NONE);
     }
 
     #[test]

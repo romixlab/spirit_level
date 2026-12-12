@@ -1,0 +1,6 @@
+[project]
+site_name = "book"
+nav = [
+  { "Basic" = [{ "Using the library" = "std_library/using.md" }] },
+  { "Reference" = [{ "Standard library" = [{ "Pins" = "std_library/pins.md" }] }] },
+]

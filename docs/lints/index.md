@@ -459,6 +459,7 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [D0023](D0023.md) | [page-figures](D0023.md) | a guide has a figure for every so many words of prose | [reading](../tiers/sets.md#reading) | warn | warn | warn | warn | off | off | off | off |
 | [D0024](D0024.md) | [paragraph-run-words](D0024.md) | paragraphs in a row, headings or not between them, stay short | [reading](../tiers/sets.md#reading) | warn | warn | warn | warn | off | off | off | off |
 | [D0025](D0025.md) | [prose-per-element](D0025.md) | a guide sets lists, figures, tables or code among its prose | [reading](../tiers/sets.md#reading) | warn | warn | warn | warn | off | off | off | off |
+| [D0027](D0027.md) | [page-kind](D0027.md) | a page made to be looked up says that it is a reference page | [reading](../tiers/sets.md#reading) | warn | warn | warn | warn | off | off | off | off |
 
 ## repo
 

@@ -5,6 +5,7 @@
 //! ([`crate::html`]); both build the same items through one builder.
 
 use crate::dialect::{self, BlockKind};
+use crate::kinds::{FrontKind, KindFrom, PageKind, UnknownKind};
 use crate::text::words;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
@@ -28,6 +29,13 @@ impl Kind {
             Self::Reference => "reference",
             Self::Record => "record",
         }
+    }
+
+    /// The kind a name names; None for any other word
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Guide, Self::Reference, Self::Record]
+            .into_iter()
+            .find(|k| k.name() == name)
     }
 }
 
@@ -72,6 +80,8 @@ pub enum Item {
         level: u8,
         /// Its text, without an attribute list
         text: String,
+        /// Whether it opens with inline code: the name of an item (`` ### `read` ``)
+        code: bool,
         /// 1-based line
         line: u32,
     },
@@ -188,8 +198,12 @@ pub struct Admonition {
 pub struct Page {
     /// Path relative to the project root
     pub rel: String,
-    /// Guide or reference
+    /// Guide, reference or record
     pub kind: Kind,
+    /// What said the kind
+    pub kind_from: KindFrom,
+    /// The front matter's `kind`, when it names no kind
+    pub kind_unknown: Option<UnknownKind>,
     /// Markdown or a built page
     pub source: Source,
     /// The page's own language: a built page's `<html lang>`; None for Markdown
@@ -208,37 +222,82 @@ pub struct Page {
     pub admonitions: Vec<Admonition>,
 }
 
-/// The front matter's `title` and `description` (top-level `key: value` lines between `---` lines at the top),
-/// and the text with the front matter blanked
-fn front_matter(text: &str) -> (Option<String>, Option<String>, String) {
+/// What a page's front matter says
+#[derive(Default)]
+struct Front {
+    title: Option<String>,
+    description: Option<String>,
+    /// The `kind` as written, and its 1-based line
+    kind: Option<(String, u32)>,
+    /// The lines it takes, both `---` lines included; 0 when the page has none
+    lines: usize,
+}
+
+/// The front matter's `title`, `description` and `kind`: top-level `key: value` lines between `---` lines at the top
+fn front_matter(text: &str) -> Front {
+    let mut front = Front::default();
     let mut lines = text.lines();
     if lines.next().map(str::trim_end) != Some("---") {
-        return (None, None, text.to_owned());
+        return front;
     }
     let Some(end) = lines.position(|l| l.trim_end() == "---") else {
-        return (None, None, text.to_owned());
+        return front;
     };
-    let (mut title, mut description) = (None, None);
-    for l in text.lines().skip(1).take(end) {
+    front.lines = end + 2;
+    for (l, line) in text.lines().zip(1..).skip(1).take(end) {
         if let Some((k, v)) = l.split_once(':')
             && !k.starts_with(' ')
         {
-            let v = v.trim().trim_matches(|c| c == '"' || c == '\'').to_owned();
+            let v = unquoted(v.trim());
             match k.trim() {
-                "title" if !v.is_empty() => title = Some(v),
-                "description" if !v.is_empty() => description = Some(v),
+                "title" if !v.is_empty() => front.title = Some(v),
+                "description" if !v.is_empty() => front.description = Some(v),
+                "kind" => {
+                    let v = v.split(" #").next().unwrap_or_default().trim_end();
+                    front.kind = Some((unquoted(v), line));
+                }
                 _ => {}
             }
         }
     }
+    front
+}
+
+/// A YAML value without its quotes
+fn unquoted(v: &str) -> String {
+    v.trim_matches(|c| c == '"' || c == '\'').to_owned()
+}
+
+/// The text with its first `lines` lines blanked, so every other line keeps its number
+fn blank_lines(text: &str, lines: usize) -> String {
     let mut body = String::with_capacity(text.len());
     for (i, l) in text.lines().enumerate() {
-        if i > end + 1 {
+        if i >= lines {
             body.push_str(l);
         }
         body.push('\n');
     }
-    (title, description, body)
+    body
+}
+
+/// What the front matter of the page `rel` says of its kind
+pub(crate) fn front_kind(text: &str, rel: &str) -> FrontKind {
+    said_kind(front_matter(text).kind, rel)
+}
+
+fn said_kind(written: Option<(String, u32)>, rel: &str) -> FrontKind {
+    written.map_or(FrontKind::Unsaid, |(value, line)| {
+        Kind::from_name(&value).map_or_else(
+            || {
+                FrontKind::Unknown(UnknownKind {
+                    value,
+                    file: rel.to_owned(),
+                    line,
+                })
+            },
+            FrontKind::Said,
+        )
+    })
 }
 
 /// The attribute names and values of the HTML tags called `tag` in a fragment, in order
@@ -435,7 +494,8 @@ pub(crate) struct Walk {
     pub(crate) images: Vec<Image>,
     pub(crate) links: Vec<Link>,
     open: Vec<Open>,
-    heading: Option<(u8, String, u32)>,
+    /// The heading being read: its level, its text, its line and whether it opens with inline code
+    heading: Option<(u8, String, u32, bool)>,
     /// The code block being read: its language, whether fenced, its text and line
     pub(crate) code: Option<(Option<String>, bool, String, u32)>,
     table: usize,
@@ -668,6 +728,9 @@ impl Walk {
     /// Inline code: its text, marked
     pub(crate) fn code(&mut self, t: &str, line: u32) {
         let start = self.open.last().map(|o| o.text.len());
+        if let Some((_, text, _, opens_with_code)) = &mut self.heading {
+            *opens_with_code |= text.trim().is_empty();
+        }
         self.text(t, line);
         if let (Some(start), Some(o)) = (start, self.prose_open()) {
             o.marks.push(Mark {
@@ -679,7 +742,7 @@ impl Walk {
     }
 
     pub(crate) fn text(&mut self, t: &str, line: u32) {
-        if let Some((_, h, _)) = &mut self.heading {
+        if let Some((_, h, ..)) = &mut self.heading {
             h.push_str(t);
         } else if let Some((a, _)) = &mut self.alt {
             a.push_str(t);
@@ -808,7 +871,7 @@ impl Walk {
         match tag {
             Tag::Heading { level, .. } => {
                 self.flush();
-                self.heading = Some((heading_level(level), String::new(), line));
+                self.heading = Some((heading_level(level), String::new(), line, false));
             }
             Tag::CodeBlock(kind) => {
                 self.flush();
@@ -861,10 +924,11 @@ impl Walk {
     pub(crate) fn end(&mut self, tag: TagEnd, line: u32) {
         match tag {
             TagEnd::Heading(_) => {
-                if let Some((level, text, line)) = self.heading.take() {
+                if let Some((level, text, line, code)) = self.heading.take() {
                     self.items.push(Item::Heading {
                         level,
                         text: text.trim().to_owned(),
+                        code,
                         line,
                     });
                 }
@@ -994,15 +1058,24 @@ fn line_starts(text: &str) -> Vec<usize> {
 }
 
 impl Page {
-    /// Parses a page's Markdown, Zensical's admonitions and tabs included
+    /// Parses a page's Markdown, Zensical's admonitions and tabs included; its front matter may say another kind
     pub fn parse(rel: impl Into<String>, kind: Kind, text: &str) -> Self {
+        let kind = PageKind::new(kind, KindFrom::Default);
         Self::parse_with(rel, kind, text, &ImageRules::default())
     }
 
-    /// Parses a page's Markdown like [`Self::parse`], with `rules` for what makes an image a badge or a figure
-    pub fn parse_with(rel: impl Into<String>, kind: Kind, text: &str, rules: &ImageRules) -> Self {
-        let (title, description, body) = front_matter(text);
-        let (body, blocks) = dialect::blocks(&body);
+    /// Parses a page's Markdown like [`Self::parse`], with `kind` as the sources outside the page say it and `rules`
+    /// for what makes an image a badge or a figure
+    pub fn parse_with(
+        rel: impl Into<String>,
+        kind: PageKind,
+        text: &str,
+        rules: &ImageRules,
+    ) -> Self {
+        let rel = rel.into();
+        let front = front_matter(text);
+        let (kind, kind_unknown) = said_kind(front.kind, &rel).resolve(kind);
+        let (body, blocks) = dialect::blocks(&blank_lines(text, front.lines));
         let opts = Options::ENABLE_TABLES
             | Options::ENABLE_FOOTNOTES
             | Options::ENABLE_STRIKETHROUGH
@@ -1030,12 +1103,14 @@ impl Page {
         }
         w.items.sort_by_key(Item::line);
         Self {
-            rel: rel.into(),
-            kind,
+            rel,
+            kind: kind.kind,
+            kind_from: kind.from,
+            kind_unknown,
             source: Source::Markdown,
             language: None,
-            title,
-            description,
+            title: front.title,
+            description: front.description,
             items: w.items,
             images: w.images,
             links: w.links,
@@ -1046,7 +1121,9 @@ impl Page {
     /// The headings: level, text and line
     pub fn headings(&self) -> impl Iterator<Item = (u8, &str, u32)> {
         self.items.iter().filter_map(|i| match i {
-            Item::Heading { level, text, line } => Some((*level, text.as_str(), *line)),
+            Item::Heading {
+                level, text, line, ..
+            } => Some((*level, text.as_str(), *line)),
             _ => None,
         })
     }
@@ -1106,6 +1183,37 @@ mod tests {
             }
         );
         assert_eq!(p.images[0].alt.as_deref(), Some("alt"));
+    }
+
+    #[test]
+    fn front_matter_says_the_kind() {
+        let outside = PageKind::new(Kind::Record, KindFrom::Path);
+        let kind = |front: &str| {
+            let text = format!("---\n{front}\n---\n# A\n");
+            let p = Page::parse_with("a.md", outside, &text, &ImageRules::default());
+            (p.kind, p.kind_from, p.kind_unknown)
+        };
+        for (front, want) in [
+            ("kind: reference", Kind::Reference),
+            (
+                "level: advanced\nkind: \"guide\"  # read through",
+                Kind::Guide,
+            ),
+            ("kind: 'record'", Kind::Record),
+        ] {
+            assert_eq!(kind(front), (want, KindFrom::FrontMatter, None), "{front}");
+        }
+        for front in ["level: advanced", "nested:\n  kind: guide"] {
+            assert_eq!(kind(front), (Kind::Record, KindFrom::Path, None), "{front}");
+        }
+        let (k, from, unknown) = kind("title: A\nkind: api");
+        assert_eq!((k, from), (Kind::Record, KindFrom::Path));
+        let want = UnknownKind {
+            value: "api".to_owned(),
+            file: "a.md".to_owned(),
+            line: 3,
+        };
+        assert_eq!(unknown, Some(want));
     }
 
     #[test]

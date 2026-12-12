@@ -70,8 +70,7 @@ fn book_pages(cx: &Context<'_>, book: &Book) -> Vec<Page> {
     let sel = Selection {
         files: &files,
         skip: &[],
-        reference: &[],
-        records: &[],
+        kinds: &sl_docs::Kinds::default(),
         images: &images,
     };
     let mut pages = sl_docs::pages(&cx.project.root, &members, &sel);

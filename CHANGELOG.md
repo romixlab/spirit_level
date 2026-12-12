@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- Docs lints: a page's kind comes from front matter (`kind: reference`), then the book's nav, then path patterns (DOCS-20).
+- `page-kind` (D0027): hint at unmarked reference pages, unknown `kind` values, and a book nav that was not read (DOCS-20).
+- `spl pages`: `kind_from` in JSON and the one-page detail names what said the kind (DOCS-20).
+
 ## [0.11.0] - 2026-12-12
 
 ### Added

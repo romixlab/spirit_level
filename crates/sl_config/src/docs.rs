@@ -6,6 +6,7 @@
 //! files = ["**/*.md"]                             # globs of the pages, relative to the root
 //! skip = ["**/tests/**"]                         # files left out
 //! reference = ["docs/lints/**"]                   # pages read by lookup; every other page is a guide
+//! reference-sections = ["Reference"]              # sections of the book's nav whose pages are reference pages
 //! records = ["CHANGELOG.md", "**/CHANGELOG.md"]   # records and agent files: no page shape judged
 //! language = "en"                                 # default: the book's theme language, else English
 //!
@@ -51,6 +52,9 @@ const DEFAULT_RECORDS: &[&str] = &[
     "CLAUDE.md",
     "**/CLAUDE.md",
 ];
+
+/// The nav sections that hold reference pages when the table names none
+const DEFAULT_REFERENCE_SECTIONS: &[&str] = &["Reference"];
 
 /// The built pages when the table names none, relative to the site's folder
 const DEFAULT_SITE_FILES: &[&str] = &["**/*.html"];
@@ -285,6 +289,9 @@ pub struct Docs {
     pub skip: Vec<String>,
     /// Globs of the reference pages
     pub reference: Vec<String>,
+    /// Titles of the sections of the book's navigation whose pages are reference pages, matched without regard to
+    /// case; empty: the navigation says no page's kind
+    pub reference_sections: Vec<String>,
     /// Globs of the records: changelogs, feature trackers, agent files
     pub records: Vec<String>,
     /// The language of the pages (`en`); None: the book's theme language, else English
@@ -301,6 +308,7 @@ impl Default for Docs {
             files: owned(DEFAULT_FILES),
             skip: owned(DEFAULT_SKIP),
             reference: Vec::new(),
+            reference_sections: owned(DEFAULT_REFERENCE_SECTIONS),
             records: owned(DEFAULT_RECORDS),
             language: None,
             site: None,
@@ -315,6 +323,9 @@ impl Docs {
         let files = r.opt_list("files", true, errs).unwrap_or(d.files);
         let skip = r.opt_list("skip", true, errs).unwrap_or(d.skip);
         let reference = r.opt_list("reference", true, errs).unwrap_or_default();
+        let reference_sections = r
+            .opt_list("reference-sections", false, errs)
+            .unwrap_or(d.reference_sections);
         let records = r.opt_list("records", true, errs).unwrap_or(d.records);
         let language = r.opt_str("language", errs);
         let site = r.table("site", errs).map(|t| Site::read(t, errs));
@@ -330,6 +341,7 @@ impl Docs {
             files,
             skip,
             reference,
+            reference_sections,
             records,
             language,
             site,

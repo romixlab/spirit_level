@@ -1,0 +1,10 @@
+extends = []
+
+[docs]
+reference-sections = ["API", "Commands"]
+
+[lints.page-figures]
+level = "warn"
+reason = "fixture"
+free-words = 10
+words-per-figure = 10

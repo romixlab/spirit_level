@@ -1,0 +1,16 @@
+extends = []
+
+# `book/` stands for the checkout of the repo that builds the book
+[docs]
+skip = ["book/**"]
+
+[docs.book]
+dir = "docs"
+at = "docs/std_library"
+repo = "book"
+
+[lints.page-figures]
+level = "warn"
+reason = "fixture"
+free-words = 10
+words-per-figure = 10

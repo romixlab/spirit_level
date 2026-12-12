@@ -8,6 +8,7 @@
 
 mod book;
 mod glossary;
+mod kinds;
 mod links;
 mod reading;
 mod words;
@@ -18,7 +19,9 @@ use sl_analysis::{Analysis, Context, lint};
 use sl_config::Config;
 use sl_core::{Diagnostic, LintMeta, Params, Span};
 use sl_docs::page::ImageRules;
-use sl_docs::{Book, Kind, Page, ReadingSpeed, Selection, Site, SiteError, Source, Stats};
+use sl_docs::{
+    Book, Kind, KindFrom, Kinds, Page, ReadingSpeed, Selection, Site, SiteError, Source, Stats,
+};
 use sl_model::Project;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -62,6 +65,10 @@ lint!(PROSE_PER_ELEMENT, "D0025", "prose-per-element", "reading", "a guide sets 
     params: [("max-words", Int, "120", "words of prose a page may have per list, figure, table, code block or other element"),
              ("min-words", Int, "300", "words of prose from which a page is judged"),
              ("pages", Choice["all", "guide", "reference"], "\"guide\"", "the kinds of page judged")],
+    needs: [], fix: None);
+lint!(PAGE_KIND, "D0027", "page-kind", "reading", "a page made to be looked up says that it is a reference page",
+    params: [("min-percent", Int, "55", "share of a page its items, tables and code make from which it looks like a reference page; an item is a section heading or list item that opens with inline code"),
+             ("min-items", Int, "3", "items and tables a page has at least before its layout is judged")],
     needs: [], fix: None);
 lint!(IMAGE_ALT, "D0006", "image-alt", "reading", "every image has alternative text",
     params: [], needs: [], fix: None);
@@ -136,6 +143,7 @@ static DOCS_LINTS: &[&LintMeta] = &[
     &PAGE_FIGURES,
     &PARAGRAPH_RUN_WORDS,
     &PROSE_PER_ELEMENT,
+    &PAGE_KIND,
     &IMAGE_ALT,
     &CODE_BLOCK_LANGUAGE,
     &NAV_ENTRIES,
@@ -166,9 +174,11 @@ impl Analysis for Docs {
     }
 
     fn run(&self, cx: &Context<'_>) {
-        match pages(cx.project, cx.config) {
+        let kinds = Kinds::read(&cx.project.root, &cx.config.docs);
+        match pages(cx.project, cx.config, &kinds) {
             Ok(pages) => {
                 reading::run(cx, &pages);
+                kinds::run(cx, &pages, &kinds);
                 let long = long_forms(&cx.project.root).unwrap_or_else(|e| {
                     if cx.enabled(ABBREVIATION_FIRST_USE.id) {
                         cx.emit(
@@ -214,7 +224,7 @@ fn members(project: &Project) -> Vec<&str> {
 
 /// The pages the `[docs]` table selects: its Markdown files, and the built site's pages in place of their
 /// sources when it names one
-fn pages(project: &Project, config: &Config) -> Result<Vec<Page>, SiteError> {
+fn pages(project: &Project, config: &Config, kinds: &Kinds<'_>) -> Result<Vec<Page>, SiteError> {
     let d = &config.docs;
     let figures = &config.lint(PAGE_FIGURES.id).params;
     let images = ImageRules {
@@ -224,15 +234,14 @@ fn pages(project: &Project, config: &Config) -> Result<Vec<Page>, SiteError> {
     let sel = Selection {
         files: &d.files,
         skip: &d.skip,
-        reference: &d.reference,
-        records: &d.records,
+        kinds,
         images: &images,
     };
     let mut pages = sl_docs::pages(&project.root, &members(project), &sel);
     if let Some(table) = &d.site {
         let site = Site::resolve(&project.root, table)?;
         pages.retain(|p| !site.is_source(&p.rel));
-        pages.extend(site.pages(&project.root, |rel| sel.kind(rel), sel.images));
+        pages.extend(site.pages(&project.root, kinds, sel.images));
     }
     Ok(pages)
 }
@@ -315,8 +324,10 @@ fn english(project: &Project, config: &Config) -> bool {
 pub struct PageReport {
     /// The page, relative to the project root
     pub page: String,
-    /// Guide or reference
+    /// Guide, reference or record
     pub kind: Kind,
+    /// What said the kind: the front matter, the nav, a path pattern, or nothing
+    pub kind_from: KindFrom,
     /// Markdown or a built page
     pub source: Source,
     /// Its metrics
@@ -335,7 +346,7 @@ pub struct PageReport {
 pub fn report(project: &Project, config: &Config) -> Result<Vec<PageReport>, SiteError> {
     let speed = reading_speed(config);
     let en = english(project, config);
-    let pages = pages(project, config)?;
+    let pages = pages(project, config, &Kinds::read(&project.root, &config.docs))?;
     let words = Words::all(
         config,
         &pages,
@@ -347,6 +358,7 @@ pub fn report(project: &Project, config: &Config) -> Result<Vec<PageReport>, Sit
         .map(|(p, words)| PageReport {
             page: p.rel.clone(),
             kind: p.kind,
+            kind_from: p.kind_from,
             source: p.source,
             stats: sl_docs::stats::stats(p, &speed, page_english(p, en)),
             words,

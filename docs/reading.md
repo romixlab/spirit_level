@@ -50,9 +50,8 @@ spirit_level reads the Markdown sources by default. The sources are always in th
 | Prose, headings, code blocks, tables, images, links | The Markdown pages |
 | Admonitions and content tabs (`!!!`, `???`, `===`) | The Markdown pages, with their indented bodies read as Markdown |
 | Title and description | The page's front matter and its first heading |
-| Navigation, the docs folder, `not_in_nav`, the theme language | `zensical.toml` at the project root |
-
-A book configured by `mkdocs.yml` alone gets the reading lints but not the book lints: spirit_level reads TOML, not YAML.
+| The kind of page | The page's front matter, the book's navigation, and the `[docs]` table (see [Kinds of page](#kinds-of-page)) |
+| Navigation, the docs folder, `not_in_nav`, the theme language | `zensical.toml` at the project root, or `mkdocs.yml` where there is none |
 
 ### How a page is measured
 
@@ -73,11 +72,12 @@ The optional `[docs]` table in `spirit_level.toml` says which Markdown files are
 files = ["**/*.md"]                                  # globs of the pages, relative to the root
 skip = ["**/tests/**"]                               # files left out
 reference = ["docs/lints/**", "docs/tiers/**"]       # pages read by lookup, not front to back
+reference-sections = ["Reference"]                   # sections of the book's navigation whose pages are reference pages
 records = ["CHANGELOG.md", "**/CHANGELOG.md", "FEATURES.md", "**/FEATURES.md", "AGENTS.md", "**/AGENTS.md", "CLAUDE.md", "**/CLAUDE.md"]
 language = "en"                                      # default: the book's theme language, else "en"
 ```
 
-The values shown for `files`, `skip` and `records` are the defaults. A walk from the root leaves out `target/`, hidden folders and nested cargo projects that are not workspace members, such as test fixtures.
+The values shown for `files`, `skip`, `reference-sections` and `records` are the defaults. A walk from the root leaves out `target/`, hidden folders and nested cargo projects that are not workspace members, such as test fixtures.
 
 ### A built site
 
@@ -118,7 +118,7 @@ spirit_level does not build the site: build it first (`zola build`, `zensical bu
 - A link to the site's own `url` is internal. `page-links` judges Markdown pages only: the links of a built page are the generator's.
 - Each built page's `<html lang>` decides whether it is English, ahead of the `[docs]` language.
 - A built page with no content element, such as a redirect, is no page.
-- A finding points at the built file's line. The `[docs]` `reference` globs match the built path, such as `public/docs/**`.
+- A finding points at the built file's line. The `[docs]` `reference` globs match the built path, such as `public/docs/**`. A page of a Zensical site also takes its kind from its Markdown source: the source's front matter, and its place in the navigation. A zola page takes it from the globs alone.
 
 The book lints still read the Markdown sources and `zensical.toml`.
 
@@ -143,6 +143,8 @@ repo = "../the_book"        # optional: that repo's checkout, relative to this f
 | to another page of the book | the file exists in `repo`; a miss is a candidate, since the book may take that page from a third repo |
 | to another page, and `repo` is not set or not checked out | not judged |
 
+The navigation of that book, read from `repo`, also says which of the pages are reference pages (see [Kinds of page](#kinds-of-page)).
+
 Pages outside `dir`, such as the README, are judged as before. Read from this repo's source tree, a link to the rest of the book stays broken: the table records that the book is where these pages are read.
 
 ### Kinds of page
@@ -151,7 +153,50 @@ A guide is read from front to back: an introduction, a tutorial, a concept page.
 
 A record is a list of entries, each read alone: a changelog, a feature tracker, an agent file. Its shape is its format's, so the lints that assume a page read from its start never judge it, whatever their `pages` parameter: `prose-run-words`, `page-reading-time`, `page-figures`, `paragraph-run-words`, `prose-per-element` and `abbreviation-first-use`. The other lints judge it by their `pages` parameter, where `all` takes records too: its links, its synonyms, its headings when `pages = "all"`.
 
-A page is a record when one of the `records` globs matches its path, a reference page when one of the `reference` globs does, and a guide otherwise. Generated pages usually sit in their own folder, so one glob covers them. Each budget lint has a `pages` parameter: `all`, `guide` or `reference`. The defaults judge reading time, heading length and code walls on guides only, and runs of prose and sections on every page.
+Three sources say the kind of a page, and the first one that says it decides:
+
+| Order | Source | Says |
+|---|---|---|
+| 1 | The page's front matter | `kind: guide`, `kind: reference` or `kind: record` |
+| 2 | The navigation of the book | Reference, for a page listed under a section named in `reference-sections` |
+| 3 | The path patterns of the `[docs]` table | Record for a match of `records`, then reference for a match of `reference` |
+
+A page that none of them names is a guide. `spl pages --page docs/start.md` prints the kind of one page and the source that said it, and the JSON report holds the source as `kind_from`.
+
+**Front matter** belongs to the page, so it goes with the page into every book that includes it:
+
+```markdown
+---
+kind: reference
+---
+
+# ww_gpio
+```
+
+**The navigation** is the `nav` of the project's own `zensical.toml` or `mkdocs.yml`. For the pages of a [`[docs.book]` folder](#pages-of-another-repos-book), it is the navigation of the book in the `repo` checkout. A page counts as listed under a section at any depth below it, and the case of the section's title does not matter. In this example, both pages of the library are reference pages, and the first page is a guide:
+
+```toml
+nav = [
+  { "Basics" = ["start.md"] },
+  { "Reference" = [
+    { "Library" = ["library/gpio.md", "library/uart.md"] },
+  ] },
+]
+```
+
+A book without a `nav` builds its navigation from the folders, and there the folders are the sections: `docs/reference/gpio.md` is under Reference. `reference-sections` names other sections, such as `["API", "Commands"]`, and replaces the default. An empty list turns the navigation off as a source.
+
+The navigation comes before the path patterns, so a changelog listed under Reference is a reference page. Write `kind: record` in its front matter to keep it a record.
+
+**The path patterns** suit generated pages, which usually sit in a folder of their own: one glob covers them all.
+
+The layout of a page never changes its kind. [page-kind](lints/D0027.md) reports what is missing:
+
+- A page that looks like a reference page, when nothing says its kind
+- A `kind` in the front matter that does not exist
+- A navigation of another repo's book that was not read
+
+Each budget lint has a `pages` parameter: `all`, `guide` or `reference`. The defaults judge reading time, heading length and code walls on guides only, and runs of prose and sections on every page.
 
 ## Language
 
@@ -171,6 +216,7 @@ Every practice the docs lints were built from, where it comes from, and how it i
 | A heading names what its section answers | prose rules | review | |
 | A long page is divided into sections | vhrd_site page stats (headings) | [page-headings](lints/D0004.md) | certain |
 | Code comes with prose that explains it | vhrd_site page stats (code blocks) | [code-wall](lints/D0005.md) | certain |
+| A page that is looked up says that it is a reference page | prose rules | [page-kind](lints/D0027.md) | candidate on the layout, certain on an unknown `kind` |
 | Images have alternative text | vhrd_site page stats (images without alt) | [image-alt](lints/D0006.md) | certain |
 | Code blocks name their language | [Zensical: code blocks](https://zensical.org/docs/authoring/code-blocks/) | [code-block-language](lints/D0007.md) | certain |
 | The navigation names pages that exist | [Zensical: navigation](https://zensical.org/docs/setup/navigation/) (a path that is not a page becomes an external link) | [nav-entries](lints/D0008.md) | certain |
