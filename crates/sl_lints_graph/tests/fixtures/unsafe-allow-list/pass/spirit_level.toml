@@ -8,8 +8,13 @@ allow = ["utils"]
 [map.layers.model]
 allow = ["utils", "model"]
 
+[map.layers.tests]
+allow = ["utils", "tests"]
+test = true
+
 [map.crates]
 ffi = { layer = "utils", unsafe = true }
 safe = { layer = "utils" }
 registry = { layer = "utils", unsafe = true }
 plugins = { layer = "utils" }
+fault_fw = { layer = "tests", unsafe = true }

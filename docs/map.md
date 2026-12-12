@@ -96,7 +96,7 @@ Test code is:
 
 Lints that leave test code out leave these crates out whole: [panic-in-library](lints/C0005.md) and the other code practices, the size limits of modules and functions, [dead-pub](lints/C0009.md) and [pub-surface](lints/C0001.md). Their lines count as test lines ([test-lines](lints/S0005.md)).
 
-Lints that check test code on purpose, such as [allow-without-reason](lints/C0002.md), keep checking them. The layer rule still holds: their own `allow` says what they may depend on.
+Lints that check test code on purpose, such as [allow-without-reason](lints/C0002.md), keep checking them. [unsafe-allow-list](lints/G0010.md) reads them too: the map's `unsafe` mark sets a crate's own `[lints]`, test code or not. The layer rule still holds: their own `allow` says what they may depend on.
 
 ## Nested workspaces
 

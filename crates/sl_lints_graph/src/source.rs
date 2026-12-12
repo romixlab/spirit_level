@@ -107,10 +107,11 @@ pub(crate) fn unsafe_allow_list(cx: &Context<'_>, p: &Project, map: &Map) {
     for pkg in &p.packages {
         let allowed = map.crates.get(&pkg.name).is_some_and(|c| c.r#unsafe);
         let mut found = None;
+        // a crate of a test layer is read too: the map's mark sets its own [lints], test code or not
         for f in p
             .sources(pkg)
             .iter()
-            .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
+            .filter(|f| f.kind == FileKind::Src && !p.is_test_file(pkg, f))
         {
             let Ok(ast) = f.ast() else { continue };
             if let Some((l, what)) = first_unsafe(ast) {
