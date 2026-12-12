@@ -2,7 +2,7 @@
 message = "Add the parser"
 
 [[commit]]
-message = "Fix the parser\n\nTested: in the body is no trailer.\n\nCo-Authored-By: A <a@example.org>"
+message = "Fix the parser\n\nIt was tested: a mention inside a sentence is no line of its own.\n\nTested:\n\nCo-Authored-By: A <a@example.org>"
 
 [[commit]]
 message = "Speed up the parser\n\nTested:"

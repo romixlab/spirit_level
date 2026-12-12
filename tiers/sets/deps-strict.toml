@@ -11,8 +11,8 @@ reason = "crates come only from the registries and git hosts deny.toml trusts"
 
 [lints.hakari-generate]
 level = "warn"
-reason = "a workspace-hack builds each shared dependency once; warn, as not every workspace wants one"
+reason = "a workspace-hack builds each shared dependency once, as long as it is current; a workspace without one is not checked"
 
 [lints.hakari-manage-deps]
 level = "warn"
-reason = "the workspace-hack helps only the members that depend on it; warn, as adding one is each workspace's choice"
+reason = "the workspace-hack helps only the members that depend on it; a workspace without one is not checked"

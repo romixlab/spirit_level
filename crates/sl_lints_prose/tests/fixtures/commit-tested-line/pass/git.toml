@@ -3,3 +3,9 @@ message = "Add the parser\n\nTested: just test --changed"
 
 [[commit]]
 message = "Document the parser\n\nTested: not tested, docs only\nCo-Authored-By: A <a@example.org>"
+
+[[commit]]
+message = "Fix the parser\n\nTested: just test --changed; the new frame_len test\nfails without the fix.\n\nCo-Authored-By: A <a@example.org>"
+
+[[commit]]
+message = "Speed up the parser\n\nTested: cargo bench\n\nThe table is built once.\n\nCo-Authored-By: A <a@example.org>"

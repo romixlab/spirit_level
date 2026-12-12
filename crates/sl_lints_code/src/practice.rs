@@ -94,17 +94,26 @@ fn derives_serde(attrs: &[syn::Attribute]) -> bool {
     })
 }
 
-/// The name's words that say a quantity, when none of its words names a unit
+/// The name's words that say a quantity, when none of its words names a unit or, after the quantity, what is counted
+/// (`latency_seals`)
 fn missing_unit(name: &str, words: &[String], units: &[String]) -> Option<String> {
     let low = name.to_ascii_lowercase();
     let parts: Vec<&str> = low.split('_').filter(|s| !s.is_empty()).collect();
     if parts.iter().any(|p| units.iter().any(|u| u == p)) {
         return None;
     }
-    parts
+    let at = parts.iter().position(|p| words.iter().any(|w| w == p))?;
+    let counted = parts[at + 1..]
         .iter()
-        .find(|p| words.iter().any(|w| w == *p))
-        .map(|p| (*p).to_owned())
+        .any(|p| is_plural(p) && !words.iter().any(|w| w == p));
+    (!counted).then(|| parts[at].to_owned())
+}
+
+/// A plural noun by its ending: `seals`, `rows`, not `class`, `status`, `axis` or `bias`
+fn is_plural(word: &str) -> bool {
+    word.len() > 3
+        && word.ends_with('s')
+        && !["ss", "us", "is", "as"].iter().any(|e| word.ends_with(e))
 }
 
 fn is_numeric(ty: &syn::Type) -> bool {
@@ -246,5 +255,17 @@ mod tests {
         assert_eq!(missing_unit("READ_TIMEOUT_MS", &w, &u), None);
         assert_eq!(missing_unit("frame_size_bytes_max", &w, &u), None);
         assert_eq!(missing_unit("timeouts", &w, &u), None);
+        assert_eq!(missing_unit("timeout_seals", &w, &u), None);
+        assert_eq!(missing_unit("BATCH_SIZE_ROWS_MAX", &w, &u), None);
+        assert_eq!(
+            missing_unit("seals_timeout", &w, &u).as_deref(),
+            Some("timeout")
+        );
+        for name in ["timeout_class", "timeout_status", "size_axis", "size_bias"] {
+            assert!(
+                missing_unit(name, &w, &u).is_some(),
+                "{name} counts nothing"
+            );
+        }
     }
 }

@@ -549,7 +549,9 @@ impl GitCase {
     /// Copies `project` into a fresh directory, commits every file but the `untracked` ones on `main`, then
     /// adds each `[[commit]]` on a branch `work`: its `message`, where `{sha:N}` is the 12-hex hash of commit N (0 is
     /// the initial one), writing its `files` table of path and text and deleting its `remove` list (none: an empty
-    /// commit), and tagging it with its `tag` when it has one
+    /// commit), and tagging it with its `tag` when it has one; a commit with `pushed = true` is on the remote's main
+    /// (`upstream`, `origin/main` by default) while the local `main` stays behind. An `upstream` given is configured
+    /// as main's
     fn make(case_dir: &Path, project: &Path, id: &str) -> Result<Self, String> {
         let spec: toml_edit::DocumentMut = std::fs::read_to_string(case_dir.join("git.toml"))
             .map_err(|e| format!("git.toml: {e}"))?
@@ -582,6 +584,18 @@ impl GitCase {
             repo.git(&["rm", "-q", "--cached", "-r", u])?;
         }
         repo.git(&["commit", "-q", "--allow-empty", "-m", "initial"])?;
+        let upstream = spec.get("upstream").and_then(|v| v.as_str());
+        if let Some((remote, branch)) = upstream.and_then(|u| u.split_once('/')) {
+            let fetch = format!("+refs/heads/*:refs/remotes/{remote}/*");
+            repo.git(&["config", &format!("remote.{remote}.fetch"), &fetch])?;
+            repo.git(&["config", "branch.main.remote", remote])?;
+            repo.git(&[
+                "config",
+                "branch.main.merge",
+                &format!("refs/heads/{branch}"),
+            ])?;
+        }
+        let pushed = format!("refs/remotes/{}", upstream.unwrap_or("origin/main"));
         repo.git(&["switch", "-q", "-c", "work"])?;
         let mut hashes = vec![repo.git(&["rev-parse", "HEAD"])?];
         if let Some(commits) = spec.get("commit").and_then(|c| c.as_array_of_tables()) {
@@ -614,6 +628,9 @@ impl GitCase {
                 repo.git(&["commit", "-q", "--allow-empty", "-m", &msg])?;
                 if let Some(tag) = c.get("tag").and_then(|t| t.as_str()) {
                     repo.git(&["tag", tag])?;
+                }
+                if c.get("pushed").and_then(|p| p.as_bool()) == Some(true) {
+                    repo.git(&["update-ref", &pushed, "HEAD"])?;
                 }
                 hashes.push(repo.git(&["rev-parse", "HEAD"])?);
             }

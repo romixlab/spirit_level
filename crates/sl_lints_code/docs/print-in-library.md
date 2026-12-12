@@ -2,6 +2,8 @@
 
 Whether and where to print is the binary's decision. A library that prints writes into a GUI's terminal, a JSON stream or an agent's tool output, and cannot be silenced. `dbg!` left in code is debugging that escaped.
 
+A `println!` whose text starts with a cargo directive (`cargo:rustc-env=..`, `cargo::rerun-if-changed=..`) is no output: it is how a build script talks to cargo, so a library helper that build scripts call may print it.
+
 ## How to fix
 
 Return the text, or log through `log` or `tracing`; the binary sets the output.

@@ -1,7 +1,7 @@
 //! Text lints over documents and comments: filler, narration, stream-of-thought, emoji, comments that restate
 //! the code, sentence and paragraph length.
 
-use crate::text::{emoji, find_phrase};
+use crate::text::{emoji, find_phrase, starts_item};
 use crate::units::{self, From, Line};
 use sl_analysis::Context;
 use sl_analysis::comments::{CommentKind, comments, line_comment_blocks};
@@ -316,10 +316,7 @@ fn paragraphs(lines: &[Line]) -> Vec<Paragraph> {
     for l in lines.iter().filter(|l| l.from == From::Doc) {
         // the line's shape is read from the source: its text may be blank where it holds only code or markup
         let t = l.raw.trim();
-        let starts_item = t.starts_with("- ")
-            || t.starts_with("* ")
-            || t.split_once(". ")
-                .is_some_and(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+        let starts_item = starts_item(t);
         if t.is_empty()
             || t.starts_with('#')
             || t.starts_with('|')

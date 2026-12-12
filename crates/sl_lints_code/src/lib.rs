@@ -10,6 +10,7 @@ use sl_analysis::syntax::{Range, range, without_tests};
 use sl_analysis::{Analysis, Context, lint};
 use sl_core::{Confidence, Diagnostic, LintMeta, Span};
 use sl_model::{FileKind, Package, SourceFile};
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
 
 lint!(TODO_MACROS, "C0008", "todo-macros", "code", "no todo!() or unimplemented!() outside tests",
@@ -20,6 +21,7 @@ lint!(PANIC_IN_LIBRARY, "C0005", "panic-in-library", "code", "library code retur
         ("macros", StrList, "[\"panic\", \"todo\", \"unimplemented\"]", "macros that panic"),
         ("bare-macros", StrList, "[\"unreachable\"]", "macros that count only without a message"),
         ("test-files", StrList, "[\"**/*_tests.rs\"]", "files of test code by name, relative to the crate, besides tests/, benches/, examples/ and #[cfg(test)] modules"),
+        ("fuzz-crates", StrList, "[\"*_fuzz\"]", "crates of fuzz target bodies, where a panic is the finding a fuzz target reports"),
         ("max", Int, "0", "panicking calls allowed per crate before each is reported"),
     ],
     needs: [], fix: None);
@@ -219,13 +221,18 @@ impl Analysis for Code {
     }
 }
 
-/// Whether panic-in-library looks at a file: library code that is not test code by name
+/// Whether panic-in-library looks at a file: library code that is not test code by name, outside a crate of fuzz
+/// target bodies
 fn panics_checked(cx: &Context<'_>, pkg: &Package, f: &SourceFile, lib: bool) -> bool {
-    lib && !cx
-        .params_for("panic-in-library", pkg)
+    let params = cx.params_for("panic-in-library", pkg);
+    lib && !params
         .list("test-files")
         .iter()
         .any(|g| sl_core::glob::matches(g, &f.in_package))
+        && !params
+            .list("fuzz-crates")
+            .iter()
+            .any(|g| sl_core::glob::matches(g, &pkg.name))
 }
 
 /// Library code: under src/ of a crate with a library target, not a binary root or src/bin/
@@ -247,7 +254,7 @@ impl Allows {
             return;
         };
         if list.path.is_ident("cfg_attr") {
-            type Metas = syn::punctuated::Punctuated<syn::Meta, syn::Token![,]>;
+            type Metas = Punctuated<syn::Meta, syn::Token![,]>;
             if let Ok(inner) = list.parse_args_with(Metas::parse_terminated) {
                 // the first is the predicate (`not(test)`), the rest are the attributes it applies
                 for m in inner.iter().skip(1) {
@@ -308,6 +315,37 @@ fn mac_name(m: &syn::Macro) -> String {
         .unwrap_or_default()
 }
 
+/// Whether a macro call writes a build script's line to cargo: `println!("cargo:KEY=..")` or `cargo::KEY=..`, on the
+/// standard output cargo reads
+fn cargo_directive(name: &str, m: &syn::Macro) -> bool {
+    if !matches!(name, "println" | "print") {
+        return false;
+    }
+    let args = m.parse_body_with(Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated);
+    let Ok(args) = args else {
+        return false;
+    };
+    let Some(syn::Expr::Lit(syn::ExprLit {
+        lit: syn::Lit::Str(text),
+        ..
+    })) = args.first()
+    else {
+        return false;
+    };
+    let text = text.value();
+    let Some(rest) = text
+        .strip_prefix("cargo::")
+        .or_else(|| text.strip_prefix("cargo:"))
+    else {
+        return false;
+    };
+    // `cargo: not found` is a message, `cargo:{line}` and `cargo:rustc-cfg=x` are the protocol
+    rest.starts_with('{')
+        || rest
+            .split_once('=')
+            .is_some_and(|(key, _)| !key.is_empty() && !key.contains(char::is_whitespace))
+}
+
 impl<'ast> Visit<'ast> for Calls<'_> {
     fn visit_macro(&mut self, m: &'ast syn::Macro) {
         let name = mac_name(m);
@@ -339,6 +377,7 @@ impl<'ast> Visit<'ast> for Calls<'_> {
                 .params("print-in-library")
                 .list("macros")
                 .contains(&name)
+            && !cargo_directive(&name, m)
         {
             self.found.push(("print-in-library", line, format!("{name}! in library code"), "return the text or log it through `log`/`tracing`; printing is the binary's choice".into(), Confidence::Certain));
         }

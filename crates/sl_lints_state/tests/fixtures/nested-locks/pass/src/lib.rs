@@ -8,3 +8,4 @@ pub fn f(a: &Mutex<u8>, b: &Mutex<u8>, c: &RefCell<u8>) -> u8 {
     let s = c.borrow();
     x + y + *r + *s
 }
+mod cells;

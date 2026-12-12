@@ -1,4 +1,3 @@
-
 [[finding]]
 at = "src/lib.rs:2"
 contains = "println!"
@@ -6,3 +5,12 @@ contains = "println!"
 [[finding]]
 at = "src/lib.rs:2"
 contains = "dbg!"
+
+[[finding]]
+at = "src/lib.rs:4:5"
+
+[[finding]]
+at = "src/lib.rs:5:5"
+
+[[finding]]
+at = "src/lib.rs:6:5"
