@@ -26,7 +26,7 @@ findings = [
 - Each line of `findings` is one entry: one known finding. The lines are sorted, so two branches that fix different findings rarely touch the same line.
 - `lint` is the lint's id. The check also reads a code such as `C0033`, and `spl baseline` writes the id.
 - `crate` is the workspace crate the finding is about, when it names one.
-- `item` is the finding's item: the path of what it is about, as the JSON report gives it. The check matches entries by lint, crate, and item, never by line, so code that moves within its file stays known.
+- `item` is the finding's item: the path of what it is about, as the JSON report gives it. The check matches entries by lint, crate, and item, never by line, so code that moves within its file stays known. A few lints still put a line number in the item (`print-in-library`, `panic-in-library`, `emoji`); a line added above such a finding makes it new, and `prune` drops its old entry.
 - `expires` is a date (`2027-06-30`) or a release of the project (`v0.14.0`). From that day, or once the project's version reaches that release, the entry knows nothing.
 - `reason`, on an entry, says why someone added that entry after the file was written. `spl baseline write --add` sets it.
 
