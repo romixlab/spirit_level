@@ -295,12 +295,18 @@ struct Paragraph {
 }
 
 impl Paragraph {
+    /// The line the byte at `offset` of the joined text sits on
     fn line_of(&self, offset: usize) -> u32 {
         self.starts
             .iter()
             .rev()
             .find(|(o, _)| *o <= offset)
             .map_or(0, |(_, l)| *l)
+    }
+
+    /// The paragraph's last line
+    fn last_line(&self) -> u32 {
+        self.starts.last().map_or(0, |(_, l)| *l)
     }
 }
 
@@ -360,7 +366,7 @@ fn lengths(cx: &Context<'_>) {
                 if ss.len() > max {
                     cx.emit(
                         Diagnostic::new(id, format!("{}:{}", para.file, first_words(&para.text, 6)), format!("a paragraph of {} sentences (limit {max})", ss.len()))
-                            .span(Span::new(para.file.clone(), para.line_of(0)))
+                            .span(Span::new(para.file.clone(), para.line_of(0)).to(para.last_line()))
                             .metric("sentences", ss.len() as f64, Some(max as f64))
                             .help("keep the result and what the reader must do; make several facts a list"),
                     );
@@ -372,13 +378,14 @@ fn lengths(cx: &Context<'_>) {
                 let n = words(s).len();
                 if n > max {
                     let off = s.as_ptr() as usize - para.text.as_ptr() as usize;
+                    let end = off + s.len().saturating_sub(1);
                     cx.emit(
                         Diagnostic::new(
                             id,
                             format!("{}:{}", para.file, first_words(s, 6)),
                             format!("a sentence of {n} words (limit {max})"),
                         )
-                        .span(Span::new(para.file.clone(), para.line_of(off)))
+                        .span(Span::new(para.file.clone(), para.line_of(off)).to(para.line_of(end)))
                         .metric("words", n as f64, Some(max as f64))
                         .help("split it, or cut what changes nothing for the reader"),
                     );
