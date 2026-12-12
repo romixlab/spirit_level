@@ -62,6 +62,17 @@ impl Commit {
             .iter()
             .filter(move |t| t.key.eq_ignore_ascii_case(key))
     }
+
+    /// The values of the `key: value` lines, in the trailers or in the body, key case-insensitive
+    pub fn lines<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a str> {
+        let body = self.body.iter().filter_map(|l| trailer(l));
+        self.trailers
+            .iter()
+            .map(|t| (t.key.as_str(), t.value.as_str()))
+            .chain(body)
+            .filter(move |(k, _)| k.eq_ignore_ascii_case(key))
+            .map(|(_, v)| v)
+    }
 }
 
 /// A commit list, or why it could not be read

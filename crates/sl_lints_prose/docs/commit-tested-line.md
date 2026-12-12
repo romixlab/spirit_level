@@ -8,8 +8,8 @@ Reject frames longer than the buffer
 Tested: just test --changed; the new frame_len test fails without the fix.
 ```
 
-The lint checks each commit of the branch ([Commits and landing](../commits.md)) for a `Tested:` trailer with a value.
+The lint checks each commit of the branch ([Commits and landing](../commits.md)) for a line that starts with `Tested:` and has a value, anywhere below the subject: among the trailers, or in the body above a blank line and a `Co-Authored-By:`.
 
 ## How to fix
 
-End the message with `Tested: <what ran>`: the command, the reproducer, the bench. Nothing ran: `Tested: not tested`, and what could not be done (`needs the board`). On the branch, `git commit --amend` or a rebase rewrites the message.
+Add a line `Tested: <what ran>`: the command, the reproducer, the bench. Nothing ran: `Tested: not tested`, and what could not be done (`needs the board`). On the branch, `git commit --amend` or a rebase rewrites the message.

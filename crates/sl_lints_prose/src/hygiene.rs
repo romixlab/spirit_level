@@ -1,4 +1,4 @@
-//! Commit hygiene of the branch: a `Tested:` trailer says how each commit was tested (`commit-tested-line`), and a
+//! Commit hygiene of the branch: a `Tested:` line says how each commit was tested (`commit-tested-line`), and a
 //! moved file is not edited in the same commit beyond its paths (`commit-mixed-move`).
 
 use crate::commits::branch;
@@ -25,13 +25,13 @@ pub(crate) fn run(cx: &Context<'_>) {
 
 /// The `commit-tested-line` finding of `c`, pure like [`crate::commits::subject_diagnostic`].
 pub fn tested_diagnostic(c: &Commit, key: &str) -> Option<Diagnostic> {
-    if c.trailers(key).any(|t| !t.value.is_empty()) {
+    if c.lines(key).any(|v| !v.is_empty()) {
         return None;
     }
     Some(
         Diagnostic::new("commit-tested-line", format!("commit:{}", c.subject), format!("no `{key}:` line says how the commit was tested: {}", c.subject))
             .span(Span::new(c.file(), 1))
-            .help(format!("end the message with `{key}: <what ran>` (`just test --changed`, a reproducer); nothing ran: `{key}: not tested`, and what could not be done")),
+            .help(format!("add a line `{key}: <what ran>` (`just test --changed`, a reproducer); nothing ran: `{key}: not tested`, and what could not be done")),
     )
 }
 
