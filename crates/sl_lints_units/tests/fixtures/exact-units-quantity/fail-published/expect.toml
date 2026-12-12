@@ -1,0 +1,19 @@
+[[finding]]
+at = "src/lib.rs:4:21"
+contains = "use `Duration` (`core::time::Duration`): a published crate"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:5:22"
+contains = "use `Option<Duration>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:6:17"
+contains = "counted from the clock's zero"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:7:18"
+contains = "`Fixed<Volt, Milli, u16>`"
+confidence = "estimate"

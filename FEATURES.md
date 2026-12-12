@@ -113,6 +113,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CODE-10` Assertion policy: `panic-in-library` counts bare `unwrap` and message-less panics; `compound-assert`, `assert-message`, `float-partial-cmp-unwrap`; Clippy `missing_panics_doc`, `debug_assert_with_mut_call`; task classes `[embedded.classes]` with `cls-1`, `cls-2`, `flt-11`, `flt-12`.
 - ✅ `CODE-11` exact_units lints (`sl_lints_units`): `exact-units-quantity` and `exact-units-bounds` from small, `exact-units-plain-number` in `units-strict`, `exact-units-in-bodies` in `units-paranoid`; `unit-suffix` only where the quantity lint is off.
 - ✅ `CODE-12` `cli-no-abbreviations`: a CLI's unique-prefix abbreviation of a subcommand (clap's `infer_subcommands`) runs that subcommand.
+- ✅ `CODE-14` `exact-units-quantity` reads names precisely: a byte buffer is no quantity, `X_per_Y` is a rate, `X_from_Y` a conversion factor, a point in time gets a point type of `exact_units::origins`, time help names `core::time::Duration` (only it in a published crate).
 - ✅ `CODE-13` `cls-3`: a `service` module holds no call that panics in release, `assert!` included; `panic-in-library` checks library code in every tier, firmware too.
 - ✅ `CODE-6` `command-registry`: a CLI past a size parameter registers commands per module, not in one central Subcommand enum (estimate).
 - ✅ `CODE-5` `build-script-clock`: build.rs reads no clock and finds git through the real git dir, so worktree builds stay clean.
@@ -198,3 +199,4 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 
 - ✅ `TESTKIT-1` `BLESS=1` rewrites only the fixture cases whose findings changed; an untouched case, including a `[params]` table, round-trips byte for byte (`sl_testkit::bless`).
 - ✅ `TESTKIT-2` `finding-end-line`: `to = N` in a fixture's `[[finding]]` checks the last line of its primary span.
+- ✅ `TESTKIT-3` `contains` in a fixture's `[[finding]]` matches the help as well as the message.

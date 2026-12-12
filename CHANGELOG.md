@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `exact-units-quantity`: byte buffers pass; `X_per_Y` is a rate, `X_from_Y` a conversion factor (CODE-14).
+- `exact-units-quantity`: points in time get `UnixMillis` and its siblings; time help names `core::time::Duration` (CODE-14).
+- Fixtures: `contains` in a `[[finding]]` matches the help too (TESTKIT-3).
+
 ## [0.12.0] - 2026-12-12
 
 ### Added

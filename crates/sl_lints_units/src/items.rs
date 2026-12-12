@@ -1,7 +1,7 @@
 //! Declarations: fields, constants, statics, function parameters and results.
 
 use crate::evidence::Evidence;
-use crate::names::{Tables, is_float, render, with_bounds, words};
+use crate::names::{Tables, fixed_parts, is_float, is_time, render, with_bounds, words};
 use crate::{BOUNDS, CRATE, Found, PLAIN, QUANTITY};
 use quote::ToTokens;
 use sl_analysis::Context;
@@ -48,7 +48,8 @@ pub(crate) fn tidy(ty: &syn::Type) -> String {
         .replace(" ]", "]")
 }
 
-/// The numeric type inside a plain number, an `Option`, a `Vec`, an array, a slice or a reference
+/// The numeric type inside a plain number, an `Option`, a `Vec`, an array, a slice or a reference; a byte buffer
+/// (`&[u8]`, `Vec<u8>`, `[u8; 4]`) holds bytes, no number
 pub(crate) fn numeric(ty: &syn::Type) -> Option<String> {
     match ty {
         syn::Type::Path(p) if p.qself.is_none() => {
@@ -62,6 +63,7 @@ pub(crate) fn numeric(ty: &syn::Type) -> Option<String> {
             match &seg.arguments {
                 syn::PathArguments::AngleBracketed(a) if a.args.len() == 1 => {
                     match a.args.first()? {
+                        syn::GenericArgument::Type(t) if seg.ident == "Vec" => element(t),
                         syn::GenericArgument::Type(t) => numeric(t),
                         _ => None,
                     }
@@ -69,12 +71,18 @@ pub(crate) fn numeric(ty: &syn::Type) -> Option<String> {
                 _ => None,
             }
         }
-        syn::Type::Array(a) => numeric(&a.elem),
-        syn::Type::Slice(s) => numeric(&s.elem),
+        syn::Type::Array(a) => element(&a.elem),
+        syn::Type::Slice(s) => element(&s.elem),
         syn::Type::Reference(r) => numeric(&r.elem),
         syn::Type::Paren(p) => numeric(&p.elem),
         _ => None,
     }
+}
+
+/// The numeric type of a collection's element, none for bytes
+fn element(ty: &syn::Type) -> Option<String> {
+    let byte = matches!(ty, syn::Type::Path(p) if p.qself.is_none() && p.path.is_ident("u8"));
+    if byte { None } else { numeric(ty) }
 }
 
 /// The text with its first whole-word `word` replaced
@@ -95,10 +103,14 @@ fn replace_first(text: &str, word: &str, with: &str) -> String {
     text.to_owned()
 }
 
-/// The name without the matched word (`timeout_ms` to `timeout`), when something is left
+/// The name without the matched words (`timeout_ms` to `timeout`, `tx_bytes_per_s` to `tx`), when something is left
 fn without_word(name: &str, word: &str) -> Option<String> {
     let screaming = name.chars().any(|c| c.is_ascii_uppercase());
-    let rest: Vec<String> = words(name).into_iter().filter(|w| w != word).collect();
+    let mut rest = words(name);
+    let drop = words(word);
+    if let Some(i) = rest.windows(drop.len()).position(|w| w == drop.as_slice()) {
+        rest.drain(i..i + drop.len());
+    }
     (!rest.is_empty()).then(|| {
         let n = rest.join("_");
         if screaming { n.to_ascii_uppercase() } else { n }
@@ -120,11 +132,22 @@ fn type_args(p: &syn::TypePath) -> Vec<&syn::Type> {
     }
 }
 
+/// How the crate stands to `exact_units`
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reach {
+    /// It depends on it already
+    Depends,
+    /// It can add the dependency
+    Addable,
+    /// It is published, and so cannot depend on it: `exact_units` is not on crates.io
+    Published,
+}
+
 pub(crate) struct Items<'a> {
     cx: &'a Context<'a>,
     tables: &'a Tables,
     ev: &'a Evidence,
-    has_dep: bool,
+    reach: Reach,
     /// The struct, enum, impl or function the walk is in
     owner: Vec<String>,
     pub found: Vec<Found>,
@@ -139,12 +162,12 @@ struct Decl<'d> {
 }
 
 impl<'a> Items<'a> {
-    pub fn new(cx: &'a Context<'a>, tables: &'a Tables, ev: &'a Evidence, has_dep: bool) -> Self {
+    pub fn new(cx: &'a Context<'a>, tables: &'a Tables, ev: &'a Evidence, reach: Reach) -> Self {
         Self {
             cx,
             tables,
             ev,
-            has_dep,
+            reach,
             owner: Vec::new(),
             found: Vec::new(),
         }
@@ -159,9 +182,11 @@ impl<'a> Items<'a> {
         path
     }
 
-    fn dep_note(&self) -> &'static str {
-        if self.has_dep {
+    fn dep_note(&self, time: bool) -> &'static str {
+        if self.reach == Reach::Depends {
             ""
+        } else if time {
+            "; the crate needs `exact_units` as a dependency, with the feature `time`; `core::time::Duration` needs none"
         } else {
             "; the crate needs `exact_units` as a dependency, with the unit group's feature"
         }
@@ -175,56 +200,84 @@ impl<'a> Items<'a> {
         }
     }
 
-    /// A plain number: a unit word ends the name, else a word of a position or count, else a quantity word
+    /// A plain number: a unit word ends the name, else a word of a position or count, else a quantity word; a
+    /// conversion factor (`MS_FROM_S`) is left to the bodies' lint
     fn plain_number(&mut self, d: &Decl<'_>, storage: &str) {
         let t = self.tables;
-        let picked = if let Some(m) = t.unit(d.name) {
-            (QUANTITY, m, "unit")
-        } else if let Some(m) = t.plain(d.name) {
-            (PLAIN, m, "word")
+        if t.factor(d.name) {
+            return;
+        }
+        let picked = if let Some((w, ty)) = t.unit(d.name) {
+            (QUANTITY, w, ty, "unit")
+        } else if let Some((w, ty)) = t.plain(d.name) {
+            (PLAIN, w, ty.to_owned(), "word")
         } else if t.untyped(d.name) {
             return;
-        } else if let Some(m) = t.quantity(d.name) {
-            (QUANTITY, m, "word")
+        } else if let Some((w, ty)) = t.quantity(d.name) {
+            (QUANTITY, w, ty.to_owned(), "word")
         } else {
             return;
         };
-        let (lint, (word, template), kind) = picked;
+        let (lint, word, template, kind) = picked;
         if !self.cx.enabled(lint) {
             return;
         }
-        let confidence = Confidence::Estimate;
-        let mut ty = render(template, storage);
-        let mut bounds = String::new();
-        if let Some(r) = self.ev.range(d.name, d.attrs, storage, t) {
-            ty = with_bounds(&ty, r.range, is_float(storage));
-            bounds = format!(", bounded to {}..={} as {}", r.range.0, r.range.1, r.from);
-        }
-        let whole = replace_first(&tidy(d.ty), storage, &ty);
+        let time = lint == QUANTITY && is_time(&template);
+        let point = if time { t.point(d.name) } else { None };
         let rename = without_word(d.name, &word)
             .filter(|_| kind == "unit")
             .map(|n| format!("; the unit then lives in the type, so the name can drop it: `{n}`"))
             .unwrap_or_default();
-        let holes = holes(&ty);
+        let shown = tidy(d.ty);
+        let help = if time && self.reach == Reach::Published {
+            let since = if point.is_some() {
+                ", counted from the clock's zero"
+            } else {
+                ""
+            };
+            format!(
+                "use `{}` (`core::time::Duration`){since}: a published crate cannot depend on {CRATE}, which is not on crates.io{rename}",
+                replace_first(&shown, storage, "Duration")
+            )
+        } else if point.is_some() {
+            let (unix, device) = points(&template, storage);
+            format!(
+                "use `{}` from {CRATE}::origins when it counts from the Unix epoch, `{}` when it counts from boot{}{rename}{}",
+                replace_first(&shown, storage, &unix),
+                replace_first(&shown, storage, &device),
+                holes(&template),
+                self.dep_note(true)
+            )
+        } else {
+            let mut ty = render(&template, storage);
+            let mut bounds = String::new();
+            if let Some(r) = self.ev.range(d.name, d.attrs, storage, t) {
+                ty = with_bounds(&ty, r.range, is_float(storage));
+                bounds = format!(", bounded to {}..={} as {}", r.range.0, r.range.1, r.from);
+            }
+            format!(
+                "use `{}` from {CRATE}{bounds}{}{rename}{}",
+                replace_first(&shown, storage, &ty),
+                holes(&ty),
+                self.dep_note(time)
+            )
+        };
+        let (holds, also) = match (&point, lint) {
+            (_, PLAIN) => ("a position or a count", String::new()),
+            (Some(p), _) if *p != word => ("a point in time", format!(", the word `{p}`")),
+            (Some(_), _) => ("a point in time", String::new()),
+            (None, _) => ("a quantity", String::new()),
+        };
         self.found.push(Found {
             lint,
             range: range(d.ty),
             item: self.item(d.name),
             message: format!(
-                "{} `{}` holds {} in a plain {storage} (the {kind} `{word}`)",
-                d.what,
-                d.name,
-                if lint == PLAIN {
-                    "a position or a count"
-                } else {
-                    "a quantity"
-                }
+                "{} `{}` holds {holds} in a plain {storage} (the {kind} `{word}`{also})",
+                d.what, d.name
             ),
-            help: format!(
-                "use `{whole}` from {CRATE}{bounds}{holes}{rename}{}",
-                self.dep_note()
-            ),
-            confidence,
+            help,
+            confidence: Confidence::Estimate,
         });
     }
 
@@ -244,7 +297,7 @@ impl<'a> Items<'a> {
                     message: format!("{} `{}` is a `{head}`, 12 or 16 bytes for a time span", d.what, d.name),
                     help: format!(
                         "use `Fixed<Second, Milli, u32>` (`Millis<u32>`, 4 bytes, 49 days) or the scale and storage the span needs, from {CRATE}{}",
-                        self.dep_note()
+                        self.dep_note(false)
                     ),
                     confidence: Confidence::Estimate,
                 });
@@ -296,6 +349,33 @@ impl<'a> Items<'a> {
             confidence: Confidence::Estimate,
         });
     }
+}
+
+/// The point types of a time on the Unix epoch's clock and on a device's clock since boot: `UnixMillis<u64>` and
+/// `DeviceMillis<u64>`, or a `Point` of the span where no alias names its scale (there is no `DeviceSecs`)
+fn points(template: &str, storage: &str) -> (String, String) {
+    let alias = match fixed_parts(template) {
+        Some(("Second", "Nano")) => "Nanos",
+        Some(("Second", "Micro")) => "Micros",
+        Some(("Second", "Milli")) => "Millis",
+        Some(("Second", "One")) => {
+            return (
+                format!("UnixSecs<{storage}>"),
+                format!("Point<DeviceBoot, Secs<{storage}>>"),
+            );
+        }
+        _ => {
+            let span = render(template, storage);
+            return (
+                format!("Point<UnixEpoch, {span}>"),
+                format!("Point<DeviceBoot, {span}>"),
+            );
+        }
+    };
+    (
+        format!("Unix{alias}<{storage}>"),
+        format!("Device{alias}<{storage}>"),
+    )
 }
 
 /// What the suggested type leaves to choose

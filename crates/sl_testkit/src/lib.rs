@@ -291,7 +291,7 @@ fn run_case(
 /// A wanted finding: where, a part of the message, the confidence, the last line of its primary span
 type Want = (String, Option<String>, Confidence, Option<u32>);
 
-/// A finding of the run: where, the message, the confidence, the last line of its primary span
+/// A finding of the run: where, the message and the help below it, the confidence, the last line of its primary span
 type Got = (String, String, Confidence, u32);
 
 /// Runs a case's project: Ok(None) when it matches, Ok(Some(reason)) when it was skipped
@@ -359,7 +359,11 @@ fn run_project(analysis: &dyn Analysis, c: &Case<'_>) -> Result<Option<String>, 
                 },
             );
             let to = d.primary().map_or(0, sl_core::Span::last_line);
-            (at, d.message.clone(), d.confidence, to)
+            let text = d
+                .help
+                .as_ref()
+                .map_or_else(|| d.message.clone(), |h| format!("{}\n{h}", d.message));
+            (at, text, d.confidence, to)
         })
         .collect();
     let want = wanted(expect)?;

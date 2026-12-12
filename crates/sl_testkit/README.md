@@ -12,7 +12,7 @@ params = { warn-above = 10 }
 
 [[finding]]
 at = "src/lib.rs:3"          # the primary place, file:line relative to the case
-contains = "RefCell"         # optional: a piece of the message
+contains = "RefCell"         # optional: a piece of the message or the help
 confidence = "estimate"      # optional: estimate or candidate; absent means certain
 to = 5                       # optional: the last line of the primary span
 ```

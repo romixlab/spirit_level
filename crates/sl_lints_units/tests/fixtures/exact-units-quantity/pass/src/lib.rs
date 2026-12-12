@@ -26,3 +26,26 @@ pub fn lerp(v: f32, s: f32, c: u32) -> f32 {
 pub fn edit_distance(a: &str, b: &str) -> usize {
     a.len().abs_diff(b.len())
 }
+
+/// Byte buffers hold bytes, not a quantity of them.
+pub struct Frame {
+    pub bytes: [u8; 8],
+    pub payload_bytes: Vec<u8>,
+    pub rx_bytes: Option<Vec<u8>>,
+}
+
+pub fn checksum(bytes: &[u8]) -> u8 {
+    bytes.iter().fold(0, |a, b| a ^ b)
+}
+
+pub fn fill(bytes: &mut [u8]) -> &[u8] {
+    bytes
+}
+
+/// Conversion factors between units: the bodies' lint reads them.
+pub const MS_FROM_S: u32 = 1000;
+pub const US_FROM_TICKS: u32 = 4;
+
+/// A rate over something that is not a unit, and a unit per what is counted.
+pub const BITS_PER_SAMPLE: u32 = 24;
+pub const MV_PER_LSB: u32 = 805;

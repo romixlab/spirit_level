@@ -8,6 +8,7 @@ pub(crate) struct Tables {
     words: Vec<(String, String)>,
     qualifiers: Vec<String>,
     untyped: Vec<String>,
+    points: Vec<String>,
     plain: Vec<(String, String)>,
     pub durations: Vec<String>,
     ranges: Vec<(String, (i128, i128))>,
@@ -29,6 +30,7 @@ impl Tables {
             words: pairs(quantity.list("words")),
             qualifiers: quantity.list("qualifiers").to_vec(),
             untyped: quantity.list("untyped-units").to_vec(),
+            points: quantity.list("points").to_vec(),
             plain: pairs(plain.list("words")),
             durations: plain.list("durations").to_vec(),
             ranges: pairs(bounds.list("ranges"))
@@ -39,21 +41,63 @@ impl Tables {
         }
     }
 
+    /// The words of the name without qualifiers
+    fn core(&self, name: &str) -> Vec<String> {
+        words(name)
+            .into_iter()
+            .filter(|w| !self.qualifiers.contains(w))
+            .collect()
+    }
+
     /// The word that ends the name, before any qualifiers; a one-letter word only after another word
     /// (`temp_c`, never a bare `c`)
     fn last(&self, name: &str) -> Option<String> {
-        let ws: Vec<String> = words(name)
-            .into_iter()
-            .filter(|w| !self.qualifiers.contains(w))
-            .collect();
+        let ws = self.core(name);
         let last = ws.last()?;
         (last.len() > 1 || ws.len() > 1).then(|| last.clone())
     }
 
-    /// The unit word that ends the name and its type
-    pub fn unit(&self, name: &str) -> Option<(String, &str)> {
+    /// The unit that ends the name and its type: a word of the units table (`timeout_ms`), or a rate `X_per_Y`
+    /// whose `Y` is one (`tx_bytes_per_s`), over `X` when it is one too and over what is counted (`Of`) when not
+    pub fn unit(&self, name: &str) -> Option<(String, String)> {
         let last = self.last(name)?;
-        lookup(&self.units, &last).map(|t| (last, t))
+        let ty = lookup(&self.units, &last)?;
+        let ws = self.core(name);
+        let n = ws.len();
+        if n < 2 || ws[n - 2] != "per" {
+            return Some((last, ty.to_owned()));
+        }
+        let (yu, ys) = fixed_parts(ty)?;
+        let x = n.checked_sub(3).map(|i| ws[i].as_str());
+        let (xu, xs) = x
+            .and_then(|x| lookup(&self.units, x))
+            .and_then(fixed_parts)
+            .unwrap_or(("Of", "One"));
+        let word = x.map_or_else(|| format!("per_{last}"), |x| format!("{x}_per_{last}"));
+        let scale = quotient(xs, ys).unwrap_or("P");
+        Some((word, format!("Fixed<Per<{xu}, {yu}>, {scale}, T>")))
+    }
+
+    /// Whether the name is a conversion factor between two units, `MS_FROM_S`: no quantity of its own
+    pub fn factor(&self, name: &str) -> bool {
+        let ws = self.core(name);
+        let unit =
+            |w: &str| lookup(&self.units, w).is_some() || self.untyped.iter().any(|u| u == w);
+        ws.len() >= 3
+            && ws[ws.len() - 2] == "from"
+            && unit(&ws[ws.len() - 1])
+            && unit(&ws[ws.len() - 3])
+    }
+
+    /// The word that makes a time in the name a point in time (`now_ms`, `expires_s`), when no word of a time span
+    /// is in it too (`last_latency_ms`)
+    pub fn point(&self, name: &str) -> Option<String> {
+        let ws = words(name);
+        let point = ws.iter().find(|w| self.points.contains(w))?;
+        let span = ws
+            .iter()
+            .any(|w| !self.points.contains(w) && lookup(&self.words, w).is_some_and(is_time));
+        (!span).then(|| point.clone())
     }
 
     /// Whether the name ends in a unit word that has no type in the table (`frame_size_px`)
@@ -84,6 +128,56 @@ impl Tables {
                 .map(|(_, r)| (w, *r))
         })
     }
+}
+
+/// The unit and the scale of a `Fixed<U, S, T>` in a template, the innermost one of a `Point`
+pub(crate) fn fixed_parts(template: &str) -> Option<(&str, &str)> {
+    let inner = &template[template.find("Fixed<")? + "Fixed<".len()..];
+    let inner = inner.trim_end_matches('>').strip_suffix(", T")?;
+    let mut depth = 0;
+    let comma = inner.char_indices().rev().find(|&(_, c)| {
+        match c {
+            '>' => depth += 1,
+            '<' => depth -= 1,
+            _ => {}
+        }
+        c == ',' && depth == 0
+    })?;
+    Some((&inner[..comma.0], inner[comma.0 + 1..].trim()))
+}
+
+/// Whether a template holds a time span: a `Fixed` of seconds, minutes, hours or days
+pub(crate) fn is_time(template: &str) -> bool {
+    template.starts_with("Fixed<")
+        && fixed_parts(template)
+            .is_some_and(|(u, _)| matches!(u, "Second" | "Minute" | "Hour" | "Day"))
+}
+
+/// `exact_units`' decimal prefixes with their powers of ten
+const PREFIXES: &[(&str, i32)] = &[
+    ("Pico", -12),
+    ("Nano", -9),
+    ("Micro", -6),
+    ("Milli", -3),
+    ("Centi", -2),
+    ("Deci", -1),
+    ("One", 0),
+    ("Deca", 1),
+    ("Hecto", 2),
+    ("Kilo", 3),
+    ("Mega", 6),
+    ("Giga", 9),
+    ("Tera", 12),
+];
+
+/// The prefix of a quotient's scale, `One` over `Milli` is `Kilo`; `None` when no prefix names it
+fn quotient<'s>(a: &'s str, b: &str) -> Option<&'s str> {
+    if b == "One" {
+        return Some(a);
+    }
+    let pow = |p: &str| PREFIXES.iter().find(|(n, _)| *n == p).map(|(_, e)| *e);
+    let e = pow(a)? - pow(b)?;
+    PREFIXES.iter().find(|(_, x)| *x == e).map(|(n, _)| *n)
 }
 
 fn lookup<'t>(table: &'t [(String, String)], word: &str) -> Option<&'t str> {
@@ -222,6 +316,103 @@ mod tests {
             with_bounds("Index<Of, u8>", (0, 7), false),
             "Index<Of, u8, Range<0, 7>>"
         );
+    }
+
+    fn tables() -> Tables {
+        let list =
+            |v: &[&str]| sl_core::ParamValue::StrList(v.iter().map(|x| (*x).to_owned()).collect());
+        let params = |kv: &[(&str, &[&str])]| {
+            Params(kv.iter().map(|(k, v)| ((*k).to_owned(), list(v))).collect())
+        };
+        Tables::new(
+            &params(&[
+                (
+                    "units",
+                    &[
+                        "s=Fixed<Second, One, T>",
+                        "ms=Fixed<Second, Milli, T>",
+                        "bytes=Fixed<Byte, One, T>",
+                    ],
+                ),
+                (
+                    "words",
+                    &[
+                        "latency=Fixed<Second, P, T>",
+                        "deadline=Fixed<Second, P, T>",
+                    ],
+                ),
+                ("qualifiers", &["max"]),
+                ("untyped-units", &["ticks"]),
+                ("points", &["now", "deadline"]),
+            ]),
+            &params(&[("words", &[]), ("durations", &[])]),
+            &params(&[("ranges", &[]), ("unbounded", &[])]),
+        )
+    }
+
+    #[test]
+    fn a_rate_takes_the_quotient_of_its_units() {
+        let t = tables();
+        assert_eq!(
+            t.unit("tx_bytes_per_ms_max"),
+            Some((
+                "bytes_per_ms".to_owned(),
+                "Fixed<Per<Byte, Second>, Kilo, T>".to_owned()
+            ))
+        );
+        assert_eq!(
+            t.unit("frames_per_s"),
+            Some((
+                "frames_per_s".to_owned(),
+                "Fixed<Per<Of, Second>, One, T>".to_owned()
+            ))
+        );
+        assert_eq!(
+            t.unit("timeout_ms"),
+            Some(("ms".to_owned(), "Fixed<Second, Milli, T>".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_conversion_factor_is_two_units_around_from() {
+        let t = tables();
+        assert!(t.factor("MS_FROM_S"));
+        assert!(t.factor("ticks_from_ms"));
+        assert!(!t.factor("bytes_from_host"));
+    }
+
+    #[test]
+    fn a_point_word_without_a_span_word_makes_a_point() {
+        let t = tables();
+        assert_eq!(t.point("now_ms"), Some("now".to_owned()));
+        assert_eq!(t.point("deadline"), Some("deadline".to_owned()));
+        assert_eq!(t.point("now_latency_ms"), None);
+        assert_eq!(t.point("timeout_ms"), None);
+    }
+
+    #[test]
+    fn fixed_parts_reads_compound_units_and_points() {
+        assert_eq!(
+            fixed_parts("Fixed<Per<Turn, Minute>, One, T>"),
+            Some(("Per<Turn, Minute>", "One"))
+        );
+        assert_eq!(
+            fixed_parts("Point<Celsius, Fixed<Kelvin, Milli, T>>"),
+            Some(("Kelvin", "Milli"))
+        );
+        assert_eq!(
+            fixed_parts("Fixed<Second, Rational<1, TICK_HZ>, T>"),
+            Some(("Second", "Rational<1, TICK_HZ>"))
+        );
+        assert_eq!(fixed_parts("Q15"), None);
+    }
+
+    #[test]
+    fn quotients_of_prefixes() {
+        assert_eq!(quotient("One", "Milli"), Some("Kilo"));
+        assert_eq!(quotient("Kibi", "One"), Some("Kibi"));
+        assert_eq!(quotient("Milli", "Milli"), Some("One"));
+        assert_eq!(quotient("Kibi", "Milli"), None);
     }
 
     #[test]
