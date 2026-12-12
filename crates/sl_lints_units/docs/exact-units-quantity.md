@@ -43,6 +43,6 @@ A time span has a type in `core`: `core::time::Duration` needs no dependency, at
 
 ## Levels
 
-The parameter `core` lists the words whose findings keep the lint's level. A finding on any other word is reported at `warn` at most, so a tier can fail a run on one group of quantities while the rest only warn. The default `["*"]` keeps every word. The tier set `units`, in every size tier, sets the lint to `deny` with `core` set to the time units and words: time has a type without a dependency, `core::time::Duration`. A project that denies every quantity sets `core = ["*"]`. [Units in types](units.md) says how to choose the type.
+The parameter `core` lists the words whose findings keep the lint's level. A finding on any other word is reported at `warn` at most, so a tier can fail a run on one group of quantities while the rest only warn. The default `["*"]` keeps every word. The tier set `units`, in every size tier, sets the lint to `deny` with `core` set to the time units and words: time has a type without a dependency, `core::time::Duration`. A project that denies every quantity sets `core = ["*"]`. [Units in types](../units.md) says how to choose the type.
 
 A project that keeps units in names instead turns this lint off. Then [unit-suffix](C0018.md) runs and checks that each name carries its unit.

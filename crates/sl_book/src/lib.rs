@@ -27,6 +27,7 @@ pub const HAND_PAGES: &[(&str, &str)] = &[
     ("The crate map", "map.md"),
     ("CLI checks", "cli.md"),
     ("UI practices", "ui.md"),
+    ("Units in types", "units.md"),
     ("Board descriptions", "boards.md"),
     ("Waivers", "waivers.md"),
     ("The baseline", "baseline.md"),
