@@ -7,6 +7,10 @@ at = "src/lib.rs:10:9"
 confidence = "estimate"
 
 [[finding]]
+at = "src/lib.rs:11:9"
+confidence = "estimate"
+
+[[finding]]
 at = "src/lib.rs:11:22"
 confidence = "estimate"
 
@@ -27,6 +31,57 @@ at = "src/lib.rs:20:17"
 confidence = "estimate"
 
 [[finding]]
+at = "src/lib.rs:20:17"
+confidence = "estimate"
+
+[[finding]]
 at = "src/lib.rs:25:5"
 confidence = "estimate"
 
+[[finding]]
+at = "src/lib.rs:29:9"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:30:9"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:31:9"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:32:9"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:33:9"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:33:21"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:34:20"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:35:9"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:36:19"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:41:5"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:41:20"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:45:9"
+confidence = "estimate"

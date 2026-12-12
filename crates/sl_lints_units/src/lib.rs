@@ -8,6 +8,7 @@ mod docs;
 mod evidence;
 mod items;
 mod names;
+mod plain;
 mod wrappers;
 
 use sl_analysis::syntax::without_tests;
@@ -39,11 +40,11 @@ lint!(EXACT_UNITS_BOUNDS, "C0035", "exact-units-bounds", "units", "a number whos
         ("unbounded", StrList, "[\"Millis\", \"Micros\", \"Nanos\", \"Secs\", \"Minutes\", \"Hours\", \"Days\", \"Hz\", \"Bytes\", \"Kibibytes\", \"Mebibytes\", \"Gibibytes\", \"Percent\", \"Permille\", \"Ppm\", \"Ppb\", \"Count\"]", "aliases of exact_units that take no bounds; Fixed, Index and IndexFrom1 without their last parameter count as well"),
     ],
     needs: [], fix: None);
-lint!(EXACT_UNITS_IN_BODIES, "C0036", "exact-units-in-bodies", "units", "inside functions too, a quantity stays typed: no unit-named locals or literal arguments, casts, float maths, bare comparisons, raw arithmetic, scale constants or conversions by hand",
+lint!(EXACT_UNITS_IN_BODIES, "C0036", "exact-units-in-bodies", "units", "inside functions too, a quantity stays typed: no unit-named locals, closure parameters or literal arguments, casts, float maths, bare comparisons, raw arithmetic, scale constants or conversions by hand",
     params: [
-        ("factors", StrList, "[\"10\", \"100\", \"1000\", \"1000000\", \"1000000000\", \"60\", \"3600\", \"86400\", \"1024\", \"1048576\"]", "literal factors that convert between scales when a unit-named value is multiplied or divided by them; underscores are ignored"),
+        ("factors", StrList, "[\"10\", \"100\", \"1000\", \"1000000\", \"1000000000\", \"1e-3\", \"1e-6\", \"60\", \"3600\", \"86400\", \"1024\", \"1048576\"]", "literal factors that convert between scales when a unit-named value is multiplied or divided by them; compared by value, so `1e3`, `1_000` and `1000.0` are one factor"),
         ("escapes", StrList, "[\"get\", \"raw\"]", "methods without arguments that take the plain number out of a typed value; checked only in crates that depend on exact_units"),
-        ("ignore-literals", StrList, "[\"0\"]", "literals a unit-named value may be compared with"),
+        ("ignore-literals", StrList, "[\"0\"]", "literals a unit-named value may be compared with; compared by value, so `0` covers `0.0`"),
     ],
     needs: [], fix: None);
 
