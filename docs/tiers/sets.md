@@ -8,13 +8,15 @@ A guard's lints that enter at a later tier sit in its `-strict` and `-paranoid` 
 
 ### waivers { #waivers }
 
-Waivers and lint exceptions: valid, used, with a reason.
+Waivers, lint exceptions and the baseline: valid, used, with a reason.
 
 | Code | Lint | Level |
 |---|---|---|
 | [C0002](../lints/C0002.md) | allow-without-reason | `warn` |
 | [C0012](../lints/C0012.md) | waiver-invalid | `deny` |
 | [C0013](../lints/C0013.md) | waiver-unused | `warn` |
+| [C0041](../lints/C0041.md) | baseline-invalid | `deny` |
+| [C0042](../lints/C0042.md) | baseline-unused | `warn` |
 
 ### panics { #panics }
 

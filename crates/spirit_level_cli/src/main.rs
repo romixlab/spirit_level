@@ -12,6 +12,7 @@ use std::process::ExitCode;
 use vc_ui::Exit;
 
 mod badge;
+mod baseline;
 mod book;
 mod check;
 mod codes;

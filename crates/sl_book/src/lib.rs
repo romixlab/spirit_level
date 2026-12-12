@@ -29,6 +29,7 @@ pub const HAND_PAGES: &[(&str, &str)] = &[
     ("UI practices", "ui.md"),
     ("Board descriptions", "boards.md"),
     ("Waivers", "waivers.md"),
+    ("The baseline", "baseline.md"),
     ("Commits and landing", "commits.md"),
     ("Output and exit codes", "output.md"),
     ("The README badge", "badge.md"),

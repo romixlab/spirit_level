@@ -1,0 +1,9 @@
+# Known findings: `spl check` reports each at warn at most, a new one at its lint's level.
+# `spl baseline prune` drops the fixed ones; `spl baseline write --add` adds new ones with a reason.
+reason = "untyped time from before the time core went to deny"
+
+findings = [
+  { lint = "exact-units-quantity", crate = "a", item = "a:crates/a/src/lib.rs:Config::delay_ms", expires = "2027-06-30" },
+  { lint = "exact-units-quantity", crate = "a", item = "a:crates/a/src/lib.rs:Config::period_secs", expires = "2026-11-01" },
+  { lint = "exact-units-quantity", crate = "a", item = "a:crates/a/src/lib.rs:Config::timeout_ms", expires = "2027-06-30" },
+]

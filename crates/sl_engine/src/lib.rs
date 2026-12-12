@@ -1,6 +1,7 @@
 //! A `spirit_level` run: [`run`] turns a project, a configuration and the registered analyses into a [`Report`];
 //! [`fix::apply`] applies the exact fixes of a report.
 
+pub mod baseline;
 pub mod fix;
 pub mod progress;
 pub mod waiver;
@@ -54,8 +55,40 @@ pub static TOOL_VERSION: LintMeta = LintMeta {
     source: Source::Native,
 };
 
+/// `baseline-invalid`: built into the engine, which reads the baseline
+pub static BASELINE_INVALID: LintMeta = LintMeta {
+    code: "C0041",
+    id: "baseline-invalid",
+    category: "waivers",
+    summary: "the baseline file reads, each entry names a known lint and none has expired",
+    docs: include_str!("../docs/baseline-invalid.md"),
+    params: &[],
+    needs: &[],
+    fix: FixKind::None,
+    source: Source::Native,
+};
+
+/// `baseline-unused`: built into the engine
+pub static BASELINE_UNUSED: LintMeta = LintMeta {
+    code: "C0042",
+    id: "baseline-unused",
+    category: "waivers",
+    summary: "every baseline entry matches a finding",
+    docs: include_str!("../docs/baseline-unused.md"),
+    params: &[],
+    needs: &[],
+    fix: FixKind::None,
+    source: Source::Native,
+};
+
 /// The lints of the engine itself
-pub static ENGINE_LINTS: &[&LintMeta] = &[&WAIVER_INVALID, &WAIVER_UNUSED, &TOOL_VERSION];
+pub static ENGINE_LINTS: &[&LintMeta] = &[
+    &WAIVER_INVALID,
+    &WAIVER_UNUSED,
+    &TOOL_VERSION,
+    &BASELINE_INVALID,
+    &BASELINE_UNUSED,
+];
 
 /// What to run
 #[derive(Clone, Debug)]
@@ -516,6 +549,66 @@ fn apply_waivers(diagnostics: &mut [Diagnostic], waivers: &[waiver::Waiver]) -> 
     used
 }
 
+/// Marks the findings the project's baseline knows; the findings about the baseline itself, at their levels. Its
+/// lints run, and are added to `ran`, when they are enabled and selected.
+fn apply_baseline(
+    diagnostics: &mut [Diagnostic],
+    project: &Project,
+    config: &Config,
+    opts: &RunOptions,
+    resolve: &dyn Fn(&str) -> Option<&'static str>,
+    ran: &mut Vec<String>,
+    selected: &dyn Fn(&LintMeta) -> bool,
+) -> Vec<Diagnostic> {
+    let (b, problems) = baseline::Baseline::load(&project.root, resolve);
+    let ran_set: BTreeSet<String> = ran.iter().cloned().collect();
+    let applied = b
+        .map(|b| b.apply(diagnostics, &ran_set, opts.today, project.version))
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    if config.enabled("baseline-invalid") && selected(&BASELINE_INVALID) {
+        ran.push("baseline-invalid".into());
+        for p in problems {
+            out.push(
+                Diagnostic::new(
+                    "baseline-invalid",
+                    format!("{}:{}", p.file, p.line),
+                    p.message,
+                )
+                .span(Span::new(p.file, p.line)),
+            );
+        }
+        for (e, why) in applied.invalid {
+            out.push(baseline_finding("baseline-invalid", &e, why));
+        }
+    }
+    if config.enabled("baseline-unused") && selected(&BASELINE_UNUSED) {
+        ran.push("baseline-unused".into());
+        for e in applied.unused {
+            out.push(
+                baseline_finding(
+                    "baseline-unused",
+                    &e,
+                    format!(
+                        "no finding matches the entry for {}: it is fixed",
+                        e.describe()
+                    ),
+                )
+                .help("`spl baseline prune` drops the entries of fixed findings"),
+            );
+        }
+    }
+    for d in &mut out {
+        d.level = config.level(&d.lint, None, Some(baseline::FILE)).0;
+    }
+    out
+}
+
+/// A finding about a baseline entry, at its line
+fn baseline_finding(lint: &str, e: &baseline::Entry, message: String) -> Diagnostic {
+    Diagnostic::new(lint, e.key(), message).span(Span::new(baseline::FILE, e.line))
+}
+
 /// The tools the lints of `runnable` run, each once
 fn tools_of(lints: &[&LintMeta], runnable: &[&'static str]) -> Vec<&'static str> {
     let mut tools = Vec::new();
@@ -648,6 +741,16 @@ pub fn run(
     }
 
     let excluded = apply_excludes(&mut diagnostics, project, config, opts.today);
+    let about_baseline = apply_baseline(
+        &mut diagnostics,
+        project,
+        config,
+        opts,
+        &resolve,
+        &mut ran,
+        &selected,
+    );
+    diagnostics.extend(about_baseline);
     for d in &mut diagnostics {
         d.code = code_of(&d.lint);
     }

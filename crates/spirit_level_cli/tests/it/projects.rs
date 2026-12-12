@@ -347,3 +347,154 @@ fn an_expired_or_unknown_exclusion_stops_the_run() {
         "{err}"
     );
 }
+
+/// Each finding of a report that is not allowed: lint, the end of its item, level, known or not
+fn findings(report: &serde_json::Value) -> Vec<String> {
+    report["diagnostics"]
+        .as_array()
+        .expect("a report has diagnostics")
+        .iter()
+        .filter(|d| d["allowed"].is_null())
+        .map(|d| {
+            let item = d["item"].as_str().unwrap_or("?");
+            format!(
+                "{} {} {}{}",
+                d["lint"].as_str().unwrap_or("?"),
+                item.rsplit("::").next().unwrap_or(item),
+                d["level"].as_str().unwrap_or("?"),
+                if d["known"].is_null() { "" } else { " known" }
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn baseline_knows_old_findings_and_fails_new_ones() {
+    let p = copy("baseline", "baseline");
+    let lib = p.join("crates/a/src/lib.rs");
+    let file = p.join("spirit_level.baseline.toml");
+    let (code, report, err) = spl(&p, &["check", "--format", "json"]);
+    assert_eq!(code, 1, "{err}{report}");
+    let mut got = findings(&report);
+    got.sort();
+    assert_eq!(
+        got,
+        [
+            // the entry of period_secs expired on 2026-11-01
+            "baseline-invalid period_secs deny",
+            "exact-units-quantity delay_ms warn known",
+            "exact-units-quantity interval_ms deny",
+            "exact-units-quantity period_secs deny",
+            "exact-units-quantity timeout_ms warn known",
+        ],
+        "{report}"
+    );
+    let text = crate::spl()
+        .arg("check")
+        .current_dir(&*p)
+        .env("SPIRIT_LEVEL_TODAY", "2026-11-13")
+        .env("NO_COLOR", "1")
+        .output()
+        .expect("spl starts");
+    let text = String::from_utf8_lossy(&text.stdout);
+    assert!(
+        text.contains("known C0033 exact-units-quantity ×2"),
+        "{text}"
+    );
+    assert!(text.contains("2 known (baseline)"), "{text}");
+    assert!(
+        text.contains("spirit_level.baseline.toml:7  the entry for exact-units-quantity `a:crates/a/src/lib.rs:Config::period_secs` expired"),
+        "{text}"
+    );
+
+    // moved: the lines shift, the items stay, so the findings stay known
+    let src = std::fs::read_to_string(&lib).unwrap();
+    std::fs::write(
+        &lib,
+        src.replace(
+            "/// How the client waits\n",
+            "/// How the client waits\n///\n/// Read once at start.\n",
+        ),
+    )
+    .unwrap();
+    // fixed: delay_ms gets its type, and its entry matches nothing
+    let src = std::fs::read_to_string(&lib).unwrap();
+    std::fs::write(
+        &lib,
+        src.replace("pub delay_ms: u32", "pub delay: core::time::Duration"),
+    )
+    .unwrap();
+    let (code, report, err) = spl(&p, &["check", "--format", "json"]);
+    assert_eq!(code, 1, "{err}{report}");
+    let mut got = findings(&report);
+    got.sort();
+    assert_eq!(
+        got,
+        [
+            "baseline-invalid period_secs deny",
+            "baseline-unused delay_ms deny",
+            "exact-units-quantity interval_ms deny",
+            "exact-units-quantity period_secs deny",
+            "exact-units-quantity timeout_ms warn known",
+        ],
+        "{report}"
+    );
+
+    // prune drops the fixed one and keeps the expired one, whose finding is still there
+    let (code, _, err) = spl(&p, &["baseline", "prune"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("1 dropped, 2 left"), "{err}");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(!text.contains("delay_ms"), "{text}");
+    assert!(text.contains("period_secs"), "{text}");
+
+    // the file only shrinks: a second write needs --add
+    let (code, _, err) = spl(
+        &p,
+        &[
+            "baseline",
+            "write",
+            "--reason",
+            "r",
+            "--expires",
+            "2027-06-30",
+        ],
+    );
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("it only shrinks"), "{err}");
+    let (code, _, err) = spl(
+        &p,
+        &[
+            "baseline",
+            "write",
+            "--add",
+            "--reason",
+            "poll keeps milliseconds until 0.2",
+            "--expires",
+            "2027-03-31",
+        ],
+    );
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("1 entry added"), "{err}");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        text.contains("poll::interval_ms\", expires = \"2027-03-31\", reason = \"poll keeps milliseconds until 0.2\" },"),
+        "{text}"
+    );
+
+    // renewed by hand, the expired entry holds again: nothing fails
+    std::fs::write(&file, text.replace("2026-11-01", "2027-06-30")).unwrap();
+    let (code, report, err) = spl(&p, &["check", "--format", "json"]);
+    assert_eq!(code, 0, "{err}{report}");
+    let mut got = findings(&report);
+    got.sort();
+    assert_eq!(
+        got,
+        [
+            "exact-units-quantity interval_ms warn known",
+            "exact-units-quantity period_secs warn known",
+            "exact-units-quantity timeout_ms warn known",
+        ],
+        "{report}"
+    );
+}

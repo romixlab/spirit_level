@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- Baseline `spirit_level.baseline.toml`: known findings report at warn, new ones at their lint's level (ENG-6).
+- `spl baseline write` records findings, `--add` adds new ones with a reason; `spl baseline prune` drops fixed ones (ENG-6).
+- `baseline-invalid` (C0041) and `baseline-unused` (C0042) check the baseline's entries (ENG-6).
+
 ## [0.12.0] - 2026-12-12
 
 ### Added
