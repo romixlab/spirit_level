@@ -1121,6 +1121,7 @@ dependencies = [
  "sl_analysis",
  "sl_config",
  "sl_core",
+ "sl_docs",
  "sl_firmware",
  "sl_model",
  "sl_tools",
