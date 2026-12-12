@@ -56,3 +56,20 @@ pub struct Trace {
     pub times_ms: Vec<u32>,
     pub levels_mv: [i16; 4],
 }
+
+pub struct Millis<T>(pub T);
+
+/// Typed values whose names repeat the unit the type holds.
+pub struct Typed {
+    pub timeout_ms: Millis<u32>,
+    pub retry_delay_s: Option<core::time::Duration>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Wire {
+    pub period_ms: Millis<u16>,
+}
+
+pub fn elapsed_ms() -> Millis<u64> {
+    Millis(0)
+}

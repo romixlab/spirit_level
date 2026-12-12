@@ -49,3 +49,17 @@ pub const US_FROM_TICKS: u32 = 4;
 /// A rate over something that is not a unit, and a unit per what is counted.
 pub const BITS_PER_SAMPLE: u32 = 24;
 pub const MV_PER_LSB: u32 = 805;
+
+/// Typed values named without their unit; conversions name the unit they convert to.
+pub struct Bytes;
+
+pub struct Typed {
+    pub retry_delay: Option<core::time::Duration>,
+    pub rx_bytes: Bytes,
+}
+
+impl Typed {
+    pub fn as_millis(&self) -> Millis<u64> {
+        Millis(0)
+    }
+}

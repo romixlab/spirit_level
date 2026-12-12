@@ -29,6 +29,8 @@ pub struct Config {
 }
 ```
 
+A value whose type already holds its unit is reported when its name repeats the unit: `timeout_ms: Millis<u32>`, `retry_delay_s: Duration`. The type holds the unit, so the name drops it; a name that repeats it is wrong once the type changes to another scale. A field of a type that derives `Serialize` or `Deserialize` keeps the name a file or message fixes with `#[serde(rename = "timeout_ms")]`. A function whose name converts to the unit (`as_millis`, `to_secs`) passes. `Bytes` without a type parameter is taken for the `bytes` crate's buffer and passes.
+
 When the crate gives the value a range, the suggestion carries it as bounds. A range comes from a doc comment (`0 to 100`), an assertion, an early return, or a `clamp` assignment; see [exact-units-bounds](C0035.md).
 
 ## How to fix
@@ -38,5 +40,9 @@ A time span has a type in `core`: `core::time::Duration` needs no dependency, at
 1. Add `exact_units` to the crate's dependencies, with the feature of the unit group (`time`, `electrical`, `dimensionless`).
 2. Replace the plain type with the suggested one, and drop the unit word from the name: `timeout: Millis<u32>`.
 3. Where the suggestion leaves `P`, pick the scale the value is stored in: `One`, `Milli`, `Micro`, or a `Rational` for a register step.
+
+## Levels
+
+The parameter `core` lists the words whose findings keep the lint's level. A finding on any other word is reported at `warn` at most, so a tier can fail a run on one group of quantities while the rest only warn. The default `["*"]` keeps every word. The tier set `units`, in every size tier, sets the lint to `deny` with `core` set to the time units and words: time has a type without a dependency, `core::time::Duration`. A project that denies every quantity sets `core = ["*"]`. [Units in types](units.md) says how to choose the type.
 
 A project that keeps units in names instead turns this lint off. Then [unit-suffix](C0018.md) runs and checks that each name carries its unit.
