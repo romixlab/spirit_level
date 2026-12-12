@@ -1341,6 +1341,7 @@ dependencies = [
 name = "sl_lints_units"
 version = "0.14.0"
 dependencies = [
+ "proc-macro2",
  "quote",
  "sl_analysis",
  "sl_core",

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `unit-in-text` (C0043): a number printed or parsed beside a unit, in the set `units-strict` at warn (CODE-18).
+
 ## [0.14.0] - 2026-12-12
 
 ### Added

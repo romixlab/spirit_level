@@ -1,11 +1,12 @@
 //! Lints that move plain numbers into `exact_units` types, one analysis: [`UNITS`]. A name says what a number is
 //! (`timeout_ms`, `vbat_mv`, `slot_idx`); the lints suggest the type that says it to the compiler, with the
-//! bounds the crate's own checks and docs give.
+//! bounds the crate's own checks and docs give. A number printed or parsed beside a unit (`"{} ms"`) is one too.
 
 mod bodies;
 mod evidence;
 mod items;
 mod names;
+mod text;
 
 use sl_analysis::syntax::without_tests;
 use sl_analysis::{Analysis, Context, lint};
@@ -42,6 +43,13 @@ lint!(EXACT_UNITS_IN_BODIES, "C0036", "exact-units-in-bodies", "units", "inside 
         ("ignore-literals", StrList, "[\"0\"]", "literals a unit-named value may be compared with"),
     ],
     needs: [], fix: None);
+lint!(UNIT_IN_TEXT, "C0043", "unit-in-text", "units", "a number printed or parsed beside a unit is a typed value that writes and reads its own unit",
+    params: [
+        ("units", StrList, "[\"ns\", \"nanos\", \"µs\", \"μs\", \"us\", \"micros\", \"ms\", \"millis\", \"s\", \"sec\", \"secs\", \"second\", \"seconds\", \"min\", \"mins\", \"minute\", \"minutes\", \"h\", \"hr\", \"hrs\", \"hour\", \"hours\", \"days\", \"Hz\", \"kHz\", \"MHz\", \"GHz\", \"rpm\", \"V\", \"mV\", \"µV\", \"uV\", \"kV\", \"mA\", \"µA\", \"uA\", \"nA\", \"W\", \"mW\", \"µW\", \"kW\", \"Wh\", \"mWh\", \"kWh\", \"Ah\", \"mAh\", \"Ω\", \"kΩ\", \"MΩ\", \"ohm\", \"ohms\", \"µF\", \"uF\", \"nF\", \"pF\", \"µH\", \"uH\", \"mH\", \"dB\", \"dBm\", \"°C\", \"degC\", \"°F\", \"°\", \"deg\", \"degrees\", \"rad\", \"mrad\", \"m\", \"mm\", \"cm\", \"km\", \"µm\", \"um\", \"nm\", \"g\", \"mg\", \"kg\", \"Pa\", \"hPa\", \"kPa\", \"mbar\", \"psi\", \"B\", \"kB\", \"KB\", \"MB\", \"GB\", \"TB\", \"KiB\", \"MiB\", \"GiB\", \"TiB\", \"kb\", \"mb\", \"gb\", \"byte\", \"bytes\", \"bit\", \"bits\", \"bps\", \"kbps\", \"Mbps\", \"Gbps\", \"baud\", \"ppm\", \"ppb\"]", "unit spellings after a placeholder (`{} ms`) or matched as text in a function that parses a number, case as written; a unit before a `/` counts (`{} MB/s`)"),
+        ("percent", Bool, "false", "report `%` after a placeholder (`{}%`) or matched in a parsing function: mostly progress and shares printed for people"),
+        ("glued-letters", Bool, "false", "report a one-letter unit without a space (`{}s`, `{}h`), which is often a plural ending instead (`{}s` after a name)"),
+    ],
+    needs: [], fix: None);
 
 /// The `exact_units` analysis
 pub struct Units;
@@ -54,12 +62,14 @@ static LINTS: &[&LintMeta] = &[
     &EXACT_UNITS_PLAIN_NUMBER,
     &EXACT_UNITS_BOUNDS,
     &EXACT_UNITS_IN_BODIES,
+    &UNIT_IN_TEXT,
 ];
 
 pub(crate) const QUANTITY: &str = "exact-units-quantity";
 pub(crate) const PLAIN: &str = "exact-units-plain-number";
 pub(crate) const BOUNDS: &str = "exact-units-bounds";
 pub(crate) const BODIES: &str = "exact-units-in-bodies";
+pub(crate) const TEXT: &str = "unit-in-text";
 
 /// The crate the suggestions name
 const CRATE: &str = "exact_units";
@@ -101,6 +111,7 @@ fn run_package(cx: &Context<'_>, pkg: &Package) {
     let plain = cx.params_for(PLAIN, pkg);
     let bounds = cx.params_for(BOUNDS, pkg);
     let bodies = cx.params_for(BODIES, pkg);
+    let text = cx.params_for(TEXT, pkg);
     let tables = names::Tables::new(&quantity, &plain, &bounds);
     let files: Vec<_> = p
         .sources(pkg)
@@ -124,6 +135,11 @@ fn run_package(cx: &Context<'_>, pkg: &Package) {
             let mut b = bodies::Bodies::new(&tables, &fns, &bodies, has_dep);
             b.visit_file(ast);
             found.extend(b.found);
+        }
+        if cx.enabled(TEXT) {
+            let mut t = text::Text::new(&text);
+            t.visit_file(ast);
+            found.extend(t.found);
         }
         for x in found {
             if !cx.enabled(x.lint) {

@@ -610,6 +610,7 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [C0034](C0034.md) | [exact-units-plain-number](C0034.md) | an index, a count, a sequence number or a duration carries what it counts in its type | [units-strict](../tiers/sets.md#units-strict) | off | off | off | off | off | off | off | off |
 | [C0035](C0035.md) | [exact-units-bounds](C0035.md) | a number whose range the code knows says it in its type | [units](../tiers/sets.md#units) | warn | warn | warn | warn | off | off | off | off |
 | [C0036](C0036.md) | [exact-units-in-bodies](C0036.md) | inside functions too, a quantity stays typed: no unit-named locals or literal arguments, casts, float maths, bare comparisons, raw arithmetic, scale constants or conversions by hand | [units-paranoid](../tiers/sets.md#units-paranoid) | off | off | off | off | off | off | off | off |
+| [C0043](C0043.md) | [unit-in-text](C0043.md) | a number printed or parsed beside a unit is a typed value that writes and reads its own unit | [units-strict](../tiers/sets.md#units-strict) | off | off | off | off | off | off | off | off |
 
 ## usb
 

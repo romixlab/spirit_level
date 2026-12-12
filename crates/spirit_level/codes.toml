@@ -108,6 +108,7 @@ C0039 = { id = "command-registry", group = "code", status = "active" }
 C0040 = { id = "build-script-clock", group = "code", status = "active" }
 C0041 = { id = "baseline-invalid", group = "code", status = "active" }
 C0042 = { id = "baseline-unused", group = "code", status = "active" }
+C0043 = { id = "unit-in-text", group = "code", status = "active" }
 P0001 = { id = "agent-file-lines", group = "prose", status = "active" }
 P0002 = { id = "agent-file-links", group = "prose", status = "active" }
 P0003 = { id = "agent-rules-match-lints", group = "prose", status = "active" }

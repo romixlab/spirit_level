@@ -116,6 +116,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CODE-14` `exact-units-quantity` reads names precisely: a byte buffer is no quantity, `X_per_Y` is a rate, `X_from_Y` a conversion factor, a point in time gets a point type of `exact_units::origins`, time help names `core::time::Duration` (only it in a published crate).
 - ✅ `CODE-15` Time core at deny: `exact-units-quantity` parameter `core` caps other words at warn; every size tier denies time; names that repeat their type's unit are reported; the book page on units.
 - ✅ `CODE-13` `cls-3`: a `service` module holds no call that panics in release, `assert!` included; `panic-in-library` checks library code in every tier, firmware too.
+- ✅ `CODE-18` `unit-in-text`: a number printed beside a unit in a format string, or parsed beside one by hand, in `units-strict`.
 - ✅ `CODE-6` `command-registry`: a CLI past a size parameter registers commands per module, not in one central Subcommand enum (estimate).
 - ✅ `CODE-5` `build-script-clock`: build.rs reads no clock and finds git through the real git dir, so worktree builds stay clean.
 - ✅ `CODE-9` CLI lints (`sl_lints_cli`): spl builds each CLI and checks its help, examples, completion, colour, version line and exit codes; the map key `cli` and the `[cli]` table.

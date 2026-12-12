@@ -1,0 +1,9 @@
+params = { percent = true, glued-letters = true }
+
+[[finding]]
+at = "src/lib.rs:2:13"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:6:13"
+confidence = "estimate"
