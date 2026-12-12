@@ -2,3 +2,7 @@
 [[finding]]
 at = "src/lib.rs:3"
 contains = "DRAFTS holds a RefCell"
+
+[[finding]]
+at = "src/fork.rs:3"
+contains = "DEPTH holds a Cell"

@@ -137,6 +137,26 @@ impl Analysis for State {
     }
 }
 
+/// The statics of a `thread_local!` call with their types
+fn thread_locals(m: &syn::Macro) -> Vec<(syn::Ident, syn::Type)> {
+    m.parse_body_with(|input: syn::parse::ParseStream<'_>| {
+        let mut out = Vec::new();
+        while !input.is_empty() {
+            syn::Attribute::parse_outer(input)?;
+            input.parse::<syn::Visibility>()?;
+            input.parse::<syn::Token![static]>()?;
+            let name = input.parse()?;
+            input.parse::<syn::Token![:]>()?;
+            out.push((name, input.parse()?));
+            input.parse::<syn::Token![=]>()?;
+            input.parse::<syn::Expr>()?;
+            input.parse::<Option<syn::Token![;]>>()?;
+        }
+        Ok(out)
+    })
+    .unwrap_or_default()
+}
+
 struct Items<'a> {
     cx: &'a Context<'a>,
     file: &'a str,
@@ -196,28 +216,23 @@ impl<'ast> Visit<'ast> for Items<'_> {
             .last()
             .is_some_and(|s| s.ident == "thread_local")
         {
-            let tokens = m.tokens.to_string();
-            let words: Vec<&str> = tokens
-                .split(|c: char| !c.is_alphanumeric() && c != '_')
-                .collect();
-            if let Some(t) = self.tl_types.iter().find(|t| words.contains(&t.as_str())) {
+            let hit = thread_locals(m).into_iter().find_map(|(name, ty)| {
+                let name = name.to_string();
+                let t = type_idents(&ty)
+                    .into_iter()
+                    .find(|i| self.tl_types.contains(i))?;
+                (!self.fork.contains(&name)).then_some((name, t))
+            });
+            if let Some((name, t)) = hit {
                 let start = m
                     .path
                     .segments
                     .first()
                     .map_or(0, |s| s.ident.span().start().line as u32);
-                let name = words
-                    .windows(2)
-                    .find(|w| w[0] == "static")
-                    .map_or("thread_local", |w| w[1]);
-                if self.fork.contains(name) {
-                    syn::visit::visit_macro(self, m);
-                    return;
-                }
                 self.cx.emit(
                     Diagnostic::new(
                         "thread-local-state",
-                        self.item(name),
+                        self.item(&name),
                         format!("thread_local! {name} holds a {t}: hidden per-thread state"),
                     )
                     .span(Span::new(self.file, start))
