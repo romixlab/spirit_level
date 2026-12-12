@@ -98,9 +98,10 @@ pub fn prose_source(text: &str) -> String {
     out
 }
 
-/// The lines of a Markdown text as [`prose_source`] gives them, [`mask`]ed and numbered from 1
+/// The lines of a Markdown text as [`prose_source`] gives them, code spans blanked, [`mask`]ed and numbered from 1
 pub fn markdown_lines(text: &str) -> Vec<(u32, String)> {
-    (1..).zip(prose_source(text).lines().map(mask)).collect()
+    let read = blank_code(&prose_source(text));
+    (1..).zip(read.lines().map(mask)).collect()
 }
 
 /// The text up to its first blank line
@@ -114,11 +115,34 @@ fn paragraph(text: &str) -> &str {
     &text[..end]
 }
 
+/// Whether a trimmed line of Markdown starts a list item
+pub fn starts_item(t: &str) -> bool {
+    t.starts_with("- ")
+        || t.starts_with("* ")
+        || t.split_once(". ")
+            .is_some_and(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// The text up to the first blank line, list item, heading or table row below its first line: where inline markup
+/// that opens in `text` has to close
+fn inline_block(text: &str) -> &str {
+    let text = paragraph(text);
+    let mut end = 0;
+    for (i, l) in text.split_inclusive('\n').enumerate() {
+        let t = l.trim();
+        if i > 0 && (starts_item(t) || t.starts_with(['#', '|'])) {
+            break;
+        }
+        end += l.len();
+    }
+    &text[..end]
+}
+
 /// The bytes of the code span that starts `text`, or of its backticks when nothing closes them
 fn code_span_len(text: &str) -> usize {
     let ticks = |s: &str| s.len() - s.trim_start_matches('`').len();
     let open = ticks(text);
-    let body = paragraph(text);
+    let body = inline_block(text);
     let mut at = open;
     while let Some(i) = body[at..].find('`') {
         let run = ticks(&body[at + i..]);
@@ -178,21 +202,47 @@ fn after_value(text: &str) -> Option<&str> {
 /// A Markdown text with its HTML tags, attributes included, and comments replaced by spaces: the text between tags
 /// stays, as do code spans. Line ends and byte offsets stay where they were
 pub fn blank_html(text: &str) -> String {
+    blank(text, Markup::Html)
+}
+
+/// A Markdown text with its code spans replaced by spaces, those that go on over a line end too. Line ends and byte
+/// offsets stay where they were
+pub fn blank_code(text: &str) -> String {
+    blank(text, Markup::Code)
+}
+
+/// What [`blank`] replaces
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Markup {
+    /// Tags and comments
+    Html,
+    /// Code spans
+    Code,
+}
+
+fn blank(text: &str, what: Markup) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(i) = rest.find(['<', '`', '\\']) {
         out.push_str(&rest[..i]);
         rest = &rest[i..];
-        let (len, html) = match rest.as_bytes()[0] {
-            b'<' => html_len(rest).map_or((1, false), |n| (n, true)),
-            b'`' => (code_span_len(rest), false),
+        let (len, hide) = match rest.as_bytes()[0] {
+            b'<' => html_len(rest).map_or((1, false), |n| (n, what == Markup::Html)),
+            b'`' => {
+                let n = code_span_len(rest);
+                // backticks nothing closes are text
+                (
+                    n,
+                    what == Markup::Code && !rest[..n].bytes().all(|b| b == b'`'),
+                )
+            }
             _ => (
                 1 + rest[1..].chars().next().map_or(0, char::len_utf8),
                 false,
             ),
         };
         let (piece, after) = rest.split_at(len);
-        if html {
+        if hide {
             for (n, line) in piece.split('\n').enumerate() {
                 if n > 0 {
                     out.push('\n');
@@ -332,6 +382,27 @@ mod tests {
         ] {
             assert_eq!(blank_html(text), text);
         }
+    }
+
+    #[test]
+    fn a_code_span_goes_on_over_a_line_end() {
+        let text = "Run `just\nsave`; then\n- an open ` tick\n- and `one` more\n\n``a ` b`` \\`x <i t='`'> `c`\n";
+        let got = blank_code(text);
+        assert_eq!(got.len(), text.len());
+        let lines: Vec<&str> = got.lines().map(str::trim_end).collect();
+        assert_eq!(
+            lines,
+            [
+                "Run",
+                "     ; then",
+                "- an open ` tick",
+                "- and       more",
+                "",
+                "          \\`x <i t='`'>"
+            ]
+        );
+        let md = markdown_lines("say `let\nme` see\n");
+        assert_eq!(md[1].1.trim(), "see");
     }
 
     #[test]

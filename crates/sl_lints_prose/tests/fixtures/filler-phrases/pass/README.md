@@ -8,3 +8,6 @@ Note that code blocks are not prose.
 ```
 
 A footnote that is a keynote: nothing here matches.
+
+A code span may go on over a line end: `note
+that` is mentioned, and `it is worth noting` too.

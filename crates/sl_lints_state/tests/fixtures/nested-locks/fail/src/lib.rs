@@ -5,3 +5,4 @@ pub fn f(a: &Mutex<u8>, b: &Mutex<u8>) -> u8 {
     let gb = b.lock().unwrap();
     *ga + *gb
 }
+mod cells;

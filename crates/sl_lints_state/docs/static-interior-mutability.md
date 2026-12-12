@@ -13,6 +13,8 @@ The rule: every piece of mutable state has one owner. Pick the first shape that 
 | O, set once | `OnceLock` / `LazyLock` of something without interior mutability: not reported |
 | K, a lock that is right | a tiny section with no I/O, a callback API that demands `Sync`, a per-thread buffer: with the reason |
 
+A fork handler's state is not reported: a function registered with `pthread_atfork` takes no argument, so it reaches its state only through a static. Every static that the file's handlers name, directly or through the file's functions they call, counts as theirs.
+
 ## Example
 
 ```rust

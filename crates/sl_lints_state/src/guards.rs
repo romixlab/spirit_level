@@ -6,8 +6,12 @@
 //!
 //! A lock helper of the workspace ([`Helper`]) takes a guard too: a call of one that returns the guard binds it
 //! like `lock()`, and the closure handed to one that passes the guard on runs while it lives.
+//!
+//! A `RefCell` borrow is a guard for `.await` and I/O, but no lock: it waits for nobody, so it nests freely. Nor is a
+//! thread-local's `with`, whatever the workspace's own helpers are called; its closure runs at once.
 
 use sl_core::Span;
+use std::collections::BTreeSet;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{Expr, Pat, Stmt};
@@ -35,10 +39,30 @@ const GUARD_METHODS: &[&str] = &[
     "lock_arc",
 ];
 
+/// The guard methods of a `RefCell`
+const CELL_METHODS: &[&str] = &["borrow", "borrow_mut"];
+
+/// What the workspace's code says about its own names
+#[derive(Clone, Copy)]
+pub(crate) struct Known<'a> {
+    /// The lock helpers of every crate
+    pub(crate) helpers: &'a [Helper],
+    /// The `thread_local!` statics of every crate: a method call on one is `LocalKey`'s
+    pub(crate) thread_locals: &'a BTreeSet<String>,
+}
+
+impl Known<'_> {
+    /// Whether a method is called on a thread-local (`FORKING.with(..)`, `super::FORKING.take()`)
+    fn on_thread_local(&self, m: &syn::ExprMethodCall) -> bool {
+        matches!(&*m.receiver, Expr::Path(p)
+            if p.path.segments.last().is_some_and(|s| self.thread_locals.contains(&s.ident.to_string())))
+    }
+}
+
 pub(crate) struct Guards<'a> {
     file: &'a str,
     io: &'a [String],
-    helpers: &'a [Helper],
+    known: Known<'a>,
     /// (lint, place, message)
     pub(crate) found: Vec<(&'static str, Span, String)>,
     /// `.lock().unwrap()`-style calls
@@ -76,11 +100,11 @@ struct Frame {
 }
 
 impl<'a> Guards<'a> {
-    pub(crate) fn new(file: &'a str, io: &'a [String], helpers: &'a [Helper]) -> Self {
+    pub(crate) fn new(file: &'a str, io: &'a [String], known: Known<'a>) -> Self {
         Guards {
             file,
             io,
-            helpers,
+            known,
             found: Vec::new(),
             unwraps: Vec::new(),
             frames: Vec::new(),
@@ -294,13 +318,14 @@ type Args = syn::punctuated::Punctuated<Expr, syn::Token![,]>;
 
 /// The helper a method call is to
 fn method_helper<'h, 'e>(
-    helpers: &'h [Helper],
+    known: Known<'h>,
     m: &'e syn::ExprMethodCall,
 ) -> Option<HelperCall<'h, 'e>> {
-    if m.turbofish.is_some() {
+    if m.turbofish.is_some() || known.on_thread_local(m) {
         return None;
     }
-    helpers
+    known
+        .helpers
         .iter()
         .find_map(|h| h.call(&m.method, &m.args, Callee::Method))
 }
@@ -325,10 +350,10 @@ fn call_helper<'h, 'e>(helpers: &'h [Helper], c: &'e syn::ExprCall) -> Option<He
 }
 
 /// The helper a call expression is to
-fn helper_of<'h, 'e>(helpers: &'h [Helper], e: &'e Expr) -> Option<HelperCall<'h, 'e>> {
+fn helper_of<'h, 'e>(known: Known<'h>, e: &'e Expr) -> Option<HelperCall<'h, 'e>> {
     match e {
-        Expr::MethodCall(m) => method_helper(helpers, m),
-        Expr::Call(c) => call_helper(helpers, c),
+        Expr::MethodCall(m) => method_helper(known, m),
+        Expr::Call(c) => call_helper(known.helpers, c),
         _ => None,
     }
 }
@@ -359,23 +384,34 @@ fn guard_call<'e>(e: &'e Expr, methods: &[&str]) -> Option<&'e syn::ExprMethodCa
     }
 }
 
-/// The line and name of the guard a value expression takes: a guard method's, or a call of a helper that returns
-/// the guard
-fn guard_taken(e: &Expr, helpers: &[Helper], own: &[String]) -> Option<(u32, String)> {
+/// A guard that lives: the call that took it, where, and whether it is a lock's or a `RefCell`'s
+struct Taken {
+    what: String,
+    at: u32,
+    lock: bool,
+}
+
+/// The guard a value expression takes: a guard method's, or a call of a helper that returns the guard
+fn guard_taken(e: &Expr, known: Known<'_>, own: &[String]) -> Option<Taken> {
     let e = peel(e)?;
     if let Expr::MethodCall(m) = e
         && takes_lock(m, GUARD_METHODS)
         && !own_method(m, own)
     {
-        return Some((
-            m.method.span().start().line as u32,
-            format!(".{}()", m.method),
-        ));
+        return Some(Taken {
+            what: format!(".{}()", m.method),
+            at: m.method.span().start().line as u32,
+            lock: !takes_lock(m, CELL_METHODS),
+        });
     }
-    let (h, None) = helper_of(helpers, e)? else {
+    let (h, None) = helper_of(known, e)? else {
         return None;
     };
-    Some((e.span().start().line as u32, format!("{}()", h.name)))
+    Some(Taken {
+        what: format!("{}()", h.name),
+        at: e.span().start().line as u32,
+        lock: true,
+    })
 }
 
 /// Whether a call is a zero-argument call of one of `methods` with no turbofish
@@ -432,7 +468,7 @@ struct Effects {
 
 struct Scan<'a> {
     io: &'a [String],
-    helpers: &'a [Helper],
+    known: Known<'a>,
     own: &'a [String],
     fx: Effects,
 }
@@ -448,7 +484,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
     fn visit_expr_method_call(&mut self, m: &'ast syn::ExprMethodCall) {
         let name = m.method.to_string();
         if (takes_lock(m, LOCK_METHODS) && !own_method(m, self.own))
-            || method_helper(self.helpers, m).is_some()
+            || method_helper(self.known, m).is_some()
         {
             self.fx
                 .lock
@@ -459,11 +495,17 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 .io
                 .get_or_insert((m.method.span().start().line as u32, format!(".{name}()")));
         }
+        // the closure of a thread-local's `with` runs now, unlike one only defined here
+        if self.known.on_thread_local(m)
+            && let Some(Expr::Closure(c)) = m.args.last()
+        {
+            self.visit_expr(&c.body);
+        }
         syn::visit::visit_expr_method_call(self, m);
     }
 
     fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
-        if call_helper(self.helpers, c).is_some() {
+        if call_helper(self.known.helpers, c).is_some() {
             self.fx.lock.get_or_insert(c.span().start().line as u32);
         }
         if let Expr::Path(p) = &*c.func {
@@ -507,9 +549,10 @@ impl<'ast> Visit<'ast> for Scan<'_> {
 }
 
 impl Guards<'_> {
-    /// What a stretch of code does while guard `name` (from `what` on line `at`) lives; whether it ended the guard's
-    /// watch (a finding or its drop)
-    fn effects(&mut self, name: &str, what: &str, at: u32, fx: &Effects) -> bool {
+    /// What a stretch of code does while guard `name` lives; whether it ended the guard's watch (a finding or its
+    /// drop)
+    fn effects(&mut self, name: &str, taken: &Taken, fx: &Effects) -> bool {
+        let Taken { what, at, lock } = taken;
         let found = if let Some(l2) = fx.awaits {
             (
                 "lock-held-across",
@@ -522,7 +565,7 @@ impl Guards<'_> {
                 Span::new(self.file, *l2).label(call.clone()),
                 format!("guard `{name}` (from {what} on line {at}) is held across I/O ({call})"),
             )
-        } else if let Some(l2) = fx.lock {
+        } else if let Some(l2) = fx.lock.filter(|_| *lock) {
             (
                 "nested-locks",
                 Span::new(self.file, l2),
@@ -538,7 +581,7 @@ impl Guards<'_> {
     fn scan(&self, visit: impl FnOnce(&mut Scan<'_>)) -> Effects {
         let mut sc = Scan {
             io: self.io,
-            helpers: self.helpers,
+            known: self.known,
             own: &self.own,
             fx: Effects::default(),
         };
@@ -557,7 +600,12 @@ impl Guards<'_> {
             .and_then(pat_name)
             .unwrap_or_else(|| "_".to_owned());
         let fx = self.scan(|sc| sc.visit_expr(&c.body));
-        self.effects(&name, &format!("{}()", h.name), line, &fx);
+        let taken = Taken {
+            what: format!("{}()", h.name),
+            at: line,
+            lock: true,
+        };
+        self.effects(&name, &taken, &fx);
     }
 }
 
@@ -576,14 +624,17 @@ impl<'ast> Visit<'ast> for Guards<'_> {
             });
         }
         self.helper_closure(
-            method_helper(self.helpers, m),
+            method_helper(self.known, m),
             m.method.span().start().line as u32,
         );
         syn::visit::visit_expr_method_call(self, m);
     }
 
     fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
-        self.helper_closure(call_helper(self.helpers, c), c.span().start().line as u32);
+        self.helper_closure(
+            call_helper(self.known.helpers, c),
+            c.span().start().line as u32,
+        );
         syn::visit::visit_expr_call(self, c);
     }
 
@@ -610,7 +661,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         for (i, s) in stmts.iter().enumerate() {
             let Stmt::Local(l) = s else { continue };
             let Some(init) = &l.init else { continue };
-            let Some((at, what)) = guard_taken(&init.expr, self.helpers, &self.own) else {
+            let Some(taken) = guard_taken(&init.expr, self.known, &self.own) else {
                 continue;
             };
             let Some(name) = pat_name(&l.pat) else {
@@ -621,7 +672,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
             }
             for later in &stmts[i + 1..] {
                 let fx = self.scan(|sc| sc.visit_stmt(later));
-                if self.effects(&name, &what, at, &fx) {
+                if self.effects(&name, &taken, &fx) {
                     break;
                 }
             }

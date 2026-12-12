@@ -29,6 +29,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `ENG-11` `skip-without-firmware`: lints that read the linked ELF are skipped, never failed, when no firmware binary they are enabled on exists ([output](docs/output.md#skipped-lints)).
 - ✅ `ENG-12` `commits-after`: a commit lint's `after` names a commit or tag; only the commits after it are checked ([commits](docs/commits.md#which-commits)).
 - ✅ `ENG-13` A waiver on its own line covers the next item from its first doc comment or attribute, where findings are reported ([waivers](docs/waivers.md)).
+- ✅ `ENG-14` Markdown waivers: `<!-- spirit-level: allow(lint) reason -->` covers its line, the block below or, as the first block, the page ([waivers](docs/waivers.md)).
 
 ## CLI - the command
 
@@ -125,7 +126,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `PROSE-1` Terse-output limits: CHANGELOG entries, commit subjects and bodies, AGENTS.md length, sentences, paragraphs (`sl_lints_prose`).
 - ✅ `PROSE-2` AI-isms and agent files: filler, narration, stream-of-thought, emoji, restating comments, diff descriptions; CLAUDE.md pointer, links, stated limits match the lints.
 - ✅ `PROSE-3` Fix commits: `fixes-tag` checks `Fixes:` hash and subject, `fix-without-test` wants a test in a fix.
-- ✅ `PROSE-4` Commit hygiene: `commit-tested-line` wants a `Tested:` trailer, `commit-mixed-move` a move without edits.
+- ✅ `PROSE-4` Commit hygiene: `commit-tested-line` wants a `Tested:` line, `commit-mixed-move` a move without edits.
 - ✅ `PROSE-5` url-tracking-params: a link in docs or a comment carries no tracking query parameter (`utm_`, `?si=`, and similar).
 
 ## DOCS - docs as the reader meets them

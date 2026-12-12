@@ -41,3 +41,6 @@ pad   00                padding
 bytes 42 11 ..
 ```
 ````
+
+Names the firmware does not know print as `unknown rework 7: this firmware knows the numbers 1 to 5 and 8 so update
+firmware first`; the production record prints the message of the device as it is, word for word.

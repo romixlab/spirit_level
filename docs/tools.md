@@ -112,7 +112,7 @@ In both cases the item (the fingerprint waivers and baselines use) carries the t
 
 - **Library:** guppy reads the full `cargo metadata`; hakari computes the workspace-hack from `.config/hakari.toml` (or `.guppy/hakari.toml`), as `cargo hakari` does.
 - **Equivalent commands:** `cargo hakari generate --diff` and `cargo hakari manage-deps --dry-run`.
-- **Lints:** `hakari-generate` (the generated section of the workspace-hack's `Cargo.toml` is current; exact fix writes it) and `hakari-manage-deps` (every managed member depends on the workspace-hack, and no other crate does). Always linked in.
+- **Lints:** `hakari-generate` (the generated section of the workspace-hack's `Cargo.toml` is current; exact fix writes it) and `hakari-manage-deps` (every managed member depends on the workspace-hack, and no other crate does). A workspace without the configuration is not checked. Always linked in.
 
 ## geiger (linked)
 

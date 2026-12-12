@@ -4,7 +4,7 @@
 //! graph comes from a full `cargo metadata`. `hakari-generate` computes the workspace-hack's dependencies and
 //! compares them with the generated section of its `Cargo.toml` (`cargo hakari generate --diff`); its fix
 //! writes the section. `hakari-manage-deps` lists the members whose dependency on the workspace-hack is missing
-//! or should go (`cargo hakari manage-deps --dry-run`).
+//! or should go (`cargo hakari manage-deps --dry-run`). A workspace without the configuration is not checked.
 
 use guppy::graph::PackageGraph;
 use hakari::summaries::HakariConfig;
@@ -40,14 +40,8 @@ impl Analysis for Hakari {
 
 fn run(cx: &Context<'_>) {
     let p = cx.project;
+    // a workspace without hakari's configuration has no workspace-hack to keep current
     let Some(config_path) = sl_model::HAKARI_CONFIG_PATHS.iter().find(|c| p.exists(c)) else {
-        for lint in ["hakari-generate", "hakari-manage-deps"] {
-            cx.emit(
-                    Diagnostic::new(lint, "workspace", "the workspace has no workspace-hack package (no .config/hakari.toml)")
-                        .span(Span::new(p.root_manifest.rel.clone(), 0))
-                        .help("`cargo hakari init workspace-hack`, then `cargo hakari generate` and `cargo hakari manage-deps`"),
-                );
-        }
         return;
     };
     let fail = |reason: String| cx.not_run_all("library:hakari", &reason);

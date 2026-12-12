@@ -174,7 +174,7 @@ fn contract_snapshot_explain_names_the_fix() {
         .expect("spl starts");
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.contains("schema/v{version}.json"), "{text}");
-    assert!(text.contains("bump `VERSION`"), "{text}");
+    assert!(text.contains("bump the version"), "{text}");
 }
 
 #[test]

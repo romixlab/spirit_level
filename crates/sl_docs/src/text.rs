@@ -56,7 +56,7 @@ fn dot_goes_on(head: &str, rest: &str) -> bool {
 /// A sentence ends after `.`, `!` or `?` followed by a space, unless the dot follows an abbreviation. A dot after a
 /// number or a single letter ends it only before a capital letter, and never after an initial (a capital letter
 /// that follows no number). A dot after code or a bracket (`` `x`. ``, `` [`x`]. ``, or either masked to spaces)
-/// ends a sentence.
+/// ends a sentence. What holds no word, such as code alone masked to spaces, is no sentence.
 pub fn sentences(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
@@ -69,7 +69,7 @@ pub fn sentences(text: &str) -> Vec<&str> {
             continue;
         }
         let s = text[start..=i].trim();
-        if !s.is_empty() {
+        if !words(s).is_empty() {
             out.push(s);
         }
         start = i + 1;
@@ -311,6 +311,10 @@ mod tests {
         let masked = "A call gets [                 ]. The lock stays.";
         assert_eq!(sentences(masked).len(), 2);
         assert_eq!(sentences("It returns       . Then it stops.").len(), 2);
+        assert_eq!(
+            sentences("It runs.       . Then       ,   . It stops."),
+            vec!["It runs.", "Then       ,   .", "It stops."]
+        );
         assert_eq!(
             sentences("A call gets [`FsError::Locked`]. The lock stays."),
             vec!["A call gets [`FsError::Locked`].", "The lock stays."]

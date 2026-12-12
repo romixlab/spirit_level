@@ -1,5 +1,6 @@
 //! Shared-state lints, one analysis: [`STATE`].
 
+mod fork;
 mod guards;
 
 use sl_analysis::syntax::{line, type_idents, without_tests};
@@ -63,7 +64,9 @@ impl Analysis for State {
         let tl_types = cx.params("thread-local-state").list("types").to_vec();
         let io = cx.params("lock-held-across").list("io").to_vec();
         // a helper in one crate takes the guard for callers in every crate
-        let helpers: Vec<guards::Helper> = p
+        let mut helpers: Vec<guards::Helper> = Vec::new();
+        let mut locals = LocalNames::default();
+        for ast in p
             .packages
             .iter()
             .flat_map(|pkg| {
@@ -72,8 +75,15 @@ impl Analysis for State {
                     .filter(|f| f.kind == FileKind::Src && !p.is_test_file(pkg, f))
             })
             .filter_map(|f| f.ast().ok())
-            .flat_map(|ast| guards::helpers(&without_tests(ast)))
-            .collect();
+        {
+            let ast = without_tests(ast);
+            helpers.extend(guards::helpers(&ast));
+            locals.visit_file(&ast);
+        }
+        let known = guards::Known {
+            helpers: &helpers,
+            thread_locals: &locals.0,
+        };
         for pkg in &p.packages {
             let mut unwraps: Vec<guards::Unwrap> = Vec::new();
             for f in p
@@ -83,6 +93,7 @@ impl Analysis for State {
             {
                 let Ok(ast) = f.ast() else { continue };
                 let ast = without_tests(ast);
+                let fork = fork::reached(&ast);
                 let mut v = Items {
                     cx,
                     file: &f.rel,
@@ -91,9 +102,10 @@ impl Analysis for State {
                     types: &types,
                     atomics,
                     tl_types: &tl_types,
+                    fork: &fork,
                 };
                 v.visit_file(&ast);
-                let mut g = guards::Guards::new(&f.rel, &io, &helpers);
+                let mut g = guards::Guards::new(&f.rel, &io, known);
                 g.visit_file(&ast);
                 unwraps.extend(g.unwraps);
                 for (lint, s, msg) in g.found {
@@ -134,6 +146,47 @@ impl Analysis for State {
     }
 }
 
+/// Whether a macro call is `thread_local!`
+fn is_thread_local(m: &syn::Macro) -> bool {
+    m.path
+        .segments
+        .last()
+        .is_some_and(|s| s.ident == "thread_local")
+}
+
+/// The names of the `thread_local!` statics visited
+#[derive(Default)]
+struct LocalNames(std::collections::BTreeSet<String>);
+
+impl<'ast> Visit<'ast> for LocalNames {
+    fn visit_macro(&mut self, m: &'ast syn::Macro) {
+        if is_thread_local(m) {
+            self.0
+                .extend(thread_locals(m).into_iter().map(|(n, _)| n.to_string()));
+        }
+    }
+}
+
+/// The statics of a `thread_local!` call with their types
+fn thread_locals(m: &syn::Macro) -> Vec<(syn::Ident, syn::Type)> {
+    m.parse_body_with(|input: syn::parse::ParseStream<'_>| {
+        let mut out = Vec::new();
+        while !input.is_empty() {
+            syn::Attribute::parse_outer(input)?;
+            input.parse::<syn::Visibility>()?;
+            input.parse::<syn::Token![static]>()?;
+            let name = input.parse()?;
+            input.parse::<syn::Token![:]>()?;
+            out.push((name, input.parse()?));
+            input.parse::<syn::Token![=]>()?;
+            input.parse::<syn::Expr>()?;
+            input.parse::<Option<syn::Token![;]>>()?;
+        }
+        Ok(out)
+    })
+    .unwrap_or_default()
+}
+
 struct Items<'a> {
     cx: &'a Context<'a>,
     file: &'a str,
@@ -142,6 +195,8 @@ struct Items<'a> {
     types: &'a [String],
     atomics: bool,
     tl_types: &'a [String],
+    /// Names the file's fork handlers reach: their state can only be a static or a thread-local
+    fork: &'a std::collections::BTreeSet<String>,
 }
 
 impl Items<'_> {
@@ -170,7 +225,7 @@ impl<'ast> Visit<'ast> for Items<'_> {
         let hit = idents.iter().find(|i| {
             self.types.iter().any(|t| t == *i) || (self.atomics && i.starts_with("Atomic"))
         });
-        if let Some(t) = hit {
+        if let Some(t) = hit.filter(|_| !self.fork.contains(&name)) {
             self.cx.emit(
                 Diagnostic::new(
                     "static-interior-mutability",
@@ -186,29 +241,24 @@ impl<'ast> Visit<'ast> for Items<'_> {
     }
 
     fn visit_macro(&mut self, m: &'ast syn::Macro) {
-        if m.path
-            .segments
-            .last()
-            .is_some_and(|s| s.ident == "thread_local")
-        {
-            let tokens = m.tokens.to_string();
-            let words: Vec<&str> = tokens
-                .split(|c: char| !c.is_alphanumeric() && c != '_')
-                .collect();
-            if let Some(t) = self.tl_types.iter().find(|t| words.contains(&t.as_str())) {
+        if is_thread_local(m) {
+            let hit = thread_locals(m).into_iter().find_map(|(name, ty)| {
+                let name = name.to_string();
+                let t = type_idents(&ty)
+                    .into_iter()
+                    .find(|i| self.tl_types.contains(i))?;
+                (!self.fork.contains(&name)).then_some((name, t))
+            });
+            if let Some((name, t)) = hit {
                 let start = m
                     .path
                     .segments
                     .first()
                     .map_or(0, |s| s.ident.span().start().line as u32);
-                let name = words
-                    .windows(2)
-                    .find(|w| w[0] == "static")
-                    .map_or("thread_local", |w| w[1]);
                 self.cx.emit(
                     Diagnostic::new(
                         "thread-local-state",
-                        self.item(name),
+                        self.item(&name),
                         format!("thread_local! {name} holds a {t}: hidden per-thread state"),
                     )
                     .span(Span::new(self.file, start))
