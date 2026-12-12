@@ -12,7 +12,7 @@
 - Commit lints leave out the commits `base`'s upstream or `origin/<base>` has, when the local base is behind (ENG-10).
 - `commit-tested-line` accepts a `Tested:` line anywhere in the body, not only among the trailers (PROSE-4).
 - `print-in-library` skips a `println!` of a build script's directive (`cargo:KEY=..`, `cargo::KEY=..`) (CODE-1).
-- Text lints read no word of a code span that goes on over a line end, in docs and comments (PROSE-1).
+- Text lints skip a code span that goes on over a line end, in docs and comments (PROSE-1).
 - `paragraph-sentences` counts no sentence made only of inline code (PROSE-1).
 - `test-lines` skips a crate with no code but tests; `test-binaries` judges it by its binaries (SIZE-1).
 

@@ -20,7 +20,12 @@ confidence = "estimate"      # optional: estimate or candidate; absent means cer
 
 ## Cases with a history
 
-A case with a `git.toml` runs on a temporary copy made into a git repository: every file but those in `untracked` is committed on `main`, then each `[[commit]]` is a commit on a branch `work` with its `message` (`{sha:N}` is the 12-hex hash of commit N, 0 the initial one) and the files of its `files` table (path and text) written and its `remove` list deleted (neither: an empty commit); its `tag`, when given, tags it. `pushed = true` puts the remote's main at it (`upstream`, configured as main's when given, else `origin/main`) while the local `main` stays behind. Lints that read the history or the tracked files test this way.
+A case with a `git.toml` runs on a temporary copy made into a git repository: lints that read the history or the tracked files test this way. Every file but those in `untracked` is committed on `main`; then each `[[commit]]` is a commit on a branch `work`, with these keys:
+
+- `message`: `{sha:N}` in it is the 12-hex hash of commit N, 0 the initial one.
+- `files`: a table of path and text, written. `remove`: a list of paths, deleted. Neither: an empty commit.
+- `tag`: tags the commit.
+- `pushed = true`: the remote's main is at this commit while the local `main` stays behind. The remote's main is the top-level `upstream` (`team/trunk`), configured as main's, else `origin/main`.
 
 ```toml
 untracked = ["scratch.txt"]
