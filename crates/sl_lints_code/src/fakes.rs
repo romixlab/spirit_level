@@ -202,7 +202,7 @@ pub(crate) fn run(cx: &Context<'_>, pkg: &Package) {
     let mut files: Vec<_> = p
         .sources(pkg)
         .iter()
-        .filter(|f| crate::is_library_file(pkg, f) && !p.is_test_file(pkg, f))
+        .filter(|f| crate::is_library_file(pkg, f) && !cx.is_test_file(pkg, f))
         .collect();
     // parents before children, so a gated `mod` is known before its file is read
     files.sort_by_key(|f| f.module.matches("::").count() + usize::from(!f.module.is_empty()));

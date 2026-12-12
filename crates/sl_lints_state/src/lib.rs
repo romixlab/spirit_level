@@ -72,7 +72,7 @@ impl Analysis for State {
             .flat_map(|pkg| {
                 p.sources(pkg)
                     .iter()
-                    .filter(|f| f.kind == FileKind::Src && !p.is_test_file(pkg, f))
+                    .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
             })
             .filter_map(|f| f.ast().ok())
         {
@@ -89,7 +89,7 @@ impl Analysis for State {
             for f in p
                 .sources(pkg)
                 .iter()
-                .filter(|f| f.kind == FileKind::Src && !p.is_test_file(pkg, f))
+                .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
             {
                 let Ok(ast) = f.ast() else { continue };
                 let ast = without_tests(ast);

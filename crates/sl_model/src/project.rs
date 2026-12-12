@@ -446,7 +446,8 @@ impl Project {
     }
 
     /// Whether a file is test code: under tests/, benches/ or examples/, or a module under a
-    /// `#[cfg(test)] mod name;` or an inline `#[cfg(test)] mod name { mod child; }`
+    /// `#[cfg(test)] mod name;` or an inline `#[cfg(test)] mod name { mod child; }`. Lints ask the analysis
+    /// context instead, which also counts every file of a crate the crate map puts in a test layer
     pub fn is_test_file(&self, pkg: &Package, f: &SourceFile) -> bool {
         if f.kind.is_test_like() {
             return true;

@@ -1,0 +1,14 @@
+[[finding]]
+at = "README.md:3"
+contains = "ZQB is neither in the `known` list"
+confidence = "candidate"
+
+[[finding]]
+at = "docs/updates.md:5"
+contains = "PC is spelled out"
+confidence = "candidate"
+
+[[finding]]
+at = "spirit_level.toml:4"
+contains = "`[docs.book]` names no `repo`"
+confidence = "candidate"

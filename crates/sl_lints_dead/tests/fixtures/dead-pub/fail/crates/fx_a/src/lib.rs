@@ -20,3 +20,5 @@ pub(crate) fn private() {}
 pub fn used_in_test_only() {
     private();
 }
+
+pub fn used_by_scenarios_only() {}

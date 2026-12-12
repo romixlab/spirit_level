@@ -33,7 +33,7 @@ pub(crate) fn run(cx: &Context<'_>, pkg: &Package) {
     let units = cx.params_for(UNITS, pkg);
     let reads = cx.params_for(READS, pkg);
     for f in p.sources(pkg) {
-        if f.kind != FileKind::Src || p.is_test_file(pkg, f) {
+        if f.kind != FileKind::Src || cx.is_test_file(pkg, f) {
             continue;
         }
         let Ok(ast) = f.ast() else { continue };

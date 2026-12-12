@@ -2,7 +2,7 @@
 //! ease.
 
 use crate::{
-    ABBREVIATION_FIRST_USE, TERM_BEFORE_DEFINITION, TERM_SYNONYMS, judges, judges_read,
+    ABBREVIATION_FIRST_USE, LongForms, TERM_BEFORE_DEFINITION, TERM_SYNONYMS, judges, judges_read,
     reading_speed,
 };
 use sl_analysis::Context;
@@ -10,7 +10,6 @@ use sl_config::Config;
 use sl_core::{Confidence, Diagnostic, Span};
 use sl_docs::Page;
 use sl_docs::terms::{self, Abbreviation, AbbreviationIssue, EarlyTerm, WordUses};
-use std::collections::BTreeMap;
 
 /// A name a page uses for a concept the word list names otherwise
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -40,12 +39,14 @@ pub struct Words {
 
 impl Words {
     /// The words of every page, in order, with the word lints' parameters and the long forms the book shows
-    pub(crate) fn all(
-        config: &Config,
-        pages: &[Page],
-        long: &BTreeMap<String, String>,
-    ) -> Vec<Self> {
-        let known = config.lint(ABBREVIATION_FIRST_USE.id).params.list("known");
+    pub(crate) fn all(config: &Config, pages: &[Page], long: &LongForms) -> Vec<Self> {
+        let abbr = &config.lint(ABBREVIATION_FIRST_USE.id).params;
+        let known: Vec<String> = abbr
+            .list("known")
+            .iter()
+            .chain(abbr.list("also-known"))
+            .cloned()
+            .collect();
         let ignore = config.lint(TERM_BEFORE_DEFINITION.id).params.list("ignore");
         let syn = &config.lint(TERM_SYNONYMS.id).params;
         let groups = terms::word_groups(syn.list("words"));
@@ -55,7 +56,12 @@ impl Words {
         uses.iter()
             .zip(pages)
             .map(|(page_uses, p)| Self {
-                abbreviations: terms::abbreviations(p, known, long),
+                abbreviations: terms::abbreviations(p, &known, &long.map)
+                    .into_iter()
+                    .filter(|a| {
+                        a.issue != AbbreviationIssue::Unlisted || long.judges_unlisted(&p.rel)
+                    })
+                    .collect(),
                 early_terms: terms::early_terms(p, ignore),
                 synonyms: page_uses
                     .iter()
@@ -119,12 +125,7 @@ fn synonyms(group: &[String], page: &WordUses, names: &[(String, usize)]) -> Vec
         .collect()
 }
 
-pub(crate) fn run(
-    cx: &Context<'_>,
-    pages: &[Page],
-    english: bool,
-    long: &BTreeMap<String, String>,
-) {
+pub(crate) fn run(cx: &Context<'_>, pages: &[Page], english: bool, long: &LongForms) {
     let ids = [
         "abbreviation-first-use",
         "term-before-definition",

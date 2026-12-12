@@ -8,7 +8,7 @@ use sl_core::LintMeta;
 
 lint!(DEAD_PUB, "C0009", "dead-pub", "dead-code", "public items of workspace libraries are used outside their crate",
     params: [
-        ("count-tests", Bool, "false", "uses in test code (tests/, benches/, examples/, #[cfg(test)]) of other crates count"),
+        ("count-tests", Bool, "false", "uses in test code (tests/, benches/, examples/, #[cfg(test)], crates of a test layer) of other crates count"),
         ("skip", StrList, "[]", "library crates whose public API is meant for users outside the workspace"),
         ("skip-published", Bool, "true", "skip crates that are published (no publish = false)"),
     ],

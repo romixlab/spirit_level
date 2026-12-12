@@ -10,7 +10,7 @@ Measured on tpm_cli's crates (November 2026): most sit between 15 and 45 per 100
 
 - Public items reachable from the crate root: `pub` items of modules reached through `pub mod`, `pub use` of a module and `pub use m::*`, items re-exported by name, exported `macro_rules!`.
 - The `pub` methods and associated constants of the public types among them (inherent impls only; trait impls follow the trait).
-- Code lines of the library's modules, test code left out.
+- Code lines of the library's modules, test code left out. A crate of a test layer (`test = true` in the [crate map](../map.md#test-layers)) is not checked.
 
 The finding names the three modules with the most public items.
 

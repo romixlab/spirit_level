@@ -210,7 +210,7 @@ impl sl_analysis::Analysis for Ui {
             let mut entries = Vec::new();
             let mut has_setup = false;
             for f in p.sources(pkg) {
-                if f.kind != FileKind::Src || p.is_test_file(pkg, f) {
+                if f.kind != FileKind::Src || cx.is_test_file(pkg, f) {
                     continue;
                 }
                 let Ok(ast) = f.ast() else { continue };

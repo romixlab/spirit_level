@@ -1,0 +1,9 @@
+[[finding]]
+at = "docs/updates.md:5"
+contains = "QXR is spelled out, yet the book shows its long form on hover"
+confidence = "candidate"
+
+[[finding]]
+at = "docs/updates.md:7"
+contains = "ZQB is neither in the `known` list"
+confidence = "candidate"

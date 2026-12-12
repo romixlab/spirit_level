@@ -1,0 +1,8 @@
+[package]
+name = "fault_fw"
+version = "0.1.0"
+edition = "2024"
+description = "a test firmware that faults on purpose; a crate of a test layer"
+
+[lints.rust]
+unsafe_code = "allow"

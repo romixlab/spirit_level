@@ -1,5 +1,8 @@
 //! Error enums that are small or structured, and big enums that are no errors.
 
+#[cfg(test)]
+mod fixtures;
+
 pub enum SmallError {
     A,
     B,

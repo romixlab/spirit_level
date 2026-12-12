@@ -12,11 +12,16 @@
 //! allow = ["core", "app"]
 //! licence = "AGPL-3.0-only"
 //!
+//! [map.layers.tests]
+//! allow = ["core", "app", "tests"]
+//! test = true
+//!
 //! [map.crates]
 //! foo_core = { layer = "core" }
 //! foo_cli = { layer = "app", deps = ["foo_core"], cli = true }
 //! foo_fw = { layer = "app", tiers = ["embedded"] }
 //! foo_gen = { layer = "app", workspace = "tools" }
+//! foo_scenarios = { layer = "tests" }
 //!
 //! [map.forbid]
 //! foo_cli = ["foo_gpu"]
@@ -43,6 +48,9 @@ pub struct Layer {
     pub allow: Vec<String>,
     /// The licence of its crates, an SPDX expression as `license` in Cargo.toml takes it
     pub licence: Option<String>,
+    /// Its crates are test code (harnesses, scenario and fixture crates): every file of theirs counts as test code
+    /// for the lints that skip it
+    pub test: bool,
 }
 
 /// One crate's entry
@@ -142,6 +150,11 @@ impl Map {
         self.crates.get(krate).and_then(|c| self.layer(&c.layer))
     }
 
+    /// Whether a crate is test code: its layer says `test = true`
+    pub fn is_test_crate(&self, krate: &str) -> bool {
+        self.layer_of(krate).is_some_and(|l| l.test)
+    }
+
     /// The licence the map sets for a crate: its own, else its layer's
     pub fn licence_of(&self, krate: &str) -> Option<&str> {
         let c = self.crates.get(krate)?;
@@ -165,12 +178,14 @@ impl Map {
                 let desc = l.opt_str("desc", errs);
                 let allow = l.opt_list("allow", false, errs).unwrap_or_default();
                 let licence = l.opt_str("licence", errs);
+                let test = l.opt_bool("test", errs).unwrap_or(false);
                 l.finish(errs);
                 map.layers.push(Layer {
                     name,
                     desc,
                     allow,
                     licence,
+                    test,
                 });
             }
             layers.finish(errs);

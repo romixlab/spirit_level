@@ -232,7 +232,7 @@ fn initials_spell(abbr: &str, words: &[(usize, &str)]) -> bool {
 /// The abbreviations the page's prose uses against its lists.
 ///
 /// The first use of one in neither `known` (`USB`) nor `long` (abbreviation to long form), and the first use
-/// spelled out of one in either. A word followed by a file extension (`AGENTS.md`) is a file name, not an
+/// spelled out of one in either. One in both is judged by `long`: the book shows its long form. A word followed by a file extension (`AGENTS.md`) is a file name, not an
 /// abbreviation.
 pub fn abbreviations(
     page: &Page,
@@ -254,10 +254,11 @@ pub fn abbreviations(
             if file {
                 continue;
             }
-            let issue = if known.iter().any(|k| k == abbr) {
-                AbbreviationIssue::KnownSpelledOut
-            } else if let Some(l) = long.get(abbr) {
+            // the book's long form first: a term in both lists shows it on hover, so it is no finding of its own
+            let issue = if let Some(l) = long.get(abbr) {
                 AbbreviationIssue::LongSpelledOut { long: l.clone() }
+            } else if known.iter().any(|k| k == abbr) {
+                AbbreviationIssue::KnownSpelledOut
             } else {
                 AbbreviationIssue::Unlisted
             };

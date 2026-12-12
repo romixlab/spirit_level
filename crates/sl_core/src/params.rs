@@ -19,6 +19,8 @@ pub enum ParamKind {
     Str,
     /// A list of strings
     StrList,
+    /// A list of strings that adds up: a tier, the project and an exception each add to the list beneath them
+    StrListAdded,
     /// A table of strings by key (an abbreviation's long form)
     StrTable,
     /// One string of a fixed set (a policy, a mode)
@@ -34,6 +36,7 @@ impl ParamKind {
             Self::Bool => "boolean".into(),
             Self::Str => "string".into(),
             Self::StrList => "list of strings".into(),
+            Self::StrListAdded => "list of strings, added to the tiers'".into(),
             Self::StrTable => "table of strings".into(),
             Self::Choice(c) => format!("one of {}", quoted(c)).into(),
         }
@@ -43,6 +46,7 @@ impl ParamKind {
     pub fn expected(self) -> Cow<'static, str> {
         match self {
             Self::Int => "an integer".into(),
+            Self::StrListAdded => "a list of strings".into(),
             Self::Choice(_) => self.name(),
             other => format!("a {}", other.name()).into(),
         }
@@ -97,7 +101,10 @@ impl ParamValue {
                 | (Self::Float(_), ParamKind::Float)
                 | (Self::Bool(_), ParamKind::Bool)
                 | (Self::Str(_), ParamKind::Str)
-                | (Self::StrList(_), ParamKind::StrList)
+                | (
+                    Self::StrList(_),
+                    ParamKind::StrList | ParamKind::StrListAdded
+                )
                 | (Self::StrTable(_), ParamKind::StrTable)
         ) || matches!((self, kind), (Self::Str(v), ParamKind::Choice(c)) if c.contains(&v.as_str()))
     }

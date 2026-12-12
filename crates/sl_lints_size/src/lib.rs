@@ -67,7 +67,7 @@ impl Analysis for Size {
             for f in files {
                 match f.kind {
                     FileKind::Build => {}
-                    _ if p.is_test_file(pkg, f) => test += f.lines,
+                    _ if cx.is_test_file(pkg, f) => test += f.lines,
                     _ => src += f.lines,
                 }
             }
@@ -104,7 +104,7 @@ impl Analysis for Size {
             let cx_max = cx.params_for("function-complexity", pkg).int("max");
             for f in files
                 .iter()
-                .filter(|f| f.kind == FileKind::Src && !p.is_test_file(pkg, f))
+                .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
             {
                 if i64::from(f.lines.code) > module_max {
                     cx.emit(

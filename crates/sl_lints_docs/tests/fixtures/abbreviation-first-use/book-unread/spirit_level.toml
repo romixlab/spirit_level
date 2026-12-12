@@ -1,0 +1,10 @@
+extends = []
+
+# the book's repo is not checked out here: its long forms are unknown
+[docs.book]
+dir = "docs"
+at = "docs/std"
+
+[lints.abbreviation-first-use]
+level = "warn"
+reason = "fixture"

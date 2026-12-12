@@ -127,6 +127,9 @@ pub struct Exception {
     pub level: Option<Level>,
     /// Parameters it overrides inside its scope
     pub params: BTreeMap<String, ParamValue>,
+    /// Those of `params` that add to the list beneath rather than replace it
+    #[serde(skip)]
+    pub added: BTreeSet<String>,
     /// Where it is written
     pub origin: Origin,
 }
@@ -340,7 +343,7 @@ impl Config {
         for e in &self.exceptions {
             if e.lint == id && e.crates.iter().any(|c| c == krate) {
                 for (k, v) in &e.params {
-                    p.0.insert(k.clone(), v.clone());
+                    put(&mut p.0, k, v.clone(), e.added.contains(k));
                 }
             }
         }
@@ -694,7 +697,7 @@ impl<'a> Resolver<'a> {
             }
         }
         if let Some(lints) = r.table("lints", &mut errs) {
-            self.lints_table(lints, project || !tier, &mut errs);
+            self.lints_table(lints, source, project, &mut errs);
         }
         if let Some(c) = r.table("clippy", &mut errs) {
             self.clippy.read(c, &mut errs);
@@ -795,7 +798,17 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    fn lints_table(&mut self, mut lints: Reader<'_>, expiring: bool, errs: &mut Vec<ConfigError>) {
+    /// The `[lints]` table of a file from `source`: an override expires in the project's file and shared files; a
+    /// shipped tier may set only the parameters of a lint it leaves to other tiers to enable
+    fn lints_table(
+        &mut self,
+        mut lints: Reader<'_>,
+        source: &Source,
+        project: bool,
+        errs: &mut Vec<ConfigError>,
+    ) {
+        let tier = matches!(source, Source::Tier(_));
+        let expiring = project || !tier;
         for key in lints.keys() {
             let Some(meta) = self.meta(&key) else {
                 lints.touch(&key);
@@ -825,7 +838,9 @@ impl<'a> Resolver<'a> {
             let Some(s) = self.lints.get_mut(id) else {
                 continue;
             };
-            if level.is_none() && s.origin.is_none() {
+            // parameters for when another tier enables the lint: the level, its reason and origin stay unset
+            let params_only = tier && level.is_none() && s.origin.is_none();
+            if level.is_none() && s.origin.is_none() && !tier {
                 if self.tier_entries.is_empty() {
                     errs.push(ConfigError::new(
                         &origin.file,
@@ -840,7 +855,15 @@ impl<'a> Resolver<'a> {
             if let Some(l) = level {
                 s.level = l;
             }
-            s.params.0.extend(params);
+            for (k, v) in params {
+                let adds = meta
+                    .param(&k)
+                    .is_some_and(|p| p.kind == ParamKind::StrListAdded);
+                put(&mut s.params.0, &k, v, adds);
+            }
+            if params_only {
+                continue;
+            }
             s.reason = reason;
             s.origin = Some(origin);
             s.expires = expires;
@@ -929,6 +952,14 @@ impl<'a> Resolver<'a> {
             ));
         }
         t.finish(errs);
+        let added = params
+            .keys()
+            .filter(|k| {
+                meta.param(k)
+                    .is_some_and(|p| p.kind == ParamKind::StrListAdded)
+            })
+            .cloned()
+            .collect();
         self.exceptions.push(Exception {
             lint,
             crates,
@@ -937,6 +968,7 @@ impl<'a> Resolver<'a> {
             expires,
             level,
             params,
+            added,
             origin,
         });
     }
@@ -1118,6 +1150,22 @@ fn value_of(v: &Value) -> Option<ParamValue> {
         ),
         Value::Datetime(_) => return None,
     })
+}
+
+/// Sets a parameter over the value beneath it: replaces it, or adds to it the strings it lacks when `adds`
+fn put(params: &mut BTreeMap<String, ParamValue>, key: &str, v: ParamValue, adds: bool) {
+    match (params.get_mut(key), v) {
+        (Some(ParamValue::StrList(old)), ParamValue::StrList(new)) if adds => {
+            for s in new {
+                if !old.contains(&s) {
+                    old.push(s);
+                }
+            }
+        }
+        (_, v) => {
+            params.insert(key.to_owned(), v);
+        }
+    }
 }
 
 /// The declared defaults of a lint's parameters

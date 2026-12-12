@@ -17,7 +17,7 @@ pub use words::{Synonym, Words};
 
 use sl_analysis::{Analysis, Context, lint};
 use sl_config::Config;
-use sl_core::{Diagnostic, LintMeta, Params, Span};
+use sl_core::{Confidence, Diagnostic, LintMeta, Params, Span};
 use sl_docs::page::ImageRules;
 use sl_docs::{
     Book, Kind, KindFrom, Kinds, Page, ReadingSpeed, Selection, Site, SiteError, Source, Stats,
@@ -84,7 +84,8 @@ lint!(ADMONITION_SYNTAX, "D0011", "admonition-syntax", "book", "admonitions use 
     params: [("types", StrList, "[\"note\", \"abstract\", \"info\", \"tip\", \"success\", \"question\", \"warning\", \"failure\", \"danger\", \"bug\", \"example\", \"quote\"]", "the admonition types the book styles")],
     needs: [], fix: None);
 lint!(ABBREVIATION_FIRST_USE, "D0012", "abbreviation-first-use", "words", "an abbreviation is one every reader knows or one the book shows the long form of on hover, and prose never spells it out",
-    params: [("known", StrList, "[\"AI\", \"AMD\", \"API\", \"ASCII\", \"CI\", \"CLI\", \"CPU\", \"CSS\", \"CSV\", \"DNS\", \"FAQ\", \"GPU\", \"HTML\", \"HTTP\", \"HTTPS\", \"IBM\", \"ID\", \"IDE\", \"IP\", \"JSON\", \"LED\", \"OK\", \"OS\", \"PC\", \"PCB\", \"PDF\", \"PNG\", \"PR\", \"RAM\", \"README\", \"SDK\", \"SQL\", \"SSH\", \"SVG\", \"TCP\", \"TLS\", \"TOML\", \"UDP\", \"UI\", \"URL\", \"USB\", \"UTF\", \"XML\", \"YAML\"]", "abbreviations every reader knows: written plain, no long form, no tooltip"),
+    params: [("known", StrList, "[\"ABI\", \"ACK\", \"AES\", \"AI\", \"AMD\", \"API\", \"ASCII\", \"CI\", \"CLI\", \"CPU\", \"CRC\", \"CSS\", \"CSV\", \"DNS\", \"FAQ\", \"FFI\", \"FIFO\", \"GB\", \"GPS\", \"GPU\", \"GUI\", \"HTML\", \"HTTP\", \"HTTPS\", \"IBM\", \"ID\", \"IDE\", \"IO\", \"IP\", \"IPC\", \"ISO\", \"JPEG\", \"JSON\", \"KB\", \"LAN\", \"LED\", \"LIFO\", \"MB\", \"MIME\", \"NACK\", \"NTP\", \"OK\", \"OS\", \"PC\", \"PCB\", \"PDF\", \"PNG\", \"PR\", \"RAM\", \"README\", \"REST\", \"ROM\", \"RPC\", \"RSA\", \"SDK\", \"SHA\", \"SQL\", \"SSD\", \"SSH\", \"SVG\", \"TB\", \"TCP\", \"TLS\", \"TOML\", \"UDP\", \"UI\", \"URI\", \"URL\", \"USB\", \"UTC\", \"UTF\", \"UUID\", \"VM\", \"VPN\", \"WAN\", \"XML\", \"YAML\"]", "abbreviations every reader knows: written plain, no long form, no tooltip"),
+             ("also-known", StrListAdded, "[]", "more abbreviations every reader of the project knows, added to `known` and to what the tiers add"),
              ("pages", Choice["all", "guide", "reference"], "\"all\"", "the kinds of page judged")],
     needs: [], fix: None);
 lint!(TERM_BEFORE_DEFINITION, "D0013", "term-before-definition", "words", "a page defines a term before it uses it",
@@ -179,20 +180,10 @@ impl Analysis for Docs {
             Ok(pages) => {
                 reading::run(cx, &pages);
                 kinds::run(cx, &pages, &kinds);
-                let long = long_forms(&cx.project.root).unwrap_or_else(|e| {
-                    if cx.enabled(ABBREVIATION_FIRST_USE.id) {
-                        cx.emit(
-                            Diagnostic::new(
-                                ABBREVIATION_FIRST_USE.id,
-                                format!("file:{}", e.file),
-                                e.message,
-                            )
-                            .span(Span::new(e.file, 1))
-                            .help("fix the file or setting: the book's build fails on it too"),
-                        );
-                    }
-                    BTreeMap::new()
-                });
+                let (long, errs) = long_forms(&cx.project.root, cx.config);
+                if cx.enabled(ABBREVIATION_FIRST_USE.id) {
+                    long_forms_findings(cx, &long, errs);
+                }
                 words::run(cx, &pages, english(cx.project, cx.config), &long);
                 links::run(cx, &pages);
             }
@@ -254,25 +245,119 @@ struct LongFormsError {
     message: String,
 }
 
-/// The long forms the book shows on hover: the abbreviations file its kit settings name; none when there is no
-/// book or it does not turn the abbreviations extension on
-fn long_forms(root: &Path) -> Result<BTreeMap<String, String>, LongFormsError> {
+/// The long forms the word lints judge abbreviations by
+#[derive(Default)]
+pub(crate) struct LongForms {
+    /// Abbreviation to long form: this repo's book's, then those of the book `[docs.book]` puts pages into
+    pub(crate) map: BTreeMap<String, String>,
+    /// `[docs.book]`, when that book's long forms are not read, and why: its pages' abbreviations in neither list
+    /// are not judged
+    pub(crate) unread: Option<(sl_config::docs::Book, String)>,
+}
+
+impl LongForms {
+    /// Whether an abbreviation of the page `rel` in neither list is a finding: its book's long forms are read
+    pub(crate) fn judges_unlisted(&self, rel: &str) -> bool {
+        self.unread
+            .as_ref()
+            .is_none_or(|(b, _)| b.inside(rel).is_none())
+    }
+}
+
+/// The long forms the books show on hover: this repo's book's and, for the pages of `[docs.book]`, those of the
+/// book in its `repo` checkout; each the abbreviations file its kit settings name
+fn long_forms(root: &Path, config: &Config) -> (LongForms, Vec<LongFormsError>) {
+    let mut out = LongForms::default();
+    let mut errs = Vec::new();
+    match book_long_forms(root, "") {
+        Ok(m) => out.map = m.unwrap_or_default(),
+        Err(e) => errs.push(e),
+    }
+    let Some(b) = &config.docs.book else {
+        return (out, errs);
+    };
+    let repo = b.repo.as_deref().unwrap_or_default();
+    let why = match b.checkout().filter(|c| c.is_dir()) {
+        None if b.repo.is_none() => "`[docs.book]` names no `repo`".to_owned(),
+        None => format!("its checkout `{repo}` is not there"),
+        Some(c) => match book_long_forms(&c, repo) {
+            Ok(Some(m)) => {
+                for (k, v) in m {
+                    out.map.entry(k).or_insert(v);
+                }
+                return (out, errs);
+            }
+            Ok(None) => format!("its checkout `{repo}` has no book"),
+            Err(e) => {
+                errs.push(e);
+                return (out, errs);
+            }
+        },
+    };
+    out.unread = Some((b.clone(), why));
+    (out, errs)
+}
+
+/// The long forms of the book at `root`, the abbreviations file its kit settings name; none when there is no book,
+/// empty when it does not turn the abbreviations extension on. `shown` is `root` as a finding names it, empty for
+/// the project's own root.
+fn book_long_forms(
+    root: &Path,
+    shown: &str,
+) -> Result<Option<BTreeMap<String, String>>, LongFormsError> {
+    let path = |file: &str| {
+        if shown.is_empty() {
+            file.to_owned()
+        } else {
+            format!("{}/{file}", shown.trim_end_matches('/'))
+        }
+    };
     let Ok(Some(book)) = Book::read(root) else {
-        return Ok(BTreeMap::new());
+        return Ok(None);
     };
     let settings = book.kit().map_err(|e| LongFormsError {
         message: format!("the book kit's settings do not read: {e}"),
-        file: book.file_rel.clone(),
+        file: path(&book.file_rel),
     })?;
     let Some(a) = settings.abbreviations else {
-        return Ok(BTreeMap::new());
+        return Ok(Some(BTreeMap::new()));
     };
     sl_docs::kit::read_abbreviations(root, &a.file)
-        .map(|a| a.long_forms)
+        .map(|a| Some(a.long_forms))
         .map_err(|e| LongFormsError {
             message: format!("the abbreviations file does not read: {e}"),
-            file: a.file,
+            file: path(&a.file),
         })
+}
+
+/// The findings about the long forms themselves: a file that does not read, a book whose long forms are not read
+fn long_forms_findings(cx: &Context<'_>, long: &LongForms, errs: Vec<LongFormsError>) {
+    for e in errs {
+        cx.emit(
+            Diagnostic::new(
+                ABBREVIATION_FIRST_USE.id,
+                format!("file:{}", e.file),
+                e.message,
+            )
+            .span(Span::new(e.file, 1))
+            .help("fix the file or setting: the book's build fails on it too"),
+        );
+    }
+    if let Some((b, why)) = &long.unread {
+        cx.emit(
+            Diagnostic::new(
+                ABBREVIATION_FIRST_USE.id,
+                format!("file:{}:docs.book", b.origin.file),
+                format!(
+                    "the pages of `{}` are in another repo's book, whose long forms are not read: {why}; their abbreviations in neither list are not judged",
+                    b.dir
+                ),
+            )
+            .span(Span::new(b.origin.file.clone(), b.origin.line))
+            .confidence(Confidence::Candidate)
+            .help("set `repo` in `[docs.book]` to the checkout of the repo that builds the book, relative to this file"),
+        );
+    }
 }
 
 /// Whether a page is in English: a built page's own language, else the project's
@@ -347,11 +432,7 @@ pub fn report(project: &Project, config: &Config) -> Result<Vec<PageReport>, Sit
     let speed = reading_speed(config);
     let en = english(project, config);
     let pages = pages(project, config, &Kinds::read(&project.root, &config.docs))?;
-    let words = Words::all(
-        config,
-        &pages,
-        &long_forms(&project.root).unwrap_or_default(),
-    );
+    let words = Words::all(config, &pages, &long_forms(&project.root, config).0);
     Ok(pages
         .iter()
         .zip(words)

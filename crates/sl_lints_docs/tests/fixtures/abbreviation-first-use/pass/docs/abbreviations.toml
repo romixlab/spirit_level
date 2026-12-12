@@ -1,3 +1,4 @@
 ADC = "analog-to-digital converter"
 MCU = "microcontroller unit"
 PWM = "pulse-width modulation"
+CRC = "cyclic redundancy check"

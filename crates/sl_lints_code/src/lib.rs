@@ -171,7 +171,7 @@ impl Analysis for Code {
                             .help("add `reason = \"...\"` (and prefer #[expect], which fails once the lint no longer fires)"),
                     );
                 }
-                if p.is_test_file(pkg, f) {
+                if cx.is_test_file(pkg, f) {
                     continue;
                 }
                 let ast = without_tests(ast);

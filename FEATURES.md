@@ -13,6 +13,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CFG-7` `per-crate-tiers`: `[[crate-tiers]]` and the map key `tiers` hold chosen crates to more tiers; their levels and parameters resolve per crate.
 - ✅ `CFG-8` `exclude-code`: `[[exclude]]` leaves crates or paths out of every lint until a required expiry; the report counts what it left out; workspace-level lints compute on the crates that are checked ([configuration](docs/configuration.md#leaving-code-out)).
 - ✅ `CFG-9` `crate-tiers-params-only`: a `[lints.X]` override with parameters but no level is valid when a `[[crate-tiers]]` entry's tiers enable `X`, not only when the project's own `extends` does.
+- ✅ `CFG-11` `added-lists`: a parameter of type "list of strings, added to the tiers'" adds up across tiers, the project and exceptions; a shipped tier may set only a lint's parameters.
 
 ## ENG - engine and output
 
@@ -93,6 +94,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `GRAPH-6` `nested-workspaces`: the map key `workspace` puts a crate in a nested workspace; map-complete and the map lints read every workspace the map names.
 - ✅ `GRAPH-2` linkme elements and unsafe attributes count as unsafe; crates marked unsafe copy the workspace lints.
 - ✅ `GRAPH-5` `licence-per-layer`: the map sets a licence per layer or crate; `map-licence` checks each manifest, `workspace-inheritance` accepts it.
+- ✅ `GRAPH-7` `test-layers`: the map key `test` on a layer makes its crates test code for every lint that skips test code.
 
 ## SIZE - size and complexity
 
@@ -151,6 +153,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `DOCS-18` link-text-marks: the page model marks link text, and `glossary-terms` does not read it, as it does not read inline code.
 - ✅ `DOCS-19` glossary-ignore-phrases: an `ignore` entry of `glossary-terms` that names no term is a phrase, matched as whole words before the terms, so its words are no use of one.
 - ✅ `DOCS-20` page-kinds: a page's kind comes from its front matter (`kind`), the `records` patterns, the navigation of its book (`reference-sections`, also of the book `[docs.book] repo` names), then the `reference` patterns; `page-kind` hints at a page laid out to be looked up.
+- ✅ `DOCS-21` `known-terms`: `abbreviation-first-use` knows common software terms, the `embedded` tier adds hardware terms, `also-known` adds a repo's, and pages of `[docs.book]` take the long forms of the book in its `repo`.
 
 ## AI - code written with agents
 
@@ -194,3 +197,4 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 ## TESTKIT - the golden fixture harness
 
 - ✅ `TESTKIT-1` `BLESS=1` rewrites only the fixture cases whose findings changed; an untouched case, including a `[params]` table, round-trips byte for byte (`sl_testkit::bless`).
+- ✅ `TESTKIT-2` `finding-end-line`: `to = N` in a fixture's `[[finding]]` checks the last line of its primary span.

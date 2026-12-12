@@ -219,10 +219,16 @@ pub struct Book {
     pub repo: Option<String>,
     /// The directory a relative `repo` starts from: the directory of the file the table is in
     pub base: PathBuf,
+    /// Where the table is written
+    pub origin: crate::Origin,
 }
 
 impl Book {
     fn read(mut r: Reader<'_>, base: &Path, errs: &mut Vec<ConfigError>) -> Option<Self> {
+        let origin = crate::Origin {
+            file: r.file.rel.clone(),
+            line: r.line(""),
+        };
         let mut folder = |key: &str, errs: &mut Vec<ConfigError>| {
             let v = r.str(key, errs)?;
             let v = v.trim_matches('/').to_owned();
@@ -248,6 +254,7 @@ impl Book {
             added,
             repo,
             base: base.to_path_buf(),
+            origin,
         })
     }
 

@@ -611,4 +611,57 @@ as_ptr_cast_mut = { level = "deny", reason = "`as_ptr() as *mut` writes through 
 large_stack_frames = { level = "warn", reason = "a large frame overflows a small stack with no guard page" }
 large_include_file = { level = "warn", reason = "an include_bytes! of a large file fills the flash unseen" }
 infinite_loop = { level = "warn", reason = "a loop that never ends returns `!`, so the hang is a type, not a surprise" }
+
+# no level: the prose set enables the lint; these terms only apply where it does
+[lints.abbreviation-first-use]
+also-known = [
+  "ADC",
+  "CAN",
+  "CS",
+  "DAC",
+  "DFU",
+  "DMA",
+  "ECC",
+  "EEPROM",
+  "ELF",
+  "FPGA",
+  "FPU",
+  "GND",
+  "GPIO",
+  "HAL",
+  "I2C",
+  "IRQ",
+  "ISR",
+  "JTAG",
+  "LSB",
+  "MCU",
+  "MISO",
+  "MMU",
+  "MOSI",
+  "MPU",
+  "MSB",
+  "NAND",
+  "NOR",
+  "OTA",
+  "OTP",
+  "PLL",
+  "PWM",
+  "QSPI",
+  "RTC",
+  "RTOS",
+  "RX",
+  "SCK",
+  "SCL",
+  "SD",
+  "SDA",
+  "SPI",
+  "SRAM",
+  "SWD",
+  "TX",
+  "UART",
+  "USART",
+  "VCC",
+  "VDD",
+]
+reason = "a firmware's readers know these hardware and firmware terms: written plain, no long form"
 ```

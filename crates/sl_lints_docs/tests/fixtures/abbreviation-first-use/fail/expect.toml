@@ -17,3 +17,8 @@ confidence = "candidate"
 at = "README.md:9"
 contains = "ADC is spelled out"
 confidence = "candidate"
+
+[[finding]]
+at = "README.md:11"
+contains = "CRC is spelled out, yet the book shows its long form on hover"
+confidence = "candidate"
