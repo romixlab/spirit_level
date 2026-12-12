@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-12
+
 ### Added
 
 - `contract-snapshot`: `version = "package"` and snapshot placeholders `{crate}` `{major}` `{minor}` `{patch}`, for WireWeaver crates (MAN-21).
