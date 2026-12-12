@@ -1,5 +1,6 @@
 //! Shared-state lints, one analysis: [`STATE`].
 
+mod fork;
 mod guards;
 
 use sl_analysis::syntax::{line, type_idents, without_tests};
@@ -83,6 +84,7 @@ impl Analysis for State {
             {
                 let Ok(ast) = f.ast() else { continue };
                 let ast = without_tests(ast);
+                let fork = fork::reached(&ast);
                 let mut v = Items {
                     cx,
                     file: &f.rel,
@@ -91,6 +93,7 @@ impl Analysis for State {
                     types: &types,
                     atomics,
                     tl_types: &tl_types,
+                    fork: &fork,
                 };
                 v.visit_file(&ast);
                 let mut g = guards::Guards::new(&f.rel, &io, &helpers);
@@ -142,6 +145,8 @@ struct Items<'a> {
     types: &'a [String],
     atomics: bool,
     tl_types: &'a [String],
+    /// Names the file's fork handlers reach: their state can only be a static or a thread-local
+    fork: &'a std::collections::BTreeSet<String>,
 }
 
 impl Items<'_> {
@@ -170,7 +175,7 @@ impl<'ast> Visit<'ast> for Items<'_> {
         let hit = idents.iter().find(|i| {
             self.types.iter().any(|t| t == *i) || (self.atomics && i.starts_with("Atomic"))
         });
-        if let Some(t) = hit {
+        if let Some(t) = hit.filter(|_| !self.fork.contains(&name)) {
             self.cx.emit(
                 Diagnostic::new(
                     "static-interior-mutability",
@@ -205,6 +210,10 @@ impl<'ast> Visit<'ast> for Items<'_> {
                     .windows(2)
                     .find(|w| w[0] == "static")
                     .map_or("thread_local", |w| w[1]);
+                if self.fork.contains(name) {
+                    syn::visit::visit_macro(self, m);
+                    return;
+                }
                 self.cx.emit(
                     Diagnostic::new(
                         "thread-local-state",

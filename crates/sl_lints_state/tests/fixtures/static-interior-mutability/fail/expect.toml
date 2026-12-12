@@ -10,3 +10,7 @@ contains = "RwLock"
 [[finding]]
 at = "src/lib.rs:6"
 contains = "Mutex"
+
+[[finding]]
+at = "src/fork.rs:4"
+contains = "ELSEWHERE holds a Mutex"
