@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-12
+
 ### Added
 
 - `exact-units-quantity` reads numbers inside `Result`, `Range`, tuples, `NonZero` and atomics, and enum variants (CODE-19).
