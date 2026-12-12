@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-12
+
 ### Added
 
 - `page-links`: pages a book takes from third repos are looked up there, by its `book_sources.toml` (DOCS-22).
