@@ -63,3 +63,45 @@ impl Typed {
         Millis(0)
     }
 }
+
+/// Wrappers around what is no quantity, and numbers no name, call or doc gives a unit.
+pub struct Plain {
+    pub frames: core::sync::atomic::AtomicU32,
+    pub ready: core::sync::atomic::AtomicBool,
+    pub mixed: (u32, f32),
+    pub span: core::ops::Range<usize>,
+}
+
+pub fn read_frame() -> Result<Vec<u8>, ()> {
+    Ok(Vec::new())
+}
+
+/// Variants that hold more than one number, or a number no word names.
+pub enum Msg {
+    Pair(u32, u32),
+    Code(u8),
+}
+
+/// A unit named in a doc, but not as the unit of the value.
+pub struct Doc {
+    /// Waits up to 10 ms for the bus, then gives up.
+    pub tries: u8,
+    /// Throughput in bytes per second; the link keeps it.
+    pub throughput: u32,
+    /// Number of retry(s).
+    pub again: u8,
+    /// A doc comment names the unit of a value that is typed already, in ms.
+    pub settle: Millis<u32>,
+}
+
+/// A value already typed reaches `Duration` as it is.
+pub struct Typed2 {
+    pub wait: core::time::Duration,
+}
+
+impl Typed2 {
+    pub fn total(&self, extra: u64) -> core::time::Duration {
+        let extra = extra * 2;
+        self.wait + core::time::Duration::from_millis(extra)
+    }
+}

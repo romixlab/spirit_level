@@ -1,0 +1,14 @@
+[[finding]]
+at = "src/lib.rs:4:13"
+contains = "variant `Timeout` holds a quantity"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:5:17"
+contains = "the name drops it: `ReadDelay`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:6:13"
+contains = "variant `Expires` holds a point in time"
+confidence = "estimate"

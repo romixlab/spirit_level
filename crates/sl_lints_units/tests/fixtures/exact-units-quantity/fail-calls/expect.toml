@@ -1,0 +1,14 @@
+[[finding]]
+at = "src/lib.rs:5:17"
+contains = "`Duration::from_micros` reads it"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:8:15"
+contains = "`Fixed<Second, One, u32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:12:28"
+contains = "`Duration::from_millis` reads it"
+confidence = "estimate"

@@ -1,0 +1,60 @@
+[[finding]]
+at = "src/lib.rs:4:19"
+contains = "the word `duration`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:5:13"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:6:17"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:7:22"
+contains = "`Fixed<Hertz, P, u32>` or `Fixed<Per<Byte, Second>, P, u32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:8:20"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:9:17"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:10:23"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:11:23"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:12:23"
+contains = "`Fixed<Coulomb, Rational<18, 5>, u32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:13:18"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:14:18"
+contains = "`Fixed<Meter, Nano, u16>` or `Fixed<Torque, One, u16>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:15:21"
+contains = "`Fixed<Acceleration, One, f32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:16:22"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:17:19"
+confidence = "estimate"

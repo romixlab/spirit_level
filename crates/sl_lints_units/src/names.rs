@@ -10,6 +10,7 @@ pub(crate) struct Tables {
     untyped: Vec<String>,
     points: Vec<String>,
     core: Vec<String>,
+    doc_units: Vec<(String, String)>,
     plain: Vec<(String, String)>,
     pub durations: Vec<String>,
     ranges: Vec<(String, (i128, i128))>,
@@ -33,6 +34,7 @@ impl Tables {
             untyped: quantity.list("untyped-units").to_vec(),
             points: quantity.list("points").to_vec(),
             core: quantity.list("core").to_vec(),
+            doc_units: pairs(quantity.list("doc-units")),
             plain: pairs(plain.list("words")),
             durations: plain.list("durations").to_vec(),
             ranges: pairs(bounds.list("ranges"))
@@ -87,6 +89,18 @@ impl Tables {
             .any(|c| c == "*" || c.eq_ignore_ascii_case(word))
     }
 
+    /// The word of the units table a doc comment's word stands for (`milliseconds` for `ms`), when that word has
+    /// a type there
+    pub fn doc_unit(&self, word: &str) -> Option<String> {
+        let unit = lookup(&self.doc_units, word)?;
+        lookup(&self.units, unit).map(|_| unit.to_owned())
+    }
+
+    /// The type of a word of the units table
+    pub fn unit_type(&self, unit: &str) -> Option<&str> {
+        lookup(&self.units, unit)
+    }
+
     /// Whether the name is a conversion factor between two units, `MS_FROM_S`: no quantity of its own
     pub fn factor(&self, name: &str) -> bool {
         let ws = self.unqualified(name);
@@ -139,8 +153,10 @@ impl Tables {
     }
 }
 
-/// The unit and the scale of a `Fixed<U, S, T>` in a template, the innermost one of a `Point`
+/// The unit and the scale of a `Fixed<U, S, T>` in a template, the innermost one of a `Point`; of the first type
+/// where the template offers two (`A or B`)
 pub(crate) fn fixed_parts(template: &str) -> Option<(&str, &str)> {
+    let template = alternatives(template).next()?;
     let inner = &template[template.find("Fixed<")? + "Fixed<".len()..];
     let inner = inner.trim_end_matches('>').strip_suffix(", T")?;
     let mut depth = 0;
@@ -153,6 +169,11 @@ pub(crate) fn fixed_parts(template: &str) -> Option<(&str, &str)> {
         c == ',' && depth == 0
     })?;
     Some((&inner[..comma.0], inner[comma.0 + 1..].trim()))
+}
+
+/// The types a template offers: one, or two for an ambiguous word (`Fixed<Meter, Nano, T> or Fixed<Torque, One, T>`)
+pub(crate) fn alternatives(template: &str) -> impl Iterator<Item = &str> {
+    template.split(" or ").map(str::trim)
 }
 
 /// Whether a template holds a time span: a `Fixed` of seconds, minutes, hours or days
@@ -300,7 +321,7 @@ pub(crate) fn is_float(storage: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -325,6 +346,27 @@ mod tests {
             with_bounds("Index<Of, u8>", (0, 7), false),
             "Index<Of, u8, Range<0, 7>>"
         );
+    }
+
+    /// The tables of the tests here, with words for doc comments
+    pub(crate) fn tables_with_docs() -> Tables {
+        Tables {
+            units: pairs(&[
+                "s=Fixed<Second, One, T>".to_owned(),
+                "ms=Fixed<Second, Milli, T>".to_owned(),
+                "mv=Fixed<Volt, Milli, T>".to_owned(),
+                "bytes=Fixed<Byte, One, T>".to_owned(),
+            ]),
+            doc_units: pairs(&[
+                "ms=ms".to_owned(),
+                "milliseconds=ms".to_owned(),
+                "seconds=s".to_owned(),
+                "mv=mv".to_owned(),
+                "bytes=bytes".to_owned(),
+                "retry=retries".to_owned(),
+            ]),
+            ..tables()
+        }
     }
 
     fn tables() -> Tables {
@@ -354,6 +396,7 @@ mod tests {
                 ("untyped-units", &["ticks"]),
                 ("points", &["now", "deadline"]),
                 ("core", &["ms", "Latency"]),
+                ("doc-units", &[]),
             ]),
             &params(&[("words", &[]), ("durations", &[])]),
             &params(&[("ranges", &[]), ("unbounded", &[])]),
@@ -381,6 +424,24 @@ mod tests {
             t.unit("timeout_ms"),
             Some(("ms".to_owned(), "Fixed<Second, Milli, T>".to_owned()))
         );
+    }
+
+    #[test]
+    fn two_types_for_an_ambiguous_word() {
+        let t = "Fixed<Meter, Nano, T> or Fixed<Torque, One, T>";
+        assert_eq!(
+            alternatives(t).collect::<Vec<_>>(),
+            ["Fixed<Meter, Nano, T>", "Fixed<Torque, One, T>"]
+        );
+        assert_eq!(fixed_parts(t), Some(("Meter", "Nano")));
+    }
+
+    #[test]
+    fn a_doc_word_counts_only_with_a_type() {
+        let t = tables_with_docs();
+        assert_eq!(t.doc_unit("milliseconds"), Some("ms".to_owned()));
+        assert_eq!(t.doc_unit("retry"), None);
+        assert_eq!(t.doc_unit("ms"), Some("ms".to_owned()));
     }
 
     #[test]
