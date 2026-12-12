@@ -27,6 +27,10 @@ at = "src/lib.rs:17:8"
 confidence = "estimate"
 
 [[finding]]
+at = "src/lib.rs:20:9"
+confidence = "estimate"
+
+[[finding]]
 at = "src/lib.rs:20:17"
 confidence = "estimate"
 
