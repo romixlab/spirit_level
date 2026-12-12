@@ -1,0 +1,34 @@
+# Known findings: `spl check` reports each at warn at most, a new one at its lint's level.
+# `spl baseline prune` drops the fixed ones; `spl baseline write --add` adds new ones with a reason.
+reason = "plain-number quantities from before the time core went to deny; P2645#12dec-1811 types them"
+
+findings = [
+  { lint = "exact-units-quantity", crate = "sl_board", item = "sl_board:crates/sl_board/src/lib.rs:CHIP_JSON_BYTES_MAX", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_board", item = "sl_board:crates/sl_board/src/lib.rs:GEOMETRY_JSON_BYTES_MAX", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_board", item = "sl_board:crates/sl_board/src/lib.rs:read_bounded::max_bytes", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_board_model", item = "sl_board_model:crates/sl_board_model/src/load/mod.rs:DESCRIPTION_BYTES_MAX", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_board_model", item = "sl_board_model:crates/sl_board_model/src/load/mod.rs:read_bounded::max_bytes", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_config", item = "sl_config:crates/sl_config/src/cli.rs:CliProbe::timeout_secs", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_core", item = "sl_core:crates/sl_core/src/date.rs:Date::days", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_core", item = "sl_core:crates/sl_core/src/date.rs:Date::from_days::days", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_docs", item = "sl_docs:crates/sl_docs/src/sources.rs:FILE_BYTES_MAX", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_docs", item = "sl_docs:crates/sl_docs/src/stats.rs:Lookup::percent", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_docs", item = "sl_docs:crates/sl_docs/src/stats.rs:ReadingSpeed::image_first_seconds", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_docs", item = "sl_docs:crates/sl_docs/src/stats.rs:ReadingSpeed::image_min_seconds", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_docs", item = "sl_docs:crates/sl_docs/src/stats.rs:ReadingSpeed::image_seconds", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_docs", item = "sl_docs:crates/sl_docs/src/stats.rs:ReadingSpeed::minutes", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_docs", item = "sl_docs:crates/sl_docs/src/stats.rs:Stats::passive_percent", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_docs", item = "sl_docs:crates/sl_docs/src/stats.rs:Stats::reading_minutes", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_docs", item = "sl_docs:crates/sl_docs/src/walk.rs:PAGE_BYTES_MAX", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_engine", item = "sl_engine:crates/sl_engine/src/lib.rs:Timing::ms", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_firmware", item = "sl_firmware:crates/sl_firmware/src/elf.rs:Section::size", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_firmware", item = "sl_firmware:crates/sl_firmware/src/elf.rs:Symbol::size", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_firmware", item = "sl_firmware:crates/sl_firmware/src/synth.rs:Sec::size", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_firmware", item = "sl_firmware:crates/sl_firmware/src/synth.rs:SectionSpec::size", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_firmware", item = "sl_firmware:crates/sl_firmware/src/synth.rs:Sym::size", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_firmware", item = "sl_firmware:crates/sl_firmware/src/synth.rs:SymbolSpec::size", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_lints_cli", item = "sl_lints_cli:crates/sl_lints_cli/src/run.rs:OUTPUT_BYTES_MAX", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_lints_ui", item = "sl_lints_ui:crates/sl_lints_ui/src/walk.rs:P::repaint_ms_min", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_lints_ui", item = "sl_lints_ui:crates/sl_lints_ui/src/walk.rs:P::size_allowed", expires = "2027-03-31" },
+  { lint = "exact-units-quantity", crate = "sl_lints_ui", item = "sl_lints_ui:crates/sl_lints_ui/src/walk.rs:duration_ms", expires = "2027-03-31" },
+]
