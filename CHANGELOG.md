@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-12
+
 ### Added
 
 - `exact-units-quantity` parameter `core`: findings on other words report at warn at most (CODE-15).
