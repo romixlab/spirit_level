@@ -7,3 +7,4 @@ static RING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 pub struct S { m: Mutex<u8> }
 #[cfg(test)]
 mod tests { static T: std::sync::Mutex<u8> = std::sync::Mutex::new(0); }
+mod fork;

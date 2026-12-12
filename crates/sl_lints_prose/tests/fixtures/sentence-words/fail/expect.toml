@@ -1,3 +1,6 @@
 [[finding]]
 at = "README.md:3"
 
+[[finding]]
+at = "README.md:6"
+contains = "a sentence of 35 words"

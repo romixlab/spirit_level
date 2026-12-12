@@ -15,6 +15,10 @@ pub struct Settings {
     pub frame_size_bytes_max: usize,
     /// Not a quantity of time or size
     pub timeouts: u32,
+    /// Seals a tape may hold back before a reader sees them: a count, its unit word last
+    pub latency_seals: u32,
+    /// Rows of a batch at most
+    pub batch_size_rows_max: usize,
     /// A name with no quantity word
     pub retries: u8,
 }

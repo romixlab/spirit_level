@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 lint!(CRATE_LINES, "S0001", "crate-lines", "size", "a crate's src/ stays under its line limit",
     params: [("max-lines", Int, "20000", "code lines in src/ above which a crate is reported")],
     needs: [], fix: None);
-lint!(TEST_LINES, "S0005", "test-lines", "size", "a crate's test code stays under its line limit",
+lint!(TEST_LINES, "S0005", "test-lines", "size", "a library's or binary's test code stays under its line limit",
     params: [("max-lines", Int, "20000", "code lines in tests/, benches/ and examples/ above which a crate is reported")],
     needs: [], fix: None);
 lint!(MODULE_LINES, "S0004", "module-lines", "size", "a source file stays under its line limit",
@@ -79,6 +79,10 @@ impl Analysis for Size {
                 ("crate-lines", src.code, "src/"),
                 ("test-lines", test.code, "tests, benches and examples"),
             ] {
+                // a crate of nothing but tests is where the help sends them: test-binaries judges it, by its binaries
+                if id == "test-lines" && src.code == 0 {
+                    continue;
+                }
                 let max = cx.params_for(id, pkg).int("max-lines");
                 if i64::from(count) > max {
                     cx.emit(

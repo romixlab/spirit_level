@@ -11,6 +11,8 @@ A commit lint checks the commits in `base..HEAD`, merges left out: the work of t
 base = "origin/main"
 ```
 
+Where `base` is a local branch, the commits its upstream (else `origin/<base>`) already has are left out too: a checkout whose local `main` is behind the remote does not get the pushed history as its branch's work.
+
 History that cannot be rewritten stays out with `after`, a commit or tag: only the commits after it are checked. A repo that adopts a commit lint, or tightens its limit, on a branch whose earlier commits are already pushed names the last of them:
 
 ```toml

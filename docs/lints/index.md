@@ -168,7 +168,7 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [P0007](P0007.md) | [commit-subject-length](P0007.md) | a commit subject stays under its length limit | [commits](../tiers/sets.md#commits) | off | off | warn | warn | deny | off | off | off |
 | [P0017](P0017.md) | [fixes-tag](P0017.md) | a Fixes: trailer names its culprit by a hash that resolves and the culprit's subject | [commits](../tiers/sets.md#commits) | off | off | warn | warn | deny | off | off | off |
 | [P0018](P0018.md) | [fix-without-test](P0018.md) | a commit that fixes code adds a test | [tests-strict](../tiers/sets.md#tests-strict) | off | off | off | warn | warn | off | off | off |
-| [P0019](P0019.md) | [commit-tested-line](P0019.md) | a commit says how it was tested in a Tested: trailer |  | off | off | off | off | warn | off | off | off |
+| [P0019](P0019.md) | [commit-tested-line](P0019.md) | a commit says how it was tested in a Tested: line |  | off | off | off | off | warn | off | off | off |
 | [P0020](P0020.md) | [commit-mixed-move](P0020.md) | a commit that moves a file does not also edit it beyond its paths |  | off | off | off | off | warn | off | off | off |
 
 ## dead-code
@@ -515,7 +515,7 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [S0002](S0002.md) | [function-complexity](S0002.md) | a function's cyclomatic complexity stays under its limit | [size](../tiers/sets.md#size) | warn | warn | warn | warn | off | off | off | off |
 | [S0003](S0003.md) | [function-lines](S0003.md) | a function stays under its line limit | [size](../tiers/sets.md#size) | warn | warn | warn | warn | off | off | off | off |
 | [S0004](S0004.md) | [module-lines](S0004.md) | a source file stays under its line limit | [size-strict](../tiers/sets.md#size-strict) | off | off | warn | warn | off | off | off | off |
-| [S0005](S0005.md) | [test-lines](S0005.md) | a crate's test code stays under its line limit | [tests-strict](../tiers/sets.md#tests-strict) | off | off | off | warn | off | off | off | off |
+| [S0005](S0005.md) | [test-lines](S0005.md) | a library's or binary's test code stays under its line limit | [tests-strict](../tiers/sets.md#tests-strict) | off | off | off | warn | off | off | off | off |
 | [S0006](S0006.md) | [crate-folder-size](S0006.md) | a folder holds no more crate folders than its limit | [size-strict](../tiers/sets.md#size-strict) | off | off | warn | deny | off | off | off | off |
 
 ## state

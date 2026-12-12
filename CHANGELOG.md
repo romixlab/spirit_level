@@ -6,6 +6,20 @@
 
 - Markdown waivers: `<!-- spirit-level: allow(lint) reason -->` covers a line, a block or the page (ENG-14).
 
+### Fixed
+
+- `panic-in-library` skips crates of fuzz target bodies (`fuzz-crates`, `*_fuzz` by default) (CODE-10).
+- `static-interior-mutability`, `thread-local-state` skip the state `pthread_atfork` handlers reach (STATE-1).
+- `unit-suffix` takes a plural after the quantity word as the unit of a count: `latency_seals`, `batch_size_rows_max` (CODE-8).
+- `hakari-generate`, `hakari-manage-deps` check only a workspace with a workspace-hack (`.config/hakari.toml`) (TOOL-1).
+- `nested-locks` counts no `RefCell` borrow and no `with` of a `thread_local!` static as a lock (STATE-2).
+- Commit lints leave out the commits `base`'s upstream or `origin/<base>` has, when the local base is behind (ENG-10).
+- `commit-tested-line` accepts a `Tested:` line anywhere in the body, not only among the trailers (PROSE-4).
+- `print-in-library` skips a `println!` of a build script's directive (`cargo:KEY=..`, `cargo::KEY=..`) (CODE-1).
+- Text lints skip a code span that goes on over a line end, in docs and comments (PROSE-1).
+- `paragraph-sentences` counts no sentence made only of inline code (PROSE-1).
+- `test-lines` skips a crate with no code but tests; `test-binaries` judges it by its binaries (SIZE-1).
+
 ## [0.11.0] - 2026-12-12
 
 ### Added

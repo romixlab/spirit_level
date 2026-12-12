@@ -114,8 +114,8 @@ lint!(FIX_WITHOUT_TEST, "P0018", "fix-without-test", "commits", "a commit that f
              ("base", Str, "\"main\"", "the branch work merges into; commits in base..HEAD are checked"),
              ("after", Str, "\"\"", "a commit or tag; only commits after it are checked, for history that cannot be rewritten")],
     needs: [Need::Tool("git")], fix: None);
-lint!(COMMIT_TESTED_LINE, "P0019", "commit-tested-line", "commits", "a commit says how it was tested in a Tested: trailer",
-    params: [("trailer", Str, "\"Tested\"", "the trailer key that says how the commit was tested"),
+lint!(COMMIT_TESTED_LINE, "P0019", "commit-tested-line", "commits", "a commit says how it was tested in a Tested: line",
+    params: [("trailer", Str, "\"Tested\"", "the key of the line that says how the commit was tested, in the body or among the trailers"),
              ("base", Str, "\"main\"", "the branch work merges into; commits in base..HEAD are checked"),
              ("after", Str, "\"\"", "a commit or tag; only commits after it are checked, for history that cannot be rewritten")],
     needs: [Need::Tool("git")], fix: None);

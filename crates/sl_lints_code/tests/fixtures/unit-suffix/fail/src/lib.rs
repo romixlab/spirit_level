@@ -9,4 +9,8 @@ pub struct Settings {
     pub poll_interval: u32,
     /// Largest frame
     pub max_frame_size: usize,
+    /// How long the seals take: a plural before the quantity is no count
+    pub seals_latency: u32,
+    /// A class of latency counts nothing
+    pub latency_class: u8,
 }
