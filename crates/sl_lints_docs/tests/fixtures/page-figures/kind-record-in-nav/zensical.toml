@@ -1,0 +1,5 @@
+[project]
+site_name = "fx"
+nav = [
+  { "Reference" = ["CHANGELOG.md", "history.md", "commands.md", "lib/CHANGELOG.md"] },
+]

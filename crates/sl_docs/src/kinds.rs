@@ -1,8 +1,8 @@
 //! What a page's kind comes from.
 //!
-//! Three sources say it, the first that does decides: the page's own front matter (`kind: reference`), the
-//! navigation of the book it stands in (a section named `Reference`), and the path patterns of the `[docs]`
-//! table. A page none of them names is a guide.
+//! Four sources say it, the first that does decides: the page's own front matter (`kind: reference`), the `records`
+//! patterns of the `[docs]` table, the navigation of the book it stands in (a section named `Reference`), and the
+//! table's `reference` patterns. A page none of them names is a guide.
 
 use crate::page::Kind;
 use crate::walk;
@@ -133,28 +133,20 @@ impl<'a> Kinds<'a> {
 
     /// The kind of a Markdown page, before its front matter
     pub fn of(&self, rel: &str) -> PageKind {
-        if self.in_reference_section(rel) {
-            PageKind::new(Kind::Reference, KindFrom::Nav)
-        } else {
-            self.by_path(rel)
-        }
+        self.outside(rel, rel)
     }
 
-    /// The kind of a built page: by its Markdown `source` where one is known, by its own path where that says
-    /// nothing; with a `kind` of the source's front matter that names none
+    /// The kind of a built page: by its Markdown `source` where one is known and by its own path; with a `kind` of
+    /// the source's front matter that names none
     pub fn of_built(
         &self,
         root: &Path,
         rel: &str,
         source: Option<&str>,
     ) -> (PageKind, Option<UnknownKind>) {
+        let outside = self.outside(rel, source.unwrap_or(rel));
         let Some(source) = source else {
-            return (self.by_path(rel), None);
-        };
-        let outside = if self.in_reference_section(source) {
-            PageKind::new(Kind::Reference, KindFrom::Nav)
-        } else {
-            self.by_path(rel)
+            return (outside, None);
         };
         walk::read_page(root, source).map_or((outside, None), |text| {
             page::front_kind(&text, source).resolve(outside)
@@ -169,11 +161,16 @@ impl<'a> Kinds<'a> {
         book.as_ref().err()
     }
 
-    fn by_path(&self, rel: &str) -> PageKind {
-        let any = |globs: &[String]| globs.iter().any(|g| sl_core::glob::matches(g, rel));
-        if any(self.records) {
+    /// The kind of the page at `rel` written in the Markdown file `source`, before its front matter. The records
+    /// come before the navigation: a changelog listed under Reference stays a list of entries.
+    fn outside(&self, rel: &str, source: &str) -> PageKind {
+        let any =
+            |globs: &[String], path: &str| globs.iter().any(|g| sl_core::glob::matches(g, path));
+        if any(self.records, source) || any(self.records, rel) {
             PageKind::new(Kind::Record, KindFrom::Path)
-        } else if any(self.reference) {
+        } else if self.in_reference_section(source) {
+            PageKind::new(Kind::Reference, KindFrom::Nav)
+        } else if any(self.reference, rel) {
             PageKind::new(Kind::Reference, KindFrom::Path)
         } else {
             PageKind::default()
@@ -283,14 +280,14 @@ mod tests {
     }
 
     #[test]
-    fn nav_before_paths_before_default() {
+    fn records_before_nav_before_reference_paths() {
         let r = Root::new("own", &[("zensical.toml", NAV)]);
         let d = docs();
         let k = Kinds::read(&r.0, &d);
         let of = |rel: &str| (k.of(rel).kind, k.of(rel).from);
         assert_eq!(of("docs/a.md"), (Kind::Guide, KindFrom::Default));
         assert_eq!(of("docs/api/b.md"), (Kind::Reference, KindFrom::Nav));
-        assert_eq!(of("docs/CHANGELOG.md"), (Kind::Reference, KindFrom::Nav));
+        assert_eq!(of("docs/CHANGELOG.md"), (Kind::Record, KindFrom::Path));
         assert_eq!(of("docs/lints/x.md"), (Kind::Reference, KindFrom::Path));
         assert_eq!(of("CHANGELOG.md"), (Kind::Record, KindFrom::Path));
         assert_eq!(k.nav_unread("docs/a.md"), None);
@@ -343,6 +340,7 @@ mod tests {
                 ("zensical.toml", NAV),
                 ("docs/a.md", "---\nkind: record\n---\n# A\n"),
                 ("docs/api/b.md", "# B\n"),
+                ("docs/CHANGELOG.md", "# Changelog\n"),
             ],
         );
         let d = docs();
@@ -355,6 +353,10 @@ mod tests {
         assert_eq!(
             of("site/api/b/index.html", Some("docs/api/b.md")).from,
             KindFrom::Nav
+        );
+        assert_eq!(
+            of("site/CHANGELOG/index.html", Some("docs/CHANGELOG.md")),
+            PageKind::new(Kind::Record, KindFrom::Path)
         );
         assert_eq!(of("docs/lints/x.html", None).from, KindFrom::Path);
     }

@@ -118,7 +118,7 @@ spirit_level does not build the site: build it first (`zola build`, `zensical bu
 - A link to the site's own `url` is internal. `page-links` judges Markdown pages only: the links of a built page are the generator's.
 - Each built page's `<html lang>` decides whether it is English, ahead of the `[docs]` language.
 - A built page with no content element, such as a redirect, is no page.
-- A finding points at the built file's line. The `[docs]` `reference` globs match the built path, such as `public/docs/**`. A page of a Zensical site also takes its kind from its Markdown source: the source's front matter, and its place in the navigation. A zola page takes it from the globs alone.
+- A finding points at the built file's line. The `[docs]` `reference` and `records` globs match the built path, such as `public/docs/**`. A page of a Zensical site also takes its kind from its Markdown source: the source's front matter, a match of `records`, and its place in the navigation. A zola page takes it from the globs alone.
 
 The book lints still read the Markdown sources and `zensical.toml`.
 
@@ -153,13 +153,14 @@ A guide is read from front to back: an introduction, a tutorial, a concept page.
 
 A record is a list of entries, each read alone: a changelog, a feature tracker, an agent file. Its shape is its format's, so the lints that assume a page read from its start never judge it, whatever their `pages` parameter: `prose-run-words`, `page-reading-time`, `page-figures`, `paragraph-run-words`, `prose-per-element` and `abbreviation-first-use`. The other lints judge it by their `pages` parameter, where `all` takes records too: its links, its synonyms, its headings when `pages = "all"`.
 
-Three sources say the kind of a page, and the first one that says it decides:
+Four sources say the kind of a page, and the first one that says it decides:
 
 | Order | Source | Says |
 |---|---|---|
 | 1 | The page's front matter | `kind: guide`, `kind: reference` or `kind: record` |
-| 2 | The navigation of the book | Reference, for a page listed under a section named in `reference-sections` |
-| 3 | The path patterns of the `[docs]` table | Record for a match of `records`, then reference for a match of `reference` |
+| 2 | The `records` patterns of the `[docs]` table | Record |
+| 3 | The navigation of the book | Reference, for a page listed under a section named in `reference-sections` |
+| 4 | The `reference` patterns of the `[docs]` table | Reference |
 
 A page that none of them names is a guide. `spl pages --page docs/start.md` prints the kind of one page and the source that said it, and the JSON report holds the source as `kind_from`.
 
@@ -186,9 +187,7 @@ nav = [
 
 A book without a `nav` builds its navigation from the folders, and there the folders are the sections: `docs/reference/gpio.md` is under Reference. `reference-sections` names other sections, such as `["API", "Commands"]`, and replaces the default. An empty list turns the navigation off as a source.
 
-The navigation comes before the path patterns, so a changelog listed under Reference is a reference page. Write `kind: record` in its front matter to keep it a record.
-
-**The path patterns** suit generated pages, which usually sit in a folder of their own: one glob covers them all.
+**The path patterns** suit files with a fixed name and generated pages, which usually sit in a folder of their own: one glob covers them all. The `records` patterns come before the navigation, so a changelog listed under Reference stays a record. Only front matter makes it another kind.
 
 The layout of a page never changes its kind. [page-kind](lints/D0027.md) reports what is missing:
 

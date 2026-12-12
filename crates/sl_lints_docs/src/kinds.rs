@@ -23,11 +23,11 @@ pub(crate) fn run(cx: &Context<'_>, pages: &[Page], kinds: &Kinds<'_>) {
     }
 }
 
-/// One finding for the book's navigation, when a page without a `kind` of its own needed it
+/// One finding for the book's navigation, when a page that is no record and has no `kind` of its own needed it
 fn nav_unread(cx: &Context<'_>, pages: &[Page], kinds: &Kinds<'_>) {
     let mut unsaid = pages
         .iter()
-        .filter(|p| p.kind_from != KindFrom::FrontMatter)
+        .filter(|p| p.kind_from != KindFrom::FrontMatter && p.kind != Kind::Record)
         .filter_map(|p| kinds.nav_unread(&p.rel));
     let Some(why) = unsaid.next() else {
         return;
