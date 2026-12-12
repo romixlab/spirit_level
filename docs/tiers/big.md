@@ -148,8 +148,8 @@ Use it with `extends = "big"` in `spirit_level.toml`.
 | [X0020](../lints/X0020.md) | deny-bans | `deny` | banned crates (OpenSSL, a second runtime) and duplicate versions stay out of a big graph | [deps-strict](sets.md#deps-strict) |
 | [X0021](../lints/X0021.md) | deny-licenses | `deny` | every linked licence is one the project accepts, listed once in deny.toml | [big](big.md) |
 | [X0022](../lints/X0022.md) | deny-sources | `deny` | crates come only from the registries and git hosts deny.toml trusts | [deps-strict](sets.md#deps-strict) |
-| [X0024](../lints/X0024.md) | hakari-generate | `warn` | a workspace-hack builds each shared dependency once; warn, as not every workspace wants one | [deps-strict](sets.md#deps-strict) |
-| [X0025](../lints/X0025.md) | hakari-manage-deps | `warn` | the workspace-hack helps only the members that depend on it; warn, as adding one is each workspace's choice | [deps-strict](sets.md#deps-strict) |
+| [X0024](../lints/X0024.md) | hakari-generate | `warn` | a workspace-hack builds each shared dependency once, as long as it is current; a workspace without one is not checked | [deps-strict](sets.md#deps-strict) |
+| [X0025](../lints/X0025.md) | hakari-manage-deps | `warn` | the workspace-hack helps only the members that depend on it; a workspace without one is not checked | [deps-strict](sets.md#deps-strict) |
 | [X0026](../lints/X0026.md) | machete-unused-deps | `deny` | an unused dependency in a big graph costs every build; false positives are listed in the manifest | [big](big.md) |
 | [X0028](../lints/X0028.md) | semver-checks-breaking | `deny` | a crate the map marks stable changes its API only with the version bump it needs | [contracts-strict](sets.md#contracts-strict) |
 | [X0031](../lints/X0031.md) | taplo-fmt | `deny` | manifests are edited by people and by tools; one TOML formatting keeps their diffs about the change | [big](big.md) |
