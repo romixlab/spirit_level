@@ -178,6 +178,9 @@ pub struct Diagnostic {
     /// limit is a warning)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at_most: Option<Level>,
+    /// The reason of the baseline entry that records it as known; a known finding is reported at warn at most
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub known: Option<String>,
 }
 
 impl Diagnostic {
@@ -198,6 +201,7 @@ impl Diagnostic {
             fix: None,
             allowed: None,
             at_most: None,
+            known: None,
         }
     }
 

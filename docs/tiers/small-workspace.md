@@ -31,6 +31,8 @@ Use it with `extends = "small-workspace"` in `spirit_level.toml`.
 | [C0038](../lints/C0038.md) | cli-no-abbreviations | `warn` | a caller's shorthand for one subcommand can silently point at a different one once a sibling is added | [cli](sets.md#cli) |
 | [C0039](../lints/C0039.md) | command-registry | `warn` | an estimate: past a handful of commands, one central list is the line every new command edits and every parallel branch conflicts on | [cli](sets.md#cli) |
 | [C0040](../lints/C0040.md) | build-script-clock | `warn` | a clock read makes the build unreproducible; a hardcoded .git path breaks in a worktree checkout | [build](sets.md#build) |
+| [C0041](../lints/C0041.md) | baseline-invalid | `deny` | a baseline entry that cannot be read, names no lint or has expired lets a finding fail without saying why | [waivers](sets.md#waivers) |
+| [C0042](../lints/C0042.md) | baseline-unused | `warn` | a baseline entry of a fixed finding would let a new one through unseen | [waivers](sets.md#waivers) |
 | [D0001](../lints/D0001.md) | prose-run-words | `warn` | a long stretch of prose with no heading, figure, table or code block is skimmed, not read | [reading](sets.md#reading) |
 | [D0002](../lints/D0002.md) | page-reading-time | `warn` | a guide longer than one sitting is left half read | [reading](sets.md#reading) |
 | [D0003](../lints/D0003.md) | heading-words | `warn` | headings are scanned to find a section; a sentence is read slowly | [reading](sets.md#reading) |

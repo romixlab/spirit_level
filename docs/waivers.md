@@ -22,4 +22,4 @@ reqwest = "0.12"
 
 A commit is waived by a trailer in its message, `Spirit-Level: allow(lint) reason`: see [Commits and landing](commits.md).
 
-For a whole crate or a set of paths, use an [exception](configuration.md) in `spirit_level.toml` instead.
+For a whole crate or a set of paths, use an [exception](configuration.md) in `spirit_level.toml` instead. For many findings that are wrong and not fixed yet, record them in [the baseline](baseline.md).

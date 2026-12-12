@@ -22,6 +22,10 @@ description = "A big workspace: a crate map with layers checked edge by edge, si
 level = "deny"
 reason = "every waiver allows something, or it goes"
 
+[lints.baseline-unused]
+level = "deny"
+reason = "every baseline entry knows a finding, or it goes"
+
 [lints.package-description]
 level = "deny"
 reason = "the generated crate table and READMEs are made from it"

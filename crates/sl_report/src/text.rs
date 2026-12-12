@@ -62,12 +62,13 @@ impl Default for TextOptions {
     }
 }
 
-/// How a finding counts in the text: denied, warned, a candidate, allowed
+/// How a finding counts in the text: denied, warned, a candidate, known to the baseline, allowed
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
     Deny,
     Warn,
     Candidate,
+    Known,
     Allowed,
 }
 
@@ -75,6 +76,7 @@ impl Kind {
     fn of(d: &Diagnostic) -> Self {
         match (d.allowed.is_some(), d.level, d.confidence) {
             (true, _, _) => Self::Allowed,
+            _ if d.known.is_some() => Self::Known,
             (_, _, Confidence::Candidate) => Self::Candidate,
             (_, Level::Deny, _) => Self::Deny,
             _ => Self::Warn,
@@ -86,6 +88,7 @@ impl Kind {
             Self::Deny => (ERR, "deny"),
             Self::Warn => (WARN, "warn"),
             Self::Candidate => (WARN, "candidate"),
+            Self::Known => (DIM, "known"),
             Self::Allowed => (DIM, "allowed"),
         };
         p.paint(st, w)
@@ -373,6 +376,12 @@ fn count(n: usize, what: &str) -> String {
 fn summary(s: &mut String, r: &Report, o: TextOptions) {
     let p = o.paint;
     let (deny, warn, allowed) = r.counts();
+    let known = r
+        .diagnostics
+        .iter()
+        .filter(|d| d.allowed.is_none() && d.known.is_some())
+        .count();
+    let warn = warn - known;
     let mut parts = Vec::new();
     if deny > 0 {
         parts.push(p.paint(ERR, &format!("{deny} denied")));
@@ -380,6 +389,9 @@ fn summary(s: &mut String, r: &Report, o: TextOptions) {
     if warn > 0 {
         let plural = if warn == 1 { "" } else { "s" };
         parts.push(p.paint(WARN, &format!("{warn} warning{plural}")));
+    }
+    if known > 0 {
+        parts.push(format!("{known} known (baseline)"));
     }
     if allowed > 0 {
         parts.push(format!(

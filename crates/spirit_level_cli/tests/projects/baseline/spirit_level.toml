@@ -1,0 +1,13 @@
+# Untyped time is denied; the baseline knows some of it.
+
+[lints.exact-units-quantity]
+level = "deny"
+reason = "fixture: a quantity has its unit in its type"
+
+[lints.baseline-invalid]
+level = "deny"
+reason = "fixture: every entry reads and holds"
+
+[lints.baseline-unused]
+level = "deny"
+reason = "fixture: every entry knows a finding"

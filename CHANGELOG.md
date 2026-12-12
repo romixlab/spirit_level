@@ -6,6 +6,9 @@
 
 - `page-links`: pages a book takes from third repos are looked up there, by its `book_sources.toml` (DOCS-22).
 - `[docs.book] checkouts`: where the git sources of the book's `book_sources.toml` are checked out (DOCS-22).
+- Baseline `spirit_level.baseline.toml`: known findings report at warn, new ones at their lint's level (ENG-6).
+- `spl baseline write` records findings, `--add` adds new ones with a reason; `spl baseline prune` drops fixed ones (ENG-6).
+- `baseline-invalid` (C0041) and `baseline-unused` (C0042) check the baseline's entries (ENG-6).
 
 ### Changed
 

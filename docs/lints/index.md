@@ -624,6 +624,8 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | [C0012](C0012.md) | [waiver-invalid](C0012.md) | a waiver comment names known lints, gives a reason and has not expired | [waivers](../tiers/sets.md#waivers) | deny | deny | deny | deny | off | off | off | off |
 | [C0013](C0013.md) | [waiver-unused](C0013.md) | every waiver comment allows a finding | [waivers](../tiers/sets.md#waivers) | warn | warn | warn | deny | off | off | off | off |
+| [C0041](C0041.md) | [baseline-invalid](C0041.md) | the baseline file reads, each entry names a known lint and none has expired | [waivers](../tiers/sets.md#waivers) | deny | deny | deny | deny | off | off | off | off |
+| [C0042](C0042.md) | [baseline-unused](C0042.md) | every baseline entry matches a finding | [waivers](../tiers/sets.md#waivers) | warn | warn | warn | deny | off | off | off | off |
 
 ## words
 

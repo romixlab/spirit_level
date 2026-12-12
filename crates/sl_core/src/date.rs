@@ -104,7 +104,7 @@ impl fmt::Display for Version {
 }
 
 /// When an override or a waiver stops holding
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(untagged)]
 pub enum Expiry {
     /// On this date (expired from that day on)
