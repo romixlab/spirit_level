@@ -1,0 +1,19 @@
+[[finding]]
+at = "src/lib.rs:5:16"
+contains = "its doc comment says `in ms`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:7:17"
+contains = "`Fixed<Byte, One, u32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:9:15"
+contains = "`DeviceMillis<u64>` when it counts from boot"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:11:13"
+contains = "its doc comment says `Seconds since`"
+confidence = "estimate"

@@ -1,0 +1,29 @@
+[[finding]]
+at = "src/lib.rs:8:18"
+contains = "keep the `AtomicU32` private, behind methods that load and store `Fixed<Second, Milli, u32>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:9:25"
+contains = "`Option<Fixed<Second, Milli, u32, Range<1, 4294967295>>>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:10:20"
+contains = "`Range<Fixed<Second, Micro, u64>>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:11:18"
+contains = "`(Fixed<Meter, Milli, f32>, Fixed<Meter, Milli, f32>)`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:12:16"
+contains = "as it is never zero"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:15:29"
+contains = "`Result<Fixed<Second, Milli, u32>, ()>`"
+confidence = "estimate"

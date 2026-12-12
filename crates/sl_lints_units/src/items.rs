@@ -1,7 +1,12 @@
 //! Declarations: fields, constants, statics, function parameters and results.
 
+use crate::calls::Calls;
+use crate::docs::doc_unit;
 use crate::evidence::Evidence;
-use crate::names::{Tables, fixed_parts, is_float, is_time, render, with_bounds, words};
+use crate::names::{
+    Tables, alternatives, fixed_parts, is_float, is_time, render, with_bounds, words,
+};
+use crate::wrappers::{Num, camel, replace_words, snake};
 use crate::{BOUNDS, CRATE, Found, PLAIN, QUANTITY};
 use quote::ToTokens;
 use sl_analysis::Context;
@@ -101,24 +106,6 @@ fn element(ty: &syn::Type) -> Option<String> {
     if byte { None } else { numeric(ty) }
 }
 
-/// The text with its first whole-word `word` replaced
-fn replace_first(text: &str, word: &str, with: &str) -> String {
-    let b = text.as_bytes();
-    let w = |j: usize| {
-        b.get(j)
-            .is_some_and(|x| x.is_ascii_alphanumeric() || *x == b'_')
-    };
-    let mut from = 0;
-    while let Some(i) = text[from..].find(word).map(|i| i + from) {
-        let end = i + word.len();
-        if (i == 0 || !w(i - 1)) && !w(end) {
-            return format!("{}{with}{}", &text[..i], &text[end..]);
-        }
-        from = end;
-    }
-    text.to_owned()
-}
-
 /// The name without the matched words (`timeout_ms` to `timeout`, `tx_bytes_per_s` to `tx`), when something is left
 fn without_word(name: &str, word: &str) -> Option<String> {
     let screaming = name.chars().any(|c| c.is_ascii_uppercase());
@@ -163,6 +150,7 @@ pub(crate) struct Items<'a> {
     cx: &'a Context<'a>,
     tables: &'a Tables,
     ev: &'a Evidence,
+    calls: &'a Calls,
     reach: Reach,
     /// The struct, enum, impl or function the walk is in
     owner: Vec<String>,
@@ -179,12 +167,57 @@ struct Decl<'d> {
     attrs: &'d [syn::Attribute],
 }
 
+impl Decl<'_> {
+    /// The name as the tables read it: an enum variant's in `snake_case`
+    fn key(&self) -> String {
+        if self.what == "variant" {
+            snake(self.name)
+        } else {
+            self.name.to_owned()
+        }
+    }
+
+    /// A name the tables gave back, in the declaration's own case
+    fn cased(&self, name: String) -> String {
+        if self.what == "variant" {
+            camel(&name)
+        } else {
+            name
+        }
+    }
+}
+
+/// Where the unit of a plain number comes from
+enum Source {
+    /// A word of its name, `unit` or `word`
+    Name(&'static str),
+    /// Its doc comment: the words that say it, and whether the doc counts from a moment
+    Doc(String, bool),
+    /// The `Duration` constructor that reads it
+    Call(&'static str),
+}
+
+/// The lint, word and type template a plain number gets, and where they come from
+struct Pick {
+    lint: &'static str,
+    word: String,
+    template: String,
+    source: Source,
+}
+
 impl<'a> Items<'a> {
-    pub fn new(cx: &'a Context<'a>, tables: &'a Tables, ev: &'a Evidence, reach: Reach) -> Self {
+    pub fn new(
+        cx: &'a Context<'a>,
+        tables: &'a Tables,
+        ev: &'a Evidence,
+        calls: &'a Calls,
+        reach: Reach,
+    ) -> Self {
         Self {
             cx,
             tables,
             ev,
+            calls,
             reach,
             owner: Vec::new(),
             serde: false,
@@ -212,8 +245,8 @@ impl<'a> Items<'a> {
     }
 
     fn decl(&mut self, d: &Decl<'_>) {
-        if let Some(storage) = numeric(d.ty) {
-            self.plain_number(d, &storage);
+        if let Some(num) = Num::of(d.ty) {
+            self.plain_number(d, &num);
             return;
         }
         self.repeated(d);
@@ -224,7 +257,7 @@ impl<'a> Items<'a> {
 
     /// How a serialized field keeps the name a file or message fixes, when the Rust name changes
     fn serde_note(&self, d: &Decl<'_>) -> String {
-        if d.what == "field" && self.serde {
+        if matches!(d.what, "field" | "variant") && self.serde {
             format!(
                 ", with `#[serde(rename = \"{}\")]` where a file or message fixes the name",
                 d.name
@@ -234,8 +267,8 @@ impl<'a> Items<'a> {
         }
     }
 
-    /// Whether the type holds a unit: an `exact_units` type or a time span type, inside an `Option`, a `Vec`, an
-    /// array, a slice or a reference
+    /// Whether the type holds a unit: an `exact_units` type or a time span type, inside an `Option`, a `Vec`, a
+    /// `Result`, a range, an array, a slice or a reference
     fn unit_type(&self, ty: &syn::Type) -> bool {
         match ty {
             syn::Type::Path(p) if p.qself.is_none() => {
@@ -246,7 +279,9 @@ impl<'a> Items<'a> {
                 let args = type_args(p);
                 let alias = |h: &str| self.tables.unbounded.iter().any(|u| u == h);
                 match head.as_str() {
-                    "Option" | "Vec" => args.first().is_some_and(|t| self.unit_type(t)),
+                    "Option" | "Vec" | "Result" | "Range" | "RangeInclusive" => {
+                        args.first().is_some_and(|t| self.unit_type(t))
+                    }
                     h if UNIT_TYPES.contains(&h) => true,
                     h if self.tables.durations.iter().any(|d| d == h) => true,
                     // an alias takes its storage; `Bytes` alone is the bytes crate's buffer
@@ -274,15 +309,17 @@ impl<'a> Items<'a> {
         if !self.cx.enabled(QUANTITY) || !self.unit_type(d.ty) {
             return;
         }
-        let Some((word, _)) = t.unit(d.name) else {
+        let key = d.key();
+        let Some((word, _)) = t.unit(&key) else {
             return;
         };
-        let Some(rest) = without_word(d.name, &word) else {
+        let Some(rest) = without_word(&key, &word) else {
             return;
         };
         if d.what == "result of" && CONVERSIONS.contains(&rest.to_ascii_lowercase().as_str()) {
             return;
         }
+        let rest = d.cased(rest);
         self.found.push(Found {
             lint: QUANTITY,
             range: range(d.ty),
@@ -302,91 +339,197 @@ impl<'a> Items<'a> {
         });
     }
 
-    /// A plain number: a unit word ends the name, else a word of a position or count, else a quantity word; a
-    /// conversion factor (`MS_FROM_S`) is left to the bodies' lint
-    fn plain_number(&mut self, d: &Decl<'_>, storage: &str) {
-        let t = self.tables;
-        if t.factor(d.name) {
-            return;
+    /// The `Duration` constructor a declaration reaches whole
+    fn call(&self, d: &Decl<'_>) -> Option<&'a crate::calls::Read> {
+        let calls = self.calls;
+        match d.what {
+            "field" => calls.field(self.owner.last()?, d.name),
+            "constant" | "static" => calls.constant(d.name),
+            "parameter" => calls.param(&self.item(d.name)),
+            _ => None,
         }
-        let picked = if let Some((w, ty)) = t.unit(d.name) {
-            (QUANTITY, w, ty, "unit")
-        } else if let Some((w, ty)) = t.plain(d.name) {
-            (PLAIN, w, ty.to_owned(), "word")
-        } else if t.untyped(d.name) {
-            return;
-        } else if let Some((w, ty)) = t.quantity(d.name) {
-            (QUANTITY, w, ty.to_owned(), "word")
+    }
+
+    /// Where a plain number's unit comes from: a unit word ends the name, else the `Duration` constructor it reaches,
+    /// else a word of a position or count, else a quantity word, else its doc comment. A conversion factor
+    /// (`MS_FROM_S`) is left to the bodies' lint
+    fn pick(&self, d: &Decl<'_>) -> Option<Pick> {
+        let t = self.tables;
+        let key = d.key();
+        let named = |lint, (word, template): (String, String), kind| Pick {
+            lint,
+            word,
+            template,
+            source: Source::Name(kind),
+        };
+        if t.factor(&key) {
+            None
+        } else if let Some(u) = t.unit(&key) {
+            Some(named(QUANTITY, u, "unit"))
+        } else if let Some(r) = self.call(d) {
+            Some(Pick {
+                lint: QUANTITY,
+                word: r.unit.to_owned(),
+                template: t.unit_type(r.unit)?.to_owned(),
+                source: Source::Call(r.call),
+            })
+        } else if let Some((w, ty)) = t.plain(&key) {
+            Some(named(PLAIN, (w, ty.to_owned()), "word"))
+        } else if t.untyped(&key) {
+            None
+        } else if let Some((w, ty)) = t.quantity(&key) {
+            Some(named(QUANTITY, (w, ty.to_owned()), "word"))
         } else {
+            let doc = doc_unit(d.attrs, t)?;
+            Some(Pick {
+                lint: QUANTITY,
+                template: t.unit_type(&doc.unit)?.to_owned(),
+                word: doc.unit,
+                source: Source::Doc(doc.phrase, doc.since),
+            })
+        }
+    }
+
+    /// A plain number, alone or in a wrapper, whose name, `Duration` constructor or doc comment gives its unit
+    fn plain_number(&mut self, d: &Decl<'_>, num: &Num) {
+        let t = self.tables;
+        let Some(p) = self.pick(d) else {
             return;
         };
-        let (lint, word, template, kind) = picked;
-        if !self.cx.enabled(lint) {
+        // wrappers and variants are this lint's reach; the plain-number lint keeps to plain numbers in declarations
+        if !self.cx.enabled(p.lint) || (p.lint == PLAIN && (num.wrapped || d.what == "variant")) {
             return;
         }
-        let time = lint == QUANTITY && is_time(&template);
-        let point = if time { t.point(d.name) } else { None };
-        let rename = without_word(d.name, &word)
-            .filter(|_| kind == "unit")
+        let time = p.lint == QUANTITY && is_time(&p.template);
+        let point = match &p.source {
+            _ if !time => None,
+            Source::Name(_) => t.point(&d.key()),
+            Source::Doc(_, since) => since.then(|| "since".to_owned()),
+            Source::Call(_) => None,
+        };
+        let help = self.help(d, num, &p, point.is_some());
+        let holds = match (&point, p.lint) {
+            (_, PLAIN) => "a position or a count",
+            (Some(_), _) => "a point in time",
+            (None, _) => "a quantity",
+        };
+        let because = match &p.source {
+            Source::Name(kind) => {
+                let also = point
+                    .filter(|w| *w != p.word)
+                    .map(|w| format!(", the word `{w}`"))
+                    .unwrap_or_default();
+                format!("the {kind} `{}`{also}", p.word)
+            }
+            Source::Doc(phrase, _) => format!("its doc comment says `{phrase}`"),
+            Source::Call(call) => format!("`Duration::{call}` reads it"),
+        };
+        let inside = if num.wrapped {
+            format!(" inside `{}`", tidy(d.ty))
+        } else {
+            String::new()
+        };
+        self.found.push(Found {
+            lint: p.lint,
+            range: range(d.ty),
+            item: self.item(d.name),
+            message: format!(
+                "{} `{}` holds {holds} in a plain {}{inside} ({because})",
+                d.what, d.name, num.storage
+            ),
+            help,
+            confidence: Confidence::Estimate,
+            // what only a doc comment says is never core: about one in eight of them is wrong
+            capped: p.lint == QUANTITY
+                && (!t.in_core(&p.word) || matches!(p.source, Source::Doc(..))),
+        });
+    }
+
+    /// The types to offer, written as the declaration writes its type: `` `A` or `B` ``
+    fn listed(d: &Decl<'_>, num: &Num, types: &[String]) -> String {
+        let shown = tidy(d.ty);
+        types
+            .iter()
+            .map(|ty| format!("`{}`", num.swapped(&shown, ty)))
+            .collect::<Vec<_>>()
+            .join(" or ")
+    }
+
+    /// What to do: use the types offered, or for an atomic keep it behind methods that take them
+    fn offer(d: &Decl<'_>, num: &Num, types: &[String]) -> String {
+        let list = Self::listed(d, num, types);
+        match num.atomic() {
+            Some(a) => format!("keep the `{a}` private, behind methods that load and store {list}"),
+            None => format!("use {list}"),
+        }
+    }
+
+    /// The help of a plain number: the type its unit takes, its bounds, the new name and the dependency
+    fn help(&self, d: &Decl<'_>, num: &Num, p: &Pick, point: bool) -> String {
+        let storage = num.storage.as_str();
+        let time = p.lint == QUANTITY && is_time(&p.template);
+        let rename = without_word(&d.key(), &p.word)
+            .filter(|_| matches!(p.source, Source::Name("unit")))
             .map(|n| {
                 format!(
-                    "; the unit then lives in the type, and the name drops it: `{n}`{}",
+                    "; the unit then lives in the type, and the name drops it: `{}`{}",
+                    d.cased(n),
                     self.serde_note(d)
                 )
             })
             .unwrap_or_default();
-        let shown = tidy(d.ty);
-        let help = if time && self.reach == Reach::Published {
-            let since = if point.is_some() {
+        let atomic = if num.atomic().is_some() {
+            "; no unit type is atomic"
+        } else {
+            ""
+        };
+        if time && self.reach == Reach::Published {
+            let since = if point {
                 ", counted from the clock's zero"
             } else {
                 ""
             };
-            format!(
-                "use `{}` (`core::time::Duration`){since}: a published crate cannot depend on {CRATE}, which is not on crates.io{rename}",
-                replace_first(&shown, storage, "Duration")
-            )
-        } else if point.is_some() {
-            let (unix, device) = points(&template, storage);
-            format!(
-                "use `{}` from {CRATE}::origins when it counts from the Unix epoch, `{}` when it counts from boot{}{rename}{}",
-                replace_first(&shown, storage, &unix),
-                replace_first(&shown, storage, &device),
-                holes(&template),
+            return format!(
+                "{} (`core::time::Duration`){since}: a published crate cannot depend on {CRATE}, which is not on crates.io{rename}{atomic}",
+                Self::offer(d, num, &["Duration".to_owned()])
+            );
+        }
+        if point {
+            let (unix, device) = points(&p.template, storage);
+            return format!(
+                "{} from {CRATE}::origins when it counts from the Unix epoch, {} when it counts from boot{}{rename}{atomic}{}",
+                Self::offer(d, num, &[unix]),
+                Self::listed(d, num, &[device]),
+                holes(&p.template),
                 self.dep_note(true)
-            )
-        } else {
-            let mut ty = render(&template, storage);
-            let mut bounds = String::new();
-            if let Some(r) = self.ev.range(d.name, d.attrs, storage, t) {
-                ty = with_bounds(&ty, r.range, is_float(storage));
-                bounds = format!(", bounded to {}..={} as {}", r.range.0, r.range.1, r.from);
-            }
-            format!(
-                "use `{}` from {CRATE}{bounds}{}{rename}{}",
-                replace_first(&shown, storage, &ty),
-                holes(&ty),
-                self.dep_note(time)
-            )
-        };
-        let (holds, also) = match (&point, lint) {
-            (_, PLAIN) => ("a position or a count", String::new()),
-            (Some(p), _) if *p != word => ("a point in time", format!(", the word `{p}`")),
-            (Some(_), _) => ("a point in time", String::new()),
-            (None, _) => ("a quantity", String::new()),
-        };
-        self.found.push(Found {
-            lint,
-            range: range(d.ty),
-            item: self.item(d.name),
-            message: format!(
-                "{} `{}` holds {holds} in a plain {storage} (the {kind} `{word}`{also})",
-                d.what, d.name
-            ),
-            help,
-            confidence: Confidence::Estimate,
-            capped: lint == QUANTITY && !t.in_core(&word),
-        });
+            );
+        }
+        let range = self
+            .ev
+            .range(d.name, d.attrs, storage, self.tables)
+            .map(|r| (r.range, r.from))
+            .or_else(|| {
+                num.nonzero_range()
+                    .map(|r| (r, "it is never zero".to_owned()))
+            });
+        let types: Vec<String> = alternatives(&p.template)
+            .map(|tpl| {
+                let ty = render(tpl, storage);
+                match &range {
+                    Some((r, _)) => with_bounds(&ty, *r, is_float(storage)),
+                    None => ty,
+                }
+            })
+            .collect();
+        let bounds = range
+            .map(|(r, from)| format!(", bounded to {}..={} as {from}", r.0, r.1))
+            .unwrap_or_default();
+        format!(
+            "{} from {CRATE}{bounds}{}{rename}{atomic}{}",
+            Self::offer(d, num, &types),
+            types.first().map(|t| holes(t)).unwrap_or_default(),
+            self.dep_note(time)
+        )
     }
 
     /// A value of an `exact_units` type that could carry bounds; or a `Duration`, which the strict lint flags
@@ -491,7 +634,7 @@ fn points(template: &str, storage: &str) -> (String, String) {
 /// What the suggested type leaves to choose
 fn holes(ty: &str) -> String {
     let mut h = Vec::new();
-    let has = |w: &str| replace_first(ty, w, "\u{0}") != ty;
+    let has = |w: &str| replace_words(ty, w, "\u{0}", 1) != ty;
     if has("P") {
         h.push("P is the scale: One, Milli, Micro or a Rational");
     }
@@ -548,6 +691,22 @@ impl<'ast> Visit<'ast> for Items<'_> {
 
     fn visit_item_enum(&mut self, e: &'ast syn::ItemEnum) {
         let outer = std::mem::replace(&mut self.serde, derives_serde(&e.attrs));
+        self.owner.push(e.ident.to_string());
+        for v in &e.variants {
+            // a variant that holds one number is named for it: `Timeout(u64)`
+            if let syn::Fields::Unnamed(f) = &v.fields
+                && let [field] = f.unnamed.iter().collect::<Vec<_>>().as_slice()
+            {
+                let name = v.ident.to_string();
+                self.decl(&Decl {
+                    what: "variant",
+                    name: &name,
+                    ty: &field.ty,
+                    attrs: &v.attrs,
+                });
+            }
+        }
+        self.owner.pop();
         for v in &e.variants {
             self.owner.push(format!("{}::{}", e.ident, v.ident));
             for f in v.fields.iter().filter(|f| f.ident.is_some()) {

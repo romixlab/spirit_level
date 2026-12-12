@@ -384,20 +384,7 @@ impl<'ast> Visit<'ast> for Checks<'_> {
 
 /// A range written in a doc comment: `0..=4095`, `0..100`, `0 to 100`, `-40–125`
 pub(crate) fn doc_range(attrs: &[syn::Attribute]) -> Option<(i128, i128)> {
-    attrs
-        .iter()
-        .filter(|a| a.path().is_ident("doc"))
-        .filter_map(|a| match &a.meta {
-            syn::Meta::NameValue(nv) => match &nv.value {
-                Expr::Lit(l) => match &l.lit {
-                    Lit::Str(s) => Some(s.value()),
-                    _ => None,
-                },
-                _ => None,
-            },
-            _ => None,
-        })
-        .find_map(|text| text_range(&text))
+    crate::docs::doc_lines(attrs).find_map(|text| text_range(&text))
 }
 
 /// The first `A <sep> B` in prose, where a separator is `..=`, `..`, `to`, an en or em dash

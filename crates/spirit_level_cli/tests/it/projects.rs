@@ -560,3 +560,35 @@ fn time_in_a_plain_number_fails_every_size_tier() {
         );
     }
 }
+
+#[test]
+fn time_a_wrapper_variant_or_duration_call_names_fails_every_size_tier() {
+    let p = copy("units_reach", "units_reach");
+    let args = [
+        "check",
+        "--format",
+        "json",
+        "--only",
+        "exact-units-quantity",
+    ];
+    for tier in ["small", "small-workspace", "medium", "big"] {
+        std::fs::write(
+            p.join("spirit_level.toml"),
+            format!("extends = \"{tier}\"\n"),
+        )
+        .expect("write the config");
+        let (code, report, err) = spl(&p, &args);
+        assert_eq!(code, 1, "{tier}: {err}{report}");
+        assert_eq!(
+            levels(&report),
+            [
+                "deny units_reach:src/lib.rs:Event::Timeout",
+                "deny units_reach:src/lib.rs:Link::poll_ms",
+                "deny units_reach:src/lib.rs:Link::wait",
+                "warn units_reach:src/lib.rs:Link::bitrate",
+                "warn units_reach:src/lib.rs:Link::write",
+            ],
+            "{tier}"
+        );
+    }
+}
