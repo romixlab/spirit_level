@@ -9,6 +9,7 @@ pub(crate) struct Tables {
     qualifiers: Vec<String>,
     untyped: Vec<String>,
     points: Vec<String>,
+    core: Vec<String>,
     plain: Vec<(String, String)>,
     pub durations: Vec<String>,
     ranges: Vec<(String, (i128, i128))>,
@@ -31,6 +32,7 @@ impl Tables {
             qualifiers: quantity.list("qualifiers").to_vec(),
             untyped: quantity.list("untyped-units").to_vec(),
             points: quantity.list("points").to_vec(),
+            core: quantity.list("core").to_vec(),
             plain: pairs(plain.list("words")),
             durations: plain.list("durations").to_vec(),
             ranges: pairs(bounds.list("ranges"))
@@ -42,7 +44,7 @@ impl Tables {
     }
 
     /// The words of the name without qualifiers
-    fn core(&self, name: &str) -> Vec<String> {
+    fn unqualified(&self, name: &str) -> Vec<String> {
         words(name)
             .into_iter()
             .filter(|w| !self.qualifiers.contains(w))
@@ -52,7 +54,7 @@ impl Tables {
     /// The word that ends the name, before any qualifiers; a one-letter word only after another word
     /// (`temp_c`, never a bare `c`)
     fn last(&self, name: &str) -> Option<String> {
-        let ws = self.core(name);
+        let ws = self.unqualified(name);
         let last = ws.last()?;
         (last.len() > 1 || ws.len() > 1).then(|| last.clone())
     }
@@ -62,7 +64,7 @@ impl Tables {
     pub fn unit(&self, name: &str) -> Option<(String, String)> {
         let last = self.last(name)?;
         let ty = lookup(&self.units, &last)?;
-        let ws = self.core(name);
+        let ws = self.unqualified(name);
         let n = ws.len();
         if n < 2 || ws[n - 2] != "per" {
             return Some((last, ty.to_owned()));
@@ -78,9 +80,16 @@ impl Tables {
         Some((word, format!("Fixed<Per<{xu}, {yu}>, {scale}, T>")))
     }
 
+    /// Whether a finding on the word keeps the lint's level: the word is in `core`, or `core` holds `*`
+    pub fn in_core(&self, word: &str) -> bool {
+        self.core
+            .iter()
+            .any(|c| c == "*" || c.eq_ignore_ascii_case(word))
+    }
+
     /// Whether the name is a conversion factor between two units, `MS_FROM_S`: no quantity of its own
     pub fn factor(&self, name: &str) -> bool {
-        let ws = self.core(name);
+        let ws = self.unqualified(name);
         let unit =
             |w: &str| lookup(&self.units, w).is_some() || self.untyped.iter().any(|u| u == w);
         ws.len() >= 3
@@ -344,6 +353,7 @@ mod tests {
                 ("qualifiers", &["max"]),
                 ("untyped-units", &["ticks"]),
                 ("points", &["now", "deadline"]),
+                ("core", &["ms", "Latency"]),
             ]),
             &params(&[("words", &[]), ("durations", &[])]),
             &params(&[("ranges", &[]), ("unbounded", &[])]),
@@ -371,6 +381,19 @@ mod tests {
             t.unit("timeout_ms"),
             Some(("ms".to_owned(), "Fixed<Second, Milli, T>".to_owned()))
         );
+    }
+
+    #[test]
+    fn only_core_words_keep_the_level() {
+        let t = tables();
+        assert!(t.in_core("ms"));
+        assert!(t.in_core("latency"));
+        assert!(!t.in_core("bytes"));
+        let all = Tables {
+            core: vec!["*".to_owned()],
+            ..tables()
+        };
+        assert!(all.in_core("bytes"));
     }
 
     #[test]

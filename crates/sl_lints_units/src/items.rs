@@ -278,6 +278,7 @@ impl<'a> Items<'a> {
             ),
             help,
             confidence: Confidence::Estimate,
+            capped: lint == QUANTITY && !t.in_core(&word),
         });
     }
 
@@ -300,6 +301,7 @@ impl<'a> Items<'a> {
                         self.dep_note(false)
                     ),
                     confidence: Confidence::Estimate,
+                    capped: false,
                 });
             }
             return;
@@ -347,6 +349,7 @@ impl<'a> Items<'a> {
                 "use `{bounded}`: the type then refuses a value out of range where it is made, and the range is in the API"
             ),
             confidence: Confidence::Estimate,
+            capped: false,
         });
     }
 }
