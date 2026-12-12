@@ -36,6 +36,12 @@ static A: LintMeta = LintMeta {
             default: "{ KB = \"kilobyte\" }",
             doc: "",
         },
+        ParamSpec {
+            name: "also",
+            kind: ParamKind::StrListAdded,
+            default: "[\"a\"]",
+            doc: "",
+        },
     ],
     needs: &[],
     fix: FixKind::None,
@@ -67,6 +73,8 @@ fn tier(name: &str) -> Option<&'static str> {
             "[lints.crate-lines]\nlevel = \"deny\"\nwarn-above = 64\nreason = \"flash is small\"\n",
         ),
         "ui" => Some("[tier]\ndescription = \"ui\"\n"),
+        "hw" => Some("[lints.crate-lines]\nalso = [\"z\"]\nreason = \"r\"\n"),
+        "more" => Some("[lints.crate-lines]\nlevel = \"warn\"\nalso = [\"b\"]\nreason = \"r\"\n"),
         _ => None,
     }
 }
@@ -111,6 +119,39 @@ fn a_code_names_its_lint() {
     let c = load("extends = \"big\"\n[lints.S0001]\nwarn-above = 100\nreason = \"small repo\"\n\n[[exceptions]]\nlint = \"M0011\"\ncrates = [\"a\"]\nlevel = \"warn\"\nreason = \"r\"\n").unwrap();
     assert_eq!(c.lint("crate-lines").params.int("warn-above"), 100);
     assert_eq!(c.exceptions[0].lint, "readme-per-crate");
+}
+
+#[test]
+fn an_added_list_adds_up_across_tiers_project_and_exceptions() {
+    let c = load("extends = [\"big\", \"more\"]\n[lints.crate-lines]\nalso = [\"c\", \"b\"]\nreason = \"r\"\n\n[[exceptions]]\nlint = \"crate-lines\"\ncrates = [\"x\"]\nalso = [\"d\"]\nreason = \"r\"\n").unwrap();
+    assert_eq!(c.lint("crate-lines").params.list("also"), ["a", "b", "c"]);
+    assert_eq!(
+        c.params_for("crate-lines", "x").list("also"),
+        ["a", "b", "c", "d"]
+    );
+    assert_eq!(
+        c.params_for("crate-lines", "y").list("also"),
+        ["a", "b", "c"]
+    );
+    let wrong = messages(load(
+        "[lints.crate-lines]\nlevel = \"warn\"\nalso = \"c\"\nreason = \"r\"\n",
+    ));
+    assert!(wrong[0].contains("must be a list of strings"), "{wrong:?}");
+}
+
+#[test]
+fn a_tier_may_set_only_the_parameters_of_a_lint_other_tiers_enable() {
+    let alone = load("extends = \"hw\"\n").unwrap();
+    assert_eq!(alone.lint("crate-lines").level, Level::Allow);
+    assert_eq!(alone.lint("crate-lines").origin, None);
+    let both = load("extends = [\"hw\", \"big\"]\n").unwrap();
+    assert_eq!(both.lint("crate-lines").level, Level::Warn);
+    assert_eq!(both.lint("crate-lines").params.list("also"), ["a", "z"]);
+    // the project still needs a level where no tier enables the lint
+    let project = messages(load(
+        "extends = \"hw\"\n[lints.crate-lines]\nalso = [\"c\"]\nreason = \"r\"\n",
+    ));
+    assert!(project[0].contains("sets no level"), "{project:?}");
 }
 
 #[test]

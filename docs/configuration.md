@@ -49,8 +49,8 @@ timeout-secs = 20
 
 - **extends** is a tier name (`spl tiers` lists them), a list (`["small", "embedded"]`, later ones win), or a path to a `.toml` file of the same form, relative to the file that names it.
 - **Every entry needs a `reason`**, in tier files too. An entry without one is an error.
-- **Levels:** `allow` (off), `warn` (reported), `deny` (reported, fails the run). A lint that no extended tier enables needs a `level` when a project first sets it.
-- **Parameters** are the lint's own keys, listed on its page with their type and default. An unknown parameter or a value of the wrong type is an error.
+- **Levels:** `allow` (off), `warn` (reported), `deny` (reported, fails the run). A lint that no extended tier enables needs a `level` when a project first sets it. A shipped tier may set only the parameters of a lint, for when another tier enables it.
+- **Parameters** are the lint's own keys, listed on its page with their type and default. An unknown parameter or a value of the wrong type is an error. A value replaces the one beneath it, except a parameter of type "list of strings, added to the tiers'": its strings add to the defaults and to what the tiers set, and an exception's add to those.
 - **Expiries:** a date (expired from that day on) or a release (expired once the project's version, from `[workspace.package]` or `[package]`, reaches it). An expired override or exception is an error: fix what it allowed and remove it, or renew it with a new reason and expiry.
 - **Exceptions** apply to findings about the listed crates or whose file matches a path pattern (`*` within a segment, `**` across segments). They change the level, parameters, or both. Their parameters apply to the crates they name.
 - **Unknown keys fail.** A typo in a key, a lint id or a tier name stops the run with the file and line, before any lint runs. Map keys another tool owns: [map-file foreign](map.md#a-map-another-tool-owns).

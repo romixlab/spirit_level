@@ -6,10 +6,12 @@
 
 - Map key `test` on a layer: its crates count as test code for every lint that skips test code (GRAPH-7).
 - Fixtures: `to = N` in a `[[finding]]` checks the last line of the finding's primary span (TESTKIT-2).
+- Parameters of type "list of strings, added to the tiers'" add up across tiers, the project and exceptions (CFG-11).
 
 ### Changed
 
 - `dead-pub`: uses in crates of a test layer count only with `count-tests` (GRAPH-7).
+- A shipped tier may set only a lint's parameters, for when another tier enables it (CFG-11).
 
 ### Fixed
 
