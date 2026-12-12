@@ -11,7 +11,7 @@ A library that panics where something can fail takes its caller down: a server, 
 | `unreachable!("handled before load")` | no |
 | `assert!(cond, "message")` | no: an invariant check (see [assert-message](C0031.md), [compound-assert](C0030.md)) |
 
-Binaries (`src/main.rs`, `src/bin/`) and test code are not checked: `tests/`, `benches/`, `examples/`, `#[cfg(test)]` modules and items, and files named like test code (`test-files`, `*_tests.rs` by default). `.lock().unwrap()` is left to [lock-unwrap](T0002.md): a poisoned lock panics on purpose.
+Binaries (`src/main.rs`, `src/bin/`) and test code are not checked: `tests/`, `benches/`, `examples/`, `#[cfg(test)]` modules and items, and files named like test code (`test-files`, `*_tests.rs` by default). Crates of fuzz target bodies (`fuzz-crates`, `*_fuzz` by default) are not checked either: a fuzz target reports a finding by panicking. `.lock().unwrap()` is left to [lock-unwrap](T0002.md): a poisoned lock panics on purpose.
 
 Without types, `.unwrap()` on anything counts, including types where it cannot panic in practice; the parameter `max` sets how many a crate may have before each is reported.
 

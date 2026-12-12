@@ -20,6 +20,7 @@ lint!(PANIC_IN_LIBRARY, "C0005", "panic-in-library", "code", "library code retur
         ("macros", StrList, "[\"panic\", \"todo\", \"unimplemented\"]", "macros that panic"),
         ("bare-macros", StrList, "[\"unreachable\"]", "macros that count only without a message"),
         ("test-files", StrList, "[\"**/*_tests.rs\"]", "files of test code by name, relative to the crate, besides tests/, benches/, examples/ and #[cfg(test)] modules"),
+        ("fuzz-crates", StrList, "[\"*_fuzz\"]", "crates of fuzz target bodies, where a panic is the finding a fuzz target reports"),
         ("max", Int, "0", "panicking calls allowed per crate before each is reported"),
     ],
     needs: [], fix: None);
@@ -219,13 +220,18 @@ impl Analysis for Code {
     }
 }
 
-/// Whether panic-in-library looks at a file: library code that is not test code by name
+/// Whether panic-in-library looks at a file: library code that is not test code by name, outside a crate of fuzz
+/// target bodies
 fn panics_checked(cx: &Context<'_>, pkg: &Package, f: &SourceFile, lib: bool) -> bool {
-    lib && !cx
-        .params_for("panic-in-library", pkg)
+    let params = cx.params_for("panic-in-library", pkg);
+    lib && !params
         .list("test-files")
         .iter()
         .any(|g| sl_core::glob::matches(g, &f.in_package))
+        && !params
+            .list("fuzz-crates")
+            .iter()
+            .any(|g| sl_core::glob::matches(g, &pkg.name))
 }
 
 /// Library code: under src/ of a crate with a library target, not a binary root or src/bin/

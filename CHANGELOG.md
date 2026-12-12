@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `panic-in-library` skips crates of fuzz target bodies (`fuzz-crates`, `*_fuzz` by default) (CODE-10).
+
 ## [0.11.0] - 2026-12-12
 
 ### Added
