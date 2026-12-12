@@ -697,7 +697,7 @@ impl<'a> Resolver<'a> {
             }
         }
         if let Some(lints) = r.table("lints", &mut errs) {
-            self.lints_table(lints, project || !tier, tier, &mut errs);
+            self.lints_table(lints, source, project, &mut errs);
         }
         if let Some(c) = r.table("clippy", &mut errs) {
             self.clippy.read(c, &mut errs);
@@ -798,15 +798,17 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// The `[lints]` table of a file; `tier`: a shipped tier's, which may set only the parameters of a lint it
-    /// leaves to other tiers to enable
+    /// The `[lints]` table of a file from `source`: an override expires in the project's file and shared files; a
+    /// shipped tier may set only the parameters of a lint it leaves to other tiers to enable
     fn lints_table(
         &mut self,
         mut lints: Reader<'_>,
-        expiring: bool,
-        tier: bool,
+        source: &Source,
+        project: bool,
         errs: &mut Vec<ConfigError>,
     ) {
+        let tier = matches!(source, Source::Tier(_));
+        let expiring = project || !tier;
         for key in lints.keys() {
             let Some(meta) = self.meta(&key) else {
                 lints.touch(&key);
