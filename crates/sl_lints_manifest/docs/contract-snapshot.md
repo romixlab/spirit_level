@@ -33,22 +33,30 @@ A WireWeaver API crate, whose snapshots `ww api save` writes:
 ```text
 ww_adc/
   Cargo.toml                      version = "0.3.0"
-  api_snapshots/ww_adc_0_1_0.ron  unchanged since it landed
-  api_snapshots/ww_adc_0_2_0.ron  unchanged since it landed
-  api_snapshots/ww_adc_0_3_0.ron  the snapshot of the current version
+  api_snapshots/ww_adc_0_1_0.ron  unchanged since its release
+  api_snapshots/ww_adc_0_2_0.ron  unchanged since its release
+  api_snapshots/ww_adc_0_3_0.ron  the current version, saved again until it is released
   api_snapshots/index.toml        not a snapshot: the template does not match it
 ```
 
-with, in `spirit_level.toml`:
+Every file of the base that the `snapshot` template matches, in any version, must be unchanged in the working tree. The parameter `base` names the base:
+
+| `base` | The base | A snapshot that may still change |
+|---|---|---|
+| a branch, `main` (default) | the branch work merges into | none the branch has |
+| a tag glob, `v*` or `{crate}-v*` | the newest tag matching it that HEAD contains, by version order | one saved since that release |
+
+A tag base suits a crate whose unreleased version's snapshot is saved again while it changes, as `ww api save` does. A crate with no matching tag is reported as not compared, which never fails a run. `{crate}` in the glob is the package name, for a repository that tags each crate's releases.
+
+Its `spirit_level.toml`, in a repository that tags its releases:
 
 ```toml
 [lints.contract-snapshot]
 version = "package"
 snapshot = "api_snapshots/{crate}_{major}_{minor}_{patch}.ron"
-reason = "WireWeaver API crates: ww api save writes a snapshot per package version"
+base = "v*"
+reason = "WireWeaver API crates: a snapshot is frozen once its release is tagged"
 ```
-
-Every file of the base branch that the `snapshot` template matches, in any version, must be unchanged in the working tree.
 
 ## How to fix
 
@@ -57,3 +65,4 @@ Every file of the base branch that the `snapshot` template matches, in any versi
 - No snapshot: write the schema of the current version to its snapshot (parameter `snapshot`) and commit it. A test that generates the schema from the types and compares it with the file keeps it current.
 - Not in git: commit the snapshot.
 - A snapshot changed against the base (parameter `base`): restore it, bump the version, and write the new schema to the next version's file. Readers tolerate unknown fields, so adding a field is a new version, not an edit.
+- Not compared, no release tag: tag the crate's release, or set `base` to a branch.

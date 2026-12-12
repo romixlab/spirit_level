@@ -1,0 +1,11 @@
+# main holds ww_a 0.2.0, not released: its release tag is ww_a-v0.1.0. `ww api save` refreshes the
+# snapshot of 0.2.0 in place, which a tag base allows; the snapshot of 0.1.0 stays as the tag has it.
+[[commit]]
+message = "release ww_a 0.1.0"
+files = { "crates/ww_a/Cargo.toml" = "[package]\nname = \"ww_a\"\nversion = \"0.1.0\"\nedition = \"2024\"\n" }
+remove = ["crates/ww_a/api_snapshots/ww_a_0_2_0.ron"]
+tag = "ww_a-v0.1.0"
+
+[[commit]]
+message = "ww_a: 0.2.0, snapshot saved again"
+files = { "crates/ww_a/Cargo.toml" = "[package]\nname = \"ww_a\"\nversion = \"0.2.0\"\nedition = \"2024\"\n", "crates/ww_a/api_snapshots/ww_a_0_2_0.ron" = "(version: \"0.2.0\", draft: 2)\n" }

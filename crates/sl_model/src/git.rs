@@ -112,6 +112,28 @@ pub fn git(root: &Path, args: &[&str]) -> Result<String, String> {
     }
 }
 
+/// Whether a base names a set of tags (`v*`, `ww_gpio-v*`) rather than one branch, tag or commit
+pub fn is_tag_glob(base: &str) -> bool {
+    base.contains(['*', '?', '['])
+}
+
+/// The newest tag reachable from HEAD that matches `glob`, newest by version order (`v0.10.0` after `v0.9.1`);
+/// `None` when no tag matches
+pub fn newest_tag(root: &Path, glob: &str) -> Result<Option<String>, String> {
+    let out = git(
+        root,
+        &[
+            "tag",
+            "--list",
+            "--merged",
+            "HEAD",
+            "--sort=-v:refname",
+            glob,
+        ],
+    )?;
+    Ok(out.lines().next().map(str::to_owned))
+}
+
 fn read(root: &Path, base: &str) -> Result<Vec<Commit>, String> {
     git(
         root,
@@ -240,7 +262,16 @@ pub fn added_lines(root: &Path, c: &Commit) -> Result<Vec<(String, String)>, Str
 
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use super::{is_tag_glob, parse};
+
+    #[test]
+    fn a_glob_names_tags_and_a_name_one_ref() {
+        assert!(is_tag_glob("v*"));
+        assert!(is_tag_glob("ww_gpio-v[0-9]*"));
+        assert!(!is_tag_glob("main"));
+        assert!(!is_tag_glob("origin/main"));
+        assert!(!is_tag_glob("v1.2.0"));
+    }
 
     #[test]
     fn trailers_are_the_last_paragraph() {

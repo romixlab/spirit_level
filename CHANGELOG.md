@@ -5,6 +5,7 @@
 ### Added
 
 - `contract-snapshot`: `version = "package"` and snapshot placeholders `{crate}` `{major}` `{minor}` `{patch}`, for WireWeaver crates (MAN-21).
+- `contract-snapshot`: `base` takes a tag glob (`v*`, `{crate}-v*`); the newest matching release tag is the base (MAN-21).
 
 ### Changed
 

@@ -105,7 +105,7 @@ lint!(CONTRACT_SNAPSHOT, "M0030", "contract-snapshot", "workspace", "a contract 
         ("version", Choice["const", "package"], "\"const\"", "where the contract's version is read: the constant `const`, or the package version"),
         ("const", Str, "\"VERSION\"", "the integer constant of the library root that holds the contract's version"),
         ("snapshot", Str, "\"schema/v{version}.json\"", "the snapshot of a version, in the crate's directory; placeholders `{version}` `{major}` `{minor}` `{patch}` `{crate}`"),
-        ("base", Str, "\"main\"", "the branch work merges into; a snapshot it has must not change"),
+        ("base", Str, "\"main\"", "the branch work merges into, or a tag glob (`v*`, `{crate}-v*`) whose newest tag from HEAD is the base; a snapshot it has must not change"),
     ],
     needs: [Need::Map], fix: None);
 lint!(FUZZ_CORPUS_TEST, "M0031", "fuzz-corpus-test", "repo", "every fuzz target has a corpus tracked in git and a test that replays it",

@@ -82,7 +82,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `MAN-18` `toolchain-overrides-pinned` reads justfiles and workflows with non-ASCII text (emoji, Cyrillic, CJK) without panicking.
 - ✅ `MAN-19` `dev-debug-off` (M0037): `[profile.dev]` sets `debug = false` (or `0`/`"none"`), missing counted as cargo's full-debug default; `allow` takes another value with its reason; `--fix` writes it. `profile-defaults` stops demanding `split-debuginfo` once debug is off.
 - ✅ `MAN-20` `duplicate-versions` drops a crate reached only through dev-dependency edges, as cargo-deny's own `multiple-versions-include-dev` (default off) does; `true` in deny.toml's `[bans]` adds it back on both sides.
-- ✅ `MAN-21` `contract-snapshot-wireweaver`: `contract-snapshot` reads the version from the package (`version = "package"`) and fills `{crate}` `{major}` `{minor}` `{patch}` in the snapshot path, for WireWeaver API crates.
+- ✅ `MAN-21` `contract-snapshot-wireweaver`: `contract-snapshot` reads the version from the package (`version = "package"`) and fills `{crate}` `{major}` `{minor}` `{patch}` in the snapshot path, for WireWeaver API crates; `base` takes a tag glob (`v*`, `{crate}-v*`) whose newest tag reachable from HEAD is the base.
 
 ## GRAPH - crate graph and map
 

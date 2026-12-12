@@ -1,0 +1,8 @@
+[[finding]]
+at = "crates/ww_a/api_snapshots/ww_a_0_2_0.ron:1"
+contains = "crates/ww_a/api_snapshots/ww_a_0_2_0.ron changed or was removed since ww_a-v0.2.0"
+
+[[finding]]
+at = "crates/ww_c/Cargo.toml"
+contains = "ww_c not compared: no tag matching `ww_c-v*` is reachable from HEAD"
+confidence = "candidate"

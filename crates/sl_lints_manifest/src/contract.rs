@@ -1,12 +1,15 @@
 //! `contract-snapshot`: a crate the map marks contract exports its version and keeps the schema snapshot of every
-//! version in git, and a snapshot the base branch has never changes.
+//! version in git, and a snapshot the base has never changes.
 //!
 //! The version is an integer constant of the library root (`pub const VERSION: u32 = 2;`) or the package version
-//! (`0.3.0`). The snapshot path is a template in the crate's directory whose placeholders the version fills.
+//! (`0.3.0`). The snapshot path is a template in the crate's directory whose placeholders the version fills. The
+//! base is a branch, or a tag glob whose newest release tag stands for what was published.
+
+use std::collections::BTreeSet;
 
 use sl_analysis::{Context, syntax};
 use sl_core::{Confidence, Diagnostic, Span};
-use sl_model::{Package, TargetKind};
+use sl_model::{Package, TargetKind, git};
 
 const ID: &str = "contract-snapshot";
 
@@ -32,7 +35,7 @@ pub(crate) fn run(cx: &Context<'_>) {
     }
     let Some(map) = cx.map() else { return };
     let p = cx.project;
-    let base = Base::new(cx);
+    let mut reported = BTreeSet::new();
     for pkg in &p.packages {
         if !map.crates.get(&pkg.name).is_some_and(|c| c.contract) {
             continue;
@@ -84,6 +87,9 @@ pub(crate) fn run(cx: &Context<'_>) {
                     .help("commit the snapshot: a snapshot only on one machine checks nothing"),
             );
         }
+        let Some(base) = Base::of(cx, pkg, params.str("base"), &mut reported) else {
+            continue;
+        };
         let tokens = template.tokens(source);
         for old in base.files(cx, pkg) {
             let in_package = old.strip_prefix(&pkg.path("")).unwrap_or(&old);
@@ -292,51 +298,69 @@ fn matches(tokens: &[Token<'_>], path: &str) -> bool {
     }
 }
 
-/// The base branch the snapshots are compared with, when it is a commit here
+/// The commit a crate's snapshots are compared with: a branch, or the newest release tag of a glob
 struct Base {
     name: String,
-    ok: bool,
 }
 
 impl Base {
-    fn new(cx: &Context<'_>) -> Self {
-        let name = cx.params(ID).str("base").to_owned();
+    /// The base of `pkg` from the lint's `base`, where `{crate}` is the package name; `None`, reported, when it
+    /// names nothing here. A branch that names nothing is reported once in `reported`, a glob without a tag once
+    /// per crate; outside git nothing is compared and nothing reported.
+    fn of(
+        cx: &Context<'_>,
+        pkg: &Package,
+        spec: &str,
+        reported: &mut BTreeSet<String>,
+    ) -> Option<Self> {
+        cx.project.tracked().ok()?;
         let root = &cx.project.root;
-        let ok = cx.project.tracked().is_ok()
-            && sl_model::git::git(
-                root,
-                &[
-                    "rev-parse",
-                    "--verify",
-                    "--quiet",
-                    &format!("{name}^{{commit}}"),
-                ],
-            )
-            .is_ok();
-        if cx.project.tracked().is_ok() && !ok {
+        let spec = spec.replace("{crate}", &pkg.name);
+        if git::is_tag_glob(&spec) {
+            if let Ok(Some(name)) = git::newest_tag(root, &spec) {
+                return Some(Self { name });
+            }
             cx.emit(
                 Diagnostic::new(
                     ID,
-                    format!("base:{name}"),
-                    format!("snapshots not compared: the base `{name}` is not a commit here"),
+                    format!("base:{spec}"),
+                    format!(
+                        "{} not compared: no tag matching `{spec}` is reachable from HEAD",
+                        pkg.name
+                    ),
+                )
+                .span(Span::new(pkg.manifest.rel.clone(), 0))
+                .krate(&pkg.name)
+                .confidence(Confidence::Candidate)
+                .help("tag a release of the crate; until then its snapshots may change"),
+            );
+            return None;
+        }
+        let commit = format!("{spec}^{{commit}}");
+        if git::git(root, &["rev-parse", "--verify", "--quiet", &commit]).is_ok() {
+            return Some(Self { name: spec });
+        }
+        if reported.insert(spec.clone()) {
+            cx.emit(
+                Diagnostic::new(
+                    ID,
+                    format!("base:{spec}"),
+                    format!("snapshots not compared: the base `{spec}` is not a commit here"),
                 )
                 .span(Span::new(".git", 0))
                 .confidence(Confidence::Candidate)
                 .help(
-                    "set the lint's `base` to the branch work merges into (`main`, `origin/main`)",
+                    "set the lint's `base` to the branch work merges into (`main`, `origin/main`) or a release tag glob (`v*`)",
                 ),
             );
         }
-        Self { name, ok }
+        None
     }
 
     /// The files the base has in a package's directory, relative to the project root
     fn files(&self, cx: &Context<'_>, pkg: &Package) -> Vec<String> {
-        if !self.ok {
-            return Vec::new();
-        }
         let dir = if pkg.dir.is_empty() { "." } else { &pkg.dir };
-        sl_model::git::git(
+        git::git(
             &cx.project.root,
             &["ls-tree", "-r", "-z", "--name-only", &self.name, "--", dir],
         )
@@ -351,10 +375,7 @@ impl Base {
 
     /// Whether `rel` is in the base and differs from the working tree or is gone from it
     fn changed(&self, cx: &Context<'_>, rel: &str) -> bool {
-        if !self.ok {
-            return false;
-        }
-        let Ok(was) = sl_model::git::git(
+        let Ok(was) = git::git(
             &cx.project.root,
             &["show", &format!("{}:./{rel}", self.name)],
         ) else {

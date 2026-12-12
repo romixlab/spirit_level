@@ -1,0 +1,14 @@
+# ww_a is released as 0.1.0 and 0.2.0; the branch then edits the snapshot of 0.2.0, which only the newest tag
+# holds. ww_c has no release tag, so it is not compared.
+[[commit]]
+message = "release ww_a 0.1.0"
+tag = "ww_a-v0.1.0"
+
+[[commit]]
+message = "release ww_a 0.2.0"
+files = { "crates/ww_a/Cargo.toml" = "[package]\nname = \"ww_a\"\nversion = \"0.2.0\"\nedition = \"2024\"\n", "crates/ww_a/api_snapshots/ww_a_0_2_0.ron" = "(version: \"0.2.0\")\n" }
+tag = "ww_a-v0.2.0"
+
+[[commit]]
+message = "ww_a: a field in 0.2.0"
+files = { "crates/ww_a/api_snapshots/ww_a_0_2_0.ron" = "(version: \"0.2.0\", extra: true)\n" }
