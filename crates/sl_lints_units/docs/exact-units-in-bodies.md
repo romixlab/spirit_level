@@ -7,6 +7,7 @@ A value is unit-named when its name ends in a unit word of [exact-units-quantity
 | Pattern | Example | Why it matters |
 |---|---|---|
 | A unit-named local of a plain number | `let delay_ms = 500;` | the unit lives only in the name |
+| A unit-named closure parameter of a number type | `\|period_ms: u32\| ..` | the closure takes any number |
 | A literal passed to a unit-named parameter | `set_timeout(250)` | the call site shows no unit |
 | A conversion by a literal factor | `elapsed_ms * 1000` | a wrong factor compiles |
 | A cast of a unit-named value | `vbat_mv as u16` | `as` truncates or wraps without a word |
@@ -15,7 +16,11 @@ A value is unit-named when its name ends in a unit word of [exact-units-quantity
 | Arithmetic on the plain number taken out of a typed value | `t.get() * 3` | the result drops its unit |
 | A scale between units in a plain constant | `const MV_PER_LSB: u32 = 805;` | the scale belongs in a type |
 
-The parameter check covers functions of the same crate whose name is unique. The `.get()` check runs only in crates that depend on `exact_units`, since other crates use `get` for other things. Comparisons with `0` pass, as listed in `ignore-literals`.
+A local holds a plain number when the syntax shows it. Its value is a literal, a cast, a length of a `Duration` (`.as_millis()`), `.len()`, `.parse::<u32>()`, a number type's own function or constant (`u32::from_le_bytes`, `u64::MAX`), or `.get()` in a crate that uses `exact_units`. Arithmetic on such a value, a number method such as `.min()` or `.saturating_sub()`, and a parameter or local already known to be plain count as well. A local of any other value is skipped, since a syn lint cannot see its type.
+
+A factor matches by value, so `1e3`, `1_000` and `1000.0` are one factor. Rounding to a number of places, `(x * 1e3).round() / 1e3`, is no conversion and is not reported.
+
+The parameter check covers functions of the same crate whose name is unique. The `.get()` check runs only in crates that depend on `exact_units`, since other crates use `get` for other things. Comparisons with `0` and `0.0` pass, as listed in `ignore-literals`.
 
 ## How to fix
 

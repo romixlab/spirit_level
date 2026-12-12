@@ -1,14 +1,19 @@
-//! Function bodies: unit-named locals, literals passed to unit-named parameters, conversions by hand.
+//! Function bodies: unit-named locals and closure parameters, literals passed to unit-named parameters,
+//! conversions by hand.
 
 use crate::evidence::name_of;
 use crate::items::{numeric, tidy};
 use crate::names::{Tables, render};
+use crate::plain::{Plain, Scope, primitive, same, value};
 use crate::{BODIES, CRATE, Found};
-use sl_analysis::syntax::range;
+use sl_analysis::syntax::{Range, range};
 use sl_core::{Confidence, Params};
 use std::collections::BTreeMap;
 use syn::visit::Visit;
 use syn::{BinOp, Expr, Lit};
+
+/// Methods that round a float: `(x * 1e3).round() / 1e3` rounds to three places, it converts nothing
+const ROUNDING: &[&str] = &["round", "floor", "ceil", "trunc", "round_ties_even"];
 
 /// A parameter's unit word and the type that holds it
 type Param = Option<(String, String)>;
@@ -65,12 +70,16 @@ pub(crate) fn signatures<'a>(
 pub(crate) struct Bodies<'a> {
     tables: &'a Tables,
     fns: &'a BTreeMap<String, Vec<Param>>,
-    factors: Vec<String>,
+    factors: Vec<f64>,
     escapes: &'a [String],
-    ignore: Vec<String>,
+    ignore: Vec<f64>,
     /// Whether the crate uses `exact_units`, so a bare `.get()` is likely its way out of a typed value
     has_dep: bool,
     owner: Vec<String>,
+    /// The plain numbers the body has shown so far
+    scope: Scope<'a>,
+    /// Products and quotients inside a rounding, no conversion
+    rounding: Vec<Range>,
     pub found: Vec<Found>,
 }
 
@@ -89,19 +98,6 @@ fn literal(e: &Expr) -> Option<String> {
     }
 }
 
-/// The literal's type when it says one (`500u32`), else the default integer or float
-fn literal_storage(e: &Expr) -> &'static str {
-    match e {
-        Expr::Lit(l) => match &l.lit {
-            Lit::Float(_) => "f64",
-            _ => "i32",
-        },
-        Expr::Unary(u) => literal_storage(&u.expr),
-        Expr::Paren(p) => literal_storage(&p.expr),
-        _ => "i32",
-    }
-}
-
 impl<'a> Bodies<'a> {
     pub fn new(
         tables: &'a Tables,
@@ -109,15 +105,24 @@ impl<'a> Bodies<'a> {
         params: &'a Params,
         has_dep: bool,
     ) -> Self {
-        let plain = |k: &str| params.list(k).iter().map(|f| f.replace('_', "")).collect();
+        let numbers = |k: &str| {
+            params
+                .list(k)
+                .iter()
+                .filter_map(|f| f.replace('_', "").parse().ok())
+                .collect()
+        };
+        let escapes = params.list("escapes");
         Self {
             tables,
             fns,
-            factors: plain("factors"),
-            escapes: params.list("escapes"),
-            ignore: plain("ignore-literals"),
+            factors: numbers("factors"),
+            escapes,
+            ignore: numbers("ignore-literals"),
             has_dep,
             owner: Vec::new(),
+            scope: Scope::new(escapes, has_dep),
+            rounding: Vec::new(),
             found: Vec::new(),
         }
     }
@@ -143,7 +148,8 @@ impl<'a> Bodies<'a> {
             let lit = literal(f).map(|l| l.replace('_', ""));
             if let (Some(lit), Some((name, word))) = (&lit, self.unit_of(v)) {
                 let (item, at) = (self.item(&format!("{name}{op}{lit}")), range(b));
-                if self.factors.contains(lit) && (op == "×" || op == "÷") {
+                let factor = value(f).is_some_and(|x| self.factors.iter().any(|f| same(*f, x)));
+                if factor && (op == "×" || op == "÷") {
                     self.push(at, item,
                         format!("`{name}` (in `{word}`) is converted by hand, {op} {lit}"),
                         "hold it as a Fixed and convert with `.to::<Prefix, Storage>()`: exact or refused, the factor worked out by the compiler".to_owned());
@@ -179,7 +185,7 @@ impl<'a> Bodies<'a> {
             let (Some(lit), Some((name, word))) = (literal(f), self.unit_of(v)) else {
                 continue;
             };
-            if self.ignore.contains(&lit.replace('_', "")) {
+            if value(f).is_some_and(|x| self.ignore.iter().any(|i| same(*i, x))) {
                 return;
             }
             self.push(range(b), self.item(&format!("{name}~{lit}")),
@@ -208,13 +214,7 @@ impl<'a> Bodies<'a> {
             "make the scale part of a type: a reading in `Fixed<Volt, Rational<805, 1000>, u16>` is in mV by its type, and its conversions are exact".to_owned());
     }
 
-    fn push(
-        &mut self,
-        at: sl_analysis::syntax::Range,
-        item: String,
-        message: String,
-        help: String,
-    ) {
+    fn push(&mut self, at: Range, item: String, message: String, help: String) {
         self.found.push(Found {
             lint: BODIES,
             range: at,
@@ -248,14 +248,26 @@ impl<'a> Bodies<'a> {
 impl<'ast> Visit<'ast> for Bodies<'_> {
     fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
         self.owner.push(f.sig.ident.to_string());
+        let outer = self.scope.enter();
+        self.scope.params(&f.sig);
         syn::visit::visit_item_fn(self, f);
+        self.scope.leave(outer);
         self.owner.pop();
     }
 
     fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
         self.owner.push(f.sig.ident.to_string());
+        let outer = self.scope.enter();
+        self.scope.params(&f.sig);
         syn::visit::visit_impl_item_fn(self, f);
+        self.scope.leave(outer);
         self.owner.pop();
+    }
+
+    fn visit_block(&mut self, b: &'ast syn::Block) {
+        let outer = self.scope.snapshot();
+        syn::visit::visit_block(self, b);
+        self.scope.leave(outer);
     }
 
     fn visit_local(&mut self, l: &'ast syn::Local) {
@@ -263,30 +275,63 @@ impl<'ast> Visit<'ast> for Bodies<'_> {
             syn::Pat::Type(t) => (&*t.pat, Some(&*t.ty)),
             p => (p, None),
         };
-        if let syn::Pat::Ident(p) = pat
-            && !self.owner.is_empty()
+        // the value is visited first: `let x_ms = x_ms as u64` reads the outer `x_ms`
+        syn::visit::visit_local(self, l);
+        let syn::Pat::Ident(p) = pat else {
+            return;
+        };
+        let name = p.ident.to_string();
+        let init = l.init.as_ref().map(|i| &*i.expr);
+        let (storage, plain) = match (ty, init) {
+            (Some(t), _) => (numeric(t), primitive(t).map(|s| Plain(Some(s)))),
+            (None, Some(e)) => {
+                let plain = self.scope.plain(e);
+                (plain.as_ref().map(|p| p.storage().to_owned()), plain)
+            }
+            (None, None) => (None, None),
+        };
+        if !self.owner.is_empty()
+            && let (Some(storage), Some((word, tpl))) = (storage, self.tables.unit(&name))
         {
-            let name = p.ident.to_string();
-            let init = l.init.as_ref().map(|i| &*i.expr);
-            let storage = match (ty, init) {
-                (Some(t), _) => numeric(t),
-                (None, Some(e)) => literal(e).map(|_| literal_storage(e).to_owned()),
-                (None, None) => None,
+            let ty = render(&tpl, &storage);
+            let shown = ty_or(ty, l);
+            let held = plain.as_ref().map_or(storage.as_str(), Plain::shown);
+            self.push(
+                range(&p.ident),
+                self.item(&name),
+                format!("local `{name}` holds a quantity in a plain {held} (the unit `{word}`)"),
+                format!("make it `{shown}` from {CRATE}, so what it meets is checked"),
+            );
+        }
+        self.scope.bind(&name, plain);
+    }
+
+    fn visit_expr_closure(&mut self, c: &'ast syn::ExprClosure) {
+        let outer = self.scope.snapshot();
+        for input in &c.inputs {
+            let syn::Pat::Type(t) = input else {
+                continue;
             };
-            if let (Some(storage), Some((word, tpl))) = (storage, self.tables.unit(&name)) {
-                let ty = render(&tpl, &storage);
-                let shown = ty_or(ty.clone(), l);
+            let syn::Pat::Ident(p) = &*t.pat else {
+                continue;
+            };
+            let name = p.ident.to_string();
+            if let Some(storage) = numeric(&t.ty)
+                && let Some((word, tpl)) = self.tables.unit(&name)
+            {
+                let ty = tidy(&t.ty).replacen(&storage, &render(&tpl, &storage), 1);
                 self.push(
                     range(&p.ident),
-                    self.item(&name),
-                    format!(
-                        "local `{name}` holds a quantity in a plain {storage} (the unit `{word}`)"
-                    ),
-                    format!("make it `{shown}` from {CRATE}, so what it meets is checked"),
+                    self.item(&format!("|{name}|")),
+                    format!("closure parameter `{name}` holds a quantity in a plain {storage} (the unit `{word}`)"),
+                    format!("make it `{ty}` from {CRATE}, so what the closure is given is checked"),
                 );
             }
+            self.scope
+                .bind(&name, primitive(&t.ty).map(|s| Plain(Some(s))));
         }
-        syn::visit::visit_local(self, l);
+        syn::visit::visit_expr_closure(self, c);
+        self.scope.leave(outer);
     }
 
     fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
@@ -304,7 +349,8 @@ impl<'ast> Visit<'ast> for Bodies<'_> {
     }
 
     fn visit_expr_binary(&mut self, b: &'ast syn::ExprBinary) {
-        if !self.owner.is_empty() {
+        self.rounding.extend(rounded(b));
+        if !self.owner.is_empty() && !self.rounding.contains(&range(b)) {
             match b.op {
                 BinOp::Mul(_) | BinOp::MulAssign(_) => self.arithmetic(b, "×"),
                 BinOp::Div(_) | BinOp::DivAssign(_) => self.arithmetic(b, "÷"),
@@ -373,4 +419,38 @@ fn ty_or(suggested: String, l: &syn::Local) -> String {
         }
         _ => suggested,
     }
+}
+
+/// The expression inside parentheses
+fn peel(e: &Expr) -> &Expr {
+    match e {
+        Expr::Paren(p) => peel(&p.expr),
+        Expr::Group(g) => peel(&g.expr),
+        e => e,
+    }
+}
+
+/// `(x * 1e3).round() / 1e3`: the product inside a rounding to a number of places, which converts nothing
+fn rounded(b: &syn::ExprBinary) -> Option<Range> {
+    let rounds = |name: &syn::Ident| ROUNDING.iter().any(|r| name == r);
+    let outer = value(&b.right)?;
+    let inner = match peel(&b.left) {
+        Expr::MethodCall(m) if m.args.is_empty() && rounds(&m.method) => peel(&m.receiver),
+        Expr::Call(c) if c.args.len() == 1 => match &*c.func {
+            Expr::Path(p) if p.path.segments.last().is_some_and(|s| rounds(&s.ident)) => {
+                peel(&c.args[0])
+            }
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let Expr::Binary(i) = inner else {
+        return None;
+    };
+    let (factor, inverse) = match (&b.op, &i.op) {
+        (BinOp::Div(_), BinOp::Mul(_)) => (value(&i.right).or_else(|| value(&i.left)), true),
+        (BinOp::Mul(_), BinOp::Div(_)) => (value(&i.right), true),
+        _ => (None, false),
+    };
+    (inverse && factor.is_some_and(|f| same(f, outer))).then(|| range(i))
 }

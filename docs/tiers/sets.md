@@ -531,7 +531,7 @@ Units everywhere: indices, counts, sequence numbers and time spans in exact_unit
 
 ### units-paranoid { #units-paranoid }
 
-Units inside function bodies: locals, literal arguments, casts, float maths, bare comparisons, raw arithmetic, scale constants and conversions by hand.
+Units inside function bodies: locals, closure parameters, literal arguments, casts, float maths, bare comparisons, raw arithmetic, scale constants and conversions by hand.
 
 Extends [units-strict](#units-strict).
 

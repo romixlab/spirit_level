@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `exact-units-in-bodies` reports unit-named locals of casts, `Duration` lengths and other plain values (CODE-16).
+- `exact-units-in-bodies` reports unit-named closure parameters of a number type (CODE-16).
+- `exact-units-in-bodies` factors `1e-3` and `1e-6`; factors and ignored literals match by value (CODE-16).
+
+### Fixed
+
+- `exact-units-in-bodies` no longer reports rounding to places, `(x * 1e3).round() / 1e3`, as a conversion (CODE-16).
+
 ## [0.14.0] - 2026-12-12
 
 ### Added

@@ -2,7 +2,7 @@
 extends = "units-strict"
 
 [tier]
-description = "Units inside function bodies: locals, literal arguments, casts, float maths, bare comparisons, raw arithmetic, scale constants and conversions by hand"
+description = "Units inside function bodies: locals, closure parameters, literal arguments, casts, float maths, bare comparisons, raw arithmetic, scale constants and conversions by hand"
 
 [lints.exact-units-in-bodies]
 level = "warn"
