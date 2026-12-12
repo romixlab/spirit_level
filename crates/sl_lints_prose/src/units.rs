@@ -1,7 +1,7 @@
 //! The prose of a project: the lines of its Markdown files and the comments of its Rust sources, masked so that
 //! code and quoted text never match.
 
-use crate::text::{blank_html, mask, mask_keep_links, prose_source};
+use crate::text::{blank_code, blank_html, mask, mask_keep_links, prose_source};
 use sl_analysis::Context;
 use sl_analysis::comments::{CommentKind, comments};
 use sl_core::Params;
@@ -74,8 +74,11 @@ fn doc_lines_with(
             continue;
         };
         let source = prose_source(&text);
-        let blanked = words_only.then(|| blank_html(&source));
-        let read = blanked.as_ref().unwrap_or(&source);
+        let read = if words_only {
+            blank_code(&blank_html(&source))
+        } else {
+            blank_code(&source)
+        };
         for (line, (raw, read)) in (1..).zip(source.lines().zip(read.lines())) {
             out.push(Line {
                 file: f.clone(),
@@ -107,6 +110,8 @@ fn comment_lines_with(cx: &Context<'_>, mask_line: impl Fn(&str) -> String) -> V
     for pkg in &cx.project.packages {
         for src in cx.project.sources(pkg) {
             let mut fence = false;
+            // lines that read as one text: adjacent, of one kind, with no code before the later ones
+            let mut block = out.len();
             let raw: Vec<&str> = src.text.lines().collect();
             for c in comments(&src.text) {
                 for (i, l) in c.text.lines().enumerate() {
@@ -119,10 +124,19 @@ fn comment_lines_with(cx: &Context<'_>, mask_line: impl Fn(&str) -> String) -> V
                     }
                     let n = c.line + i as u32;
                     let raw = raw.get(n as usize - 1).copied().unwrap_or("");
+                    let goes_on = out.last().is_some_and(|p: &Line| {
+                        p.line + 1 == n
+                            && p.from == From::Comment(c.kind)
+                            && !(c.trailing && i == 0)
+                    });
+                    if !goes_on {
+                        mask_block(&mut out[block..], &mask_line);
+                        block = out.len();
+                    }
                     out.push(Line {
                         file: src.rel.clone(),
                         line: n,
-                        text: mask_line(l),
+                        text: l.to_owned(),
                         from: From::Comment(c.kind),
                         krate: Some(pkg.name.clone()),
                         base: raw.find(l).unwrap_or(0),
@@ -133,9 +147,19 @@ fn comment_lines_with(cx: &Context<'_>, mask_line: impl Fn(&str) -> String) -> V
                     fence = false;
                 }
             }
+            mask_block(&mut out[block..], &mask_line);
         }
     }
     out
+}
+
+/// Masks the lines of one text: code spans across its line ends first, then each line
+fn mask_block(lines: &mut [Line], mask_line: impl Fn(&str) -> String) {
+    let text: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
+    let read = blank_code(&text.join("\n"));
+    for (l, read) in lines.iter_mut().zip(read.split('\n')) {
+        l.text = mask_line(read);
+    }
 }
 
 /// The lines a text lint checks: the documents its parameters select, and comments when its `comments`

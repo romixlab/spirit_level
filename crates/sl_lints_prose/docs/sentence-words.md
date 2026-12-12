@@ -8,6 +8,8 @@ A dot ends no sentence after an abbreviation such as `e.g.` or an initial such a
 
 A fence closes only on a run of at least as many backticks or tildes as opened it, as `CommonMark` has it: a longer fence holding a shorter one is no prose, start to end.
 
+Inline code is no text, a code span that goes on over a line end included.
+
 HTML tags, their attributes and comments are no words: only the text between tags counts. A snippet include (`--8<-- "file"`) is no text.
 
 ## How to fix
