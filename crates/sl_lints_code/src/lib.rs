@@ -10,6 +10,7 @@ use sl_analysis::syntax::{Range, range, without_tests};
 use sl_analysis::{Analysis, Context, lint};
 use sl_core::{Confidence, Diagnostic, LintMeta, Span};
 use sl_model::{FileKind, Package, SourceFile};
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
 
 lint!(TODO_MACROS, "C0008", "todo-macros", "code", "no todo!() or unimplemented!() outside tests",
@@ -253,7 +254,7 @@ impl Allows {
             return;
         };
         if list.path.is_ident("cfg_attr") {
-            type Metas = syn::punctuated::Punctuated<syn::Meta, syn::Token![,]>;
+            type Metas = Punctuated<syn::Meta, syn::Token![,]>;
             if let Ok(inner) = list.parse_args_with(Metas::parse_terminated) {
                 // the first is the predicate (`not(test)`), the rest are the attributes it applies
                 for m in inner.iter().skip(1) {
@@ -314,6 +315,37 @@ fn mac_name(m: &syn::Macro) -> String {
         .unwrap_or_default()
 }
 
+/// Whether a macro call writes a build script's line to cargo: `println!("cargo:KEY=..")` or `cargo::KEY=..`, on the
+/// standard output cargo reads
+fn cargo_directive(name: &str, m: &syn::Macro) -> bool {
+    if !matches!(name, "println" | "print") {
+        return false;
+    }
+    let args = m.parse_body_with(Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated);
+    let Ok(args) = args else {
+        return false;
+    };
+    let Some(syn::Expr::Lit(syn::ExprLit {
+        lit: syn::Lit::Str(text),
+        ..
+    })) = args.first()
+    else {
+        return false;
+    };
+    let text = text.value();
+    let Some(rest) = text
+        .strip_prefix("cargo::")
+        .or_else(|| text.strip_prefix("cargo:"))
+    else {
+        return false;
+    };
+    // `cargo: not found` is a message, `cargo:{line}` and `cargo:rustc-cfg=x` are the protocol
+    rest.starts_with('{')
+        || rest
+            .split_once('=')
+            .is_some_and(|(key, _)| !key.is_empty() && !key.contains(char::is_whitespace))
+}
+
 impl<'ast> Visit<'ast> for Calls<'_> {
     fn visit_macro(&mut self, m: &'ast syn::Macro) {
         let name = mac_name(m);
@@ -345,6 +377,7 @@ impl<'ast> Visit<'ast> for Calls<'_> {
                 .params("print-in-library")
                 .list("macros")
                 .contains(&name)
+            && !cargo_directive(&name, m)
         {
             self.found.push(("print-in-library", line, format!("{name}! in library code"), "return the text or log it through `log`/`tracing`; printing is the binary's choice".into(), Confidence::Certain));
         }

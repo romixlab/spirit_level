@@ -11,6 +11,7 @@
 - `nested-locks` counts no `RefCell` borrow and no `with` of a `thread_local!` static as a lock (STATE-2).
 - Commit lints leave out the commits `base`'s upstream or `origin/<base>` has, when the local base is behind (ENG-10).
 - `commit-tested-line` accepts a `Tested:` line anywhere in the body, not only among the trailers (PROSE-4).
+- `print-in-library` skips a `println!` of a build script's directive (`cargo:KEY=..`, `cargo::KEY=..`) (CODE-1).
 
 ## [0.11.0] - 2026-12-12
 
