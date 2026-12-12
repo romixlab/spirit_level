@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-13
+
 ### Changed
 
 - spirit_level types its own quantities with exact_units; the baseline is gone and `rust-version` is 1.99.
