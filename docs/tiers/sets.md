@@ -523,11 +523,12 @@ Deterministic results: libm floats, fixed-seed hashing, exact float literals and
 
 ### units-strict { #units-strict }
 
-Units everywhere: indices, counts, sequence numbers and time spans in exact_units types, besides the quantities every tier checks.
+Units everywhere: indices, counts, sequence numbers and time spans in exact_units types, and numbers printed or parsed beside a unit, besides the quantities every tier checks.
 
 | Code | Lint | Level |
 |---|---|---|
 | [C0034](../lints/C0034.md) | exact-units-plain-number | `warn` |
+| [C0043](../lints/C0043.md) | unit-in-text | `warn` |
 
 ### units-paranoid { #units-paranoid }
 

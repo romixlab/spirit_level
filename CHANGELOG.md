@@ -10,6 +10,7 @@
 - `exact-units-in-bodies` reports unit-named locals of casts, `Duration` lengths and other plain values (CODE-16).
 - `exact-units-in-bodies` reports unit-named closure parameters of a number type (CODE-16).
 - `exact-units-in-bodies` factors `1e-3` and `1e-6`; factors and ignored literals match by value (CODE-16).
+- `unit-in-text` (C0043): a number printed or parsed beside a unit, in the set `units-strict` at warn (CODE-18).
 
 ### Fixed
 

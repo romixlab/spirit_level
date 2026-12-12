@@ -1,0 +1,34 @@
+[[finding]]
+at = "src/lib.rs:11:19"
+contains = "`elapsed` is printed as a plain number before `ms`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:11:19"
+contains = "`self.size/1024` is printed as a plain number before `KiB`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:16:13"
+contains = "core::time::Duration"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:20:13"
+contains = "`volts` is printed"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:24:29"
+contains = "before `MHz`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:28:28"
+contains = "`parse_timeout` parses a number beside the unit `ms` by hand"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:36:9"
+contains = "the units `s`, `ms` by hand"
+confidence = "estimate"

@@ -1,6 +1,6 @@
 [package]
 name = "sl_lints_units"
-description = "spirit_level lints that move plain numbers into exact_units types: quantities, positions and counts, bounds, and quantities inside function bodies"
+description = "spirit_level lints that move plain numbers into exact_units types: quantities, positions and counts, bounds, quantities inside function bodies, and numbers printed or parsed beside a unit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,7 @@ homepage.workspace = true
 publish = false
 
 [dependencies]
+proc-macro2.workspace = true
 quote.workspace = true
 sl_analysis.workspace = true
 sl_core.workspace = true

@@ -118,6 +118,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CODE-19` `exact-units-quantity` reach: numbers in wrappers and variants, units from `Duration::from_*` calls and from doc comments (at warn), more quantity and unit words.
 - ✅ `CODE-13` `cls-3`: a `service` module holds no call that panics in release, `assert!` included; `panic-in-library` checks library code in every tier, firmware too.
 - ✅ `CODE-16` `exact-units-in-bodies` takes locals whose value the syntax shows plain, typed closure parameters, factors by value (`1e-3`, `1e-6`); rounding to places is no conversion.
+- ✅ `CODE-18` `unit-in-text`: a number printed beside a unit in a format string, or parsed beside one by hand, in `units-strict`.
 - ✅ `CODE-6` `command-registry`: a CLI past a size parameter registers commands per module, not in one central Subcommand enum (estimate).
 - ✅ `CODE-5` `build-script-clock`: build.rs reads no clock and finds git through the real git dir, so worktree builds stay clean.
 - ✅ `CODE-9` CLI lints (`sl_lints_cli`): spl builds each CLI and checks its help, examples, completion, colour, version line and exit codes; the map key `cli` and the `[cli]` table.
