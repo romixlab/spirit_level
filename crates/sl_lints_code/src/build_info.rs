@@ -60,7 +60,7 @@ pub(crate) fn run(cx: &Context<'_>, pkg: &Package) {
     let set_by_build = build_script_vars(cx, pkg);
     let names = cx.params_for(ID, pkg).list("names").to_vec();
     for f in p.sources(pkg) {
-        if !crate::is_library_file(pkg, f) || p.is_test_file(pkg, f) {
+        if !crate::is_library_file(pkg, f) || cx.is_test_file(pkg, f) {
             continue;
         }
         let Ok(ast) = f.ast() else { continue };

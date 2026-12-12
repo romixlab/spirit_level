@@ -9,7 +9,7 @@ This lint closes the gap for workspace libraries: it reports public items that n
 - Every library crate of the workspace that some other member depends on (or that its own package's binary uses). A library nothing in the workspace builds on is skipped: it is an API for outside users, or dead as a whole.
 - Its public items: `pub` items of modules reachable from the root through `pub mod`, `pub use` and globs, items re-exported by name, and exported `macro_rules!`.
 - An item is used when its name appears as an identifier in another crate's code, macro bodies included, or in the public face (signature, fields, variants, methods) of a used item of its crate. A type that only appears as the return type of a used function counts as used.
-- Test code of other crates counts only with `count-tests = true`.
+- Test code of other crates counts only with `count-tests = true`. Every crate of a layer with `test = true` in the [crate map](../map.md#test-layers) is test code: its uses count only then, and its own public items are not checked.
 - Published crates (`publish` not `false`) are skipped unless `skip-published = false`; list other crates whose API is meant for outside users in `skip`.
 
 ## Why candidates

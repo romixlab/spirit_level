@@ -11,7 +11,7 @@ The lint looks at struct and enum fields, constants, statics, function parameter
 - The name ends in a unit word from `units` (`timeout_ms`, `vbat_mv`, `latency_ms_max`, where `max` is a qualifier). The message names the type that holds that unit.
 - The name holds a quantity word from `words` (`timeout`, `voltage`, `gain`) but no unit. The message names the type, with the scale `P` left for you to choose.
 
-A name that ends in a unit with no type in the table, such as `frame_size_px`, passes. Trait implementations are skipped, because the trait owns their signatures; so are `extern` functions and FFI declarations. The lint reads names only, so each finding is an estimate.
+A name that ends in a unit with no type in the table, such as `frame_size_px`, passes. Trait implementations are skipped, because the trait owns their signatures; so are `extern` functions and FFI declarations. Test code is not checked, nor every crate of a test layer (`test = true` in the [crate map](../map.md#test-layers)). The lint reads names only, so each finding is an estimate.
 
 ```rust
 pub struct Config {

@@ -92,6 +92,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `GRAPH-6` `nested-workspaces`: the map key `workspace` puts a crate in a nested workspace; map-complete and the map lints read every workspace the map names.
 - ✅ `GRAPH-2` linkme elements and unsafe attributes count as unsafe; crates marked unsafe copy the workspace lints.
 - ✅ `GRAPH-5` `licence-per-layer`: the map sets a licence per layer or crate; `map-licence` checks each manifest, `workspace-inheritance` accepts it.
+- ✅ `GRAPH-7` `test-layers`: the map key `test` on a layer makes its crates test code for every lint that skips test code.
 
 ## SIZE - size and complexity
 

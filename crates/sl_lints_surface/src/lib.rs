@@ -39,6 +39,7 @@ impl Analysis for Surface {
         for pkg in &p.packages {
             let params = cx.params_for("pub-surface", pkg);
             if pkg.is_proc_macro()
+                || cx.is_test_crate(pkg)
                 || params.list("skip").contains(&pkg.name)
                 || cx
                     .map()

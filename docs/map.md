@@ -17,6 +17,10 @@ allow = ["utils", "model"]
 allow = ["utils", "model", "app"]
 licence = "AGPL-3.0-only"
 
+[map.layers.tests]
+allow = ["utils", "model", "app", "tests"]
+test = true
+
 [map.crates]
 foo_ids = { layer = "utils" }
 foo_core = { layer = "model", deps = ["foo_ids"] }
@@ -31,6 +35,7 @@ foo_theme = { layer = "app", theme = true }
 foo_fw = { layer = "app", tiers = ["embedded"] }
 foo_gen = { layer = "app", workspace = "tools" }   # a member of the workspace in tools/
 foo_fonts = { layer = "app", licence = "MIT OR Apache-2.0" }
+foo_scenarios = { layer = "tests" }
 
 [map.forbid]
 foo_cli = ["foo_gpu", "wgpu"]       # the CLI never reaches these, directly or through others
@@ -49,6 +54,7 @@ wgpu = ["foo_gpu"]                  # only these crates may depend on wgpu direc
 | `layers.<name>.allow` | layers its crates may depend on; list its own name when crates of one layer may see each other |
 | `layers.<name>.desc` | what lives in the layer |
 | `layers.<name>.licence` | the licence of its crates, an SPDX expression as `license` in Cargo.toml takes it ([map-licence](lints/G0012.md)) |
+| `layers.<name>.test` | its crates are test code, every file of them ([Test layers](#test-layers)) |
 | `crates.<name>.layer` | the crate's layer (required) |
 | `crates.<name>.deps` | the workspace crates it may depend on; absent: any its layer allows |
 | `crates.<name>.discipline` | its discipline inside a large layer: the folder between the layer folder and the crate's own ([crate-folder-layer](lints/G0011.md)) |
@@ -71,6 +77,26 @@ wgpu = ["foo_gpu"]                  # only these crates may depend on wgpu direc
 | `third-party.<crate>` | workspace crates that alone may depend on a heavy third-party crate |
 
 Unknown keys are errors, like everywhere in the configuration; the next section is the one way around that. Dev-dependencies are exempt from the layer rule but not from `forbid`. To fix an edge that points the wrong way, move a crate; do not reorder the layers.
+
+## Test layers
+
+A crate whose whole purpose is testing (a harness, scenarios, a fixture API) is test code from its first line, though its files sit in `src/`. Put such crates in a layer with `test = true`:
+
+```toml
+[map.layers.tests]
+allow = ["model", "app", "tests"]
+test = true
+```
+
+Test code is:
+
+- every file under `tests/`, `benches/` and `examples/` of a package;
+- every `#[cfg(test)]` item and module, and the files of such modules;
+- every file of a crate in a layer with `test = true`.
+
+Lints that leave test code out leave these crates out whole: [panic-in-library](lints/C0005.md) and the other code practices, the size limits of modules and functions, [dead-pub](lints/C0009.md) and [pub-surface](lints/C0001.md). Their lines count as test lines ([test-lines](lints/S0005.md)).
+
+Lints that check test code on purpose, such as [allow-without-reason](lints/C0002.md), keep checking them. The layer rule still holds: their own `allow` says what they may depend on.
 
 ## Nested workspaces
 

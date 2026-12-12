@@ -101,7 +101,7 @@ fn run_package(cx: &Context<'_>, pkg: &Package) {
     let files: Vec<_> = p
         .sources(pkg)
         .iter()
-        .filter(|f| f.kind == FileKind::Src && !p.is_test_file(pkg, f))
+        .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
         .filter_map(|f| f.ast().ok().map(|ast| (f, without_tests(ast))))
         .collect();
     let ev = evidence::Evidence::new(files.iter().map(|(f, ast)| (f.rel.as_str(), ast)));

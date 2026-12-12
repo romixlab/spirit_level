@@ -1,0 +1,15 @@
+[lints.dead-pub]
+level = "deny"
+reason = "fixture"
+
+[map.layers.lib]
+allow = ["lib"]
+
+[map.layers.tests]
+allow = ["lib", "tests"]
+test = true
+
+[map.crates]
+fx_a = { layer = "lib" }
+fx_b = { layer = "lib" }
+fx_scenarios = { layer = "tests" }

@@ -8,7 +8,7 @@ The fix is structure: a variant per *source*, wrapping that source's own error (
 
 - Error enums: an enum whose name ends in `Error`, that derives `Error` (thiserror), or that the crate implements `std::error::Error` for.
 - Structure: at least one variant wraps another error (a field whose type names an `...Error` type, a `#[from]` or `#[source]` field, `#[error(transparent)]`) or groups variants (a field whose type is another enum of the crate).
-- Reported: an error enum with more than `max-variants` variants and no structure. The metric is the variant count. Test code is left out.
+- Reported: an error enum with more than `max-variants` variants and no structure. The metric is the variant count. Test code is left out, and every crate of a test layer (`test = true` in the [crate map](../map.md#test-layers)).
 
 ## Example
 

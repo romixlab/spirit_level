@@ -37,7 +37,7 @@ pub mod syntax;
 
 use sl_config::{Config, Map};
 use sl_core::{Date, Diagnostic, LintMeta, Params};
-use sl_model::{Package, Project};
+use sl_model::{Package, Project, SourceFile};
 use std::cell::RefCell;
 use std::path::PathBuf;
 
@@ -149,6 +149,18 @@ impl<'a> Context<'a> {
     /// The crate map; lints that need it declare [`sl_core::Need::Map`], so it is there when they run
     pub fn map(&self) -> Option<&'a Map> {
         self.config.map.as_ref()
+    }
+
+    /// Whether a crate is test code as a whole: the crate map puts it in a layer with `test = true`
+    pub fn is_test_crate(&self, pkg: &Package) -> bool {
+        self.map().is_some_and(|m| m.is_test_crate(&pkg.name))
+    }
+
+    /// Whether a file is test code: any file of a test crate ([`Context::is_test_crate`]), else a file under
+    /// tests/, benches/ or examples/ or in a `#[cfg(test)]` module ([`Project::is_test_file`]). Lints that skip
+    /// test code ask here
+    pub fn is_test_file(&self, pkg: &Package, f: &SourceFile) -> bool {
+        self.is_test_crate(pkg) || self.project.is_test_file(pkg, f)
     }
 
     /// Whether an `[[exclude]]` entry leaves out the member `name`. Its findings are dropped by the engine; an

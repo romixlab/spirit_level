@@ -13,7 +13,7 @@ A project on another toolkit extends `ui` and sets the call parameters for its t
 
 ## Which crates are UI crates
 
-The UI lints look only at UI crates, and never at test code.
+The UI lints look only at UI crates, and never at test code, nor at a crate of a [test layer](map.md#test-layers).
 
 - A crate that depends directly on a UI toolkit is a UI crate. The toolkits are the `toolkits` parameter of each lint (egui, eframe, iced, slint, gtk4 and others by default).
 - The [crate map](map.md) says it outright: `ui = true` makes a crate a UI crate, `ui = false` exempts one that depends on a toolkit only for its types.

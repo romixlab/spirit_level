@@ -44,10 +44,11 @@ impl Analysis for Modules {
         orphan::run(cx);
         let p = cx.project;
         for pkg in &p.packages {
-            if cx
-                .map()
-                .and_then(|m| m.crates.get(&pkg.name))
-                .is_some_and(|c| c.generated)
+            if cx.is_test_crate(pkg)
+                || cx
+                    .map()
+                    .and_then(|m| m.crates.get(&pkg.name))
+                    .is_some_and(|c| c.generated)
             {
                 continue;
             }

@@ -110,7 +110,7 @@ pub(crate) fn unsafe_allow_list(cx: &Context<'_>, p: &Project, map: &Map) {
         for f in p
             .sources(pkg)
             .iter()
-            .filter(|f| f.kind == FileKind::Src && !p.is_test_file(pkg, f))
+            .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
         {
             let Ok(ast) = f.ast() else { continue };
             if let Some((l, what)) = first_unsafe(ast) {
@@ -201,7 +201,7 @@ pub(crate) fn core_types(cx: &Context<'_>, p: &Project) {
         for f in p
             .sources(pkg)
             .iter()
-            .filter(|f| f.kind == FileKind::Src && !p.is_test_file(pkg, f))
+            .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
         {
             let Ok(ast) = f.ast() else { continue };
             let ast = without_tests(ast);

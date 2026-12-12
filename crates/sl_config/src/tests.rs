@@ -290,6 +290,27 @@ fn map_is_read_and_checked() {
 }
 
 #[test]
+fn map_test_layer_makes_its_crates_test_code() {
+    let c = load(
+        "extends = \"small\"\n[map.layers.core]\nallow = [\"core\"]\n[map.layers.tests]\nallow = [\"core\", \"tests\"]\ntest = true\n[map.crates]\na = { layer = \"core\" }\nt = { layer = \"tests\" }\n",
+    )
+    .unwrap();
+    let m = c.map.unwrap();
+    assert!(m.layers[1].test);
+    assert!(!m.layers[0].test);
+    assert!(m.is_test_crate("t"));
+    assert!(!m.is_test_crate("a"));
+    assert!(!m.is_test_crate("not_in_the_map"));
+    let e = messages(load(
+        "extends = \"small\"\n[map.layers.tests]\nallow = []\ntest = \"yes\"\n",
+    ));
+    assert!(
+        e.iter().any(|s| s.contains("map.layers.tests.test")),
+        "{e:?}"
+    );
+}
+
+#[test]
 fn map_crates_name_their_nested_workspace() {
     let c = load(
         "extends = \"small\"\n[map.layers.core]\nallow = [\"core\"]\n[map.crates]\na = { layer = \"core\" }\nb = { layer = \"core\", workspace = \"tools/\" }\nc = { layer = \"core\", workspace = \"tools\" }\nd = { layer = \"core\", workspace = \"xtask/gen\" }\n",

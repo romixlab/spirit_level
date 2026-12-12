@@ -21,8 +21,12 @@ pub(crate) fn run(cx: &Context<'_>) {
     let count_tests = params.bool("count-tests");
     // every identifier of every file, by file
     let mut idents: HashMap<&str, HashSet<String>> = HashMap::new();
-    for f in p.all_sources() {
-        if f.kind.is_test_like() && !count_tests {
+    for (pkg, f) in p
+        .packages
+        .iter()
+        .flat_map(|pkg| p.sources(pkg).iter().map(move |f| (pkg, f)))
+    {
+        if !count_tests && (f.kind.is_test_like() || cx.is_test_crate(pkg)) {
             continue;
         }
         let (Ok(ast), Some(toks)) = (f.ast(), tokens(&f.text)) else {
@@ -46,6 +50,7 @@ pub(crate) fn run(cx: &Context<'_>) {
     for pkg in &p.packages {
         let params = cx.params_for("dead-pub", pkg);
         if pkg.is_proc_macro()
+            || cx.is_test_crate(pkg)
             || generated(cx, &pkg.name)
             || params.list("skip").contains(&pkg.name)
             || (pkg.publish && params.bool("skip-published"))

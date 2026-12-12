@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- Map key `test` on a layer: its crates count as test code for every lint that skips test code (GRAPH-7).
+
+### Changed
+
+- `dead-pub`: uses in crates of a test layer count only with `count-tests` (GRAPH-7).
+
 ### Fixed
 
 - `error-enum-growth` leaves out the files of `#[cfg(test)]` modules, as other code lints do (CODE-2).

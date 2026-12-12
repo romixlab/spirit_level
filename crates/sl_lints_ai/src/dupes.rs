@@ -104,7 +104,7 @@ pub(crate) fn run(cx: &Context<'_>) {
     // excluded crates take no part: a pair with an excluded copy would land on the checked one
     for pkg in p.packages.iter().filter(|k| !cx.excluded(&k.name)) {
         for src in p.sources(pkg) {
-            if src.kind.is_test_like() || p.is_test_file(pkg, src) {
+            if cx.is_test_file(pkg, src) {
                 continue;
             }
             let Ok(ast) = src.ast() else { continue };
