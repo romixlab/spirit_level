@@ -217,11 +217,11 @@ Function size and complexity.
 
 ### units { #units }
 
-Quantities and bounds in exact_units types.
+Quantities and bounds in exact_units types; time at deny.
 
 | Code | Lint | Level |
 |---|---|---|
-| [C0033](../lints/C0033.md) | exact-units-quantity | `warn` |
+| [C0033](../lints/C0033.md) | exact-units-quantity | `deny` |
 | [C0035](../lints/C0035.md) | exact-units-bounds | `warn` |
 
 ## In small-workspace

@@ -42,7 +42,7 @@ Use it with `extends = "big"` in `spirit_level.toml`.
 | [C0030](../lints/C0030.md) | compound-assert | `warn` | assert!(a && b) is two assertions: a failure does not say which condition broke | [panics-paranoid](sets.md#panics-paranoid) |
 | [C0031](../lints/C0031.md) | assert-message | `warn` | a failed assertion says in words what broke, not only the expression | [panics-paranoid](sets.md#panics-paranoid) |
 | [C0032](../lints/C0032.md) | float-partial-cmp-unwrap | `warn` | partial_cmp(..).unwrap() panics on the first NaN; total_cmp orders every float | [panics](sets.md#panics) |
-| [C0033](../lints/C0033.md) | exact-units-quantity | `warn` | a unit in a name is checked by no one; in the type the compiler checks every use. Names only, so a warning | [units](sets.md#units) |
+| [C0033](../lints/C0033.md) | exact-units-quantity | `deny` | a unit in a name is checked by no one; in the type the compiler checks every use. Time fails the run: `core::time::Duration` types it without a dependency. Other quantities warn | [units](sets.md#units) |
 | [C0035](../lints/C0035.md) | exact-units-bounds | `warn` | a range the code enforces belongs in the type, where every value is checked when it is made | [units](sets.md#units) |
 | [C0037](../lints/C0037.md) | cli-secret-flags | `warn` | a candidate: a flag's name is a guess at its purpose, so a human reads each hit; the shell history and the process list both see a value passed on the command line | [cli](sets.md#cli) |
 | [C0038](../lints/C0038.md) | cli-no-abbreviations | `deny` | clap defaults to exact subcommand names for free; turning inference on is a choice, not an accident | [medium](medium.md) |
