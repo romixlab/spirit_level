@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Markdown waivers: `<!-- spirit-level: allow(lint) reason -->` covers a line, a block or the page (ENG-14).
+
 ## [0.11.0] - 2026-12-12
 
 ### Added

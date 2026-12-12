@@ -29,6 +29,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `ENG-11` `skip-without-firmware`: lints that read the linked ELF are skipped, never failed, when no firmware binary they are enabled on exists ([output](docs/output.md#skipped-lints)).
 - ✅ `ENG-12` `commits-after`: a commit lint's `after` names a commit or tag; only the commits after it are checked ([commits](docs/commits.md#which-commits)).
 - ✅ `ENG-13` A waiver on its own line covers the next item from its first doc comment or attribute, where findings are reported ([waivers](docs/waivers.md)).
+- ✅ `ENG-14` Markdown waivers: `<!-- spirit-level: allow(lint) reason -->` covers its line, the block below or, as the first block, the page ([waivers](docs/waivers.md)).
 
 ## CLI - the command
 

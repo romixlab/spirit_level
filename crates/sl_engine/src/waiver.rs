@@ -2,12 +2,15 @@
 //!
 //! - Rust: `// spirit-level: allow(lint-a, lint-b) the reason`
 //! - TOML: `# spirit-level: allow(lint) the reason`
+//! - Markdown: `<!-- spirit-level: allow(lint) the reason -->`
 //! - a commit message: a `Spirit-Level: allow(lint) the reason` trailer, covering that commit
 //! - optionally an expiry right after the list: `allow(lint) expires=2027-01-31 the reason` (or `expires=v0.5.0`)
 //!
 //! At the end of a line a waiver covers that line. On a line of its own it covers the next item: in Rust the whole
 //! item, field or statement that follows, from its first doc comment or attribute (where findings are reported,
-//! above or below the waiver) to its end; in TOML a table header covers its table.
+//! above or below the waiver) to its end; in TOML a table header covers its table; in Markdown the block below
+//! (up to the next blank line, a fenced code block whole), and a waiver that is the page's first block (after the
+//! front matter) covers the page.
 
 use sl_core::{Date, Expiry, Version};
 use sl_model::Project;
@@ -85,7 +88,143 @@ pub fn collect(
             );
         }
     }
+    let members: Vec<&str> = project.packages.iter().map(|p| p.dir.as_str()).collect();
+    for rel in sl_docs::walk::files(&project.root, &members, &["**/*.md".to_owned()], &[]) {
+        let Some(text) = sl_docs::walk::read_page(&project.root, &rel) else {
+            continue;
+        };
+        if text.contains(MARK) {
+            parse_markdown(&rel, &text, resolve, today, version, &mut ws, &mut ps);
+        }
+    }
     (ws, ps)
+}
+
+/// The waivers of a Markdown page: `<!-- spirit-level: allow(lint) reason -->` on one line, outside fenced code
+/// and inline code
+fn parse_markdown(
+    rel: &str,
+    text: &str,
+    resolve: &dyn Fn(&str) -> Option<&'static str>,
+    today: Date,
+    version: Option<Version>,
+    ws: &mut Vec<Waiver>,
+    ps: &mut Vec<Problem>,
+) {
+    let lines: Vec<&str> = text.lines().collect();
+    let body_start = front_matter_end(&lines);
+    let mut fence: Option<String> = None;
+    // no content yet but waivers: the next waiver on its own line is the page's first block
+    let mut first_block = true;
+    for (i, l) in lines.iter().enumerate().skip(body_start) {
+        let t = l.trim_start();
+        if let Some(f) = &fence {
+            if t.starts_with(f.as_str()) {
+                fence = None;
+            }
+            continue;
+        }
+        if let Some(f) = fence_open(t) {
+            fence = Some(f);
+            first_block = false;
+            continue;
+        }
+        let Some(at) = l.find(MARK) else {
+            if !t.is_empty() {
+                first_block = false;
+            }
+            continue;
+        };
+        let before = &l[..at];
+        let Some(open) = before.rfind("<!--") else {
+            first_block = false;
+            continue;
+        };
+        let rest = l[at + MARK.len()..].trim();
+        // `<!-- spirit-level:crates -->` and its like are the book's own markers, no waivers
+        let Some(rest) = rest
+            .strip_suffix("-->")
+            .filter(|_| rest.starts_with("allow"))
+        else {
+            first_block = false;
+            continue;
+        };
+        if !before[open + 4..].trim().is_empty() || before[..open].matches('`').count() % 2 == 1 {
+            first_block = false;
+            continue;
+        }
+        let line = i as u32 + 1;
+        let own_line = before[..open].trim().is_empty();
+        let parsed = allow(rest.trim(), resolve, today, version, &mut |m| {
+            ps.push(Problem {
+                file: rel.to_owned(),
+                line,
+                message: m,
+            });
+        });
+        if !own_line {
+            first_block = false;
+        }
+        let Some((lints, expires, reason)) = parsed else {
+            continue;
+        };
+        let covers = if !own_line {
+            (line, line)
+        } else if first_block {
+            (1, u32::MAX)
+        } else {
+            markdown_block(&lines, i, line)
+        };
+        ws.push(Waiver {
+            file: rel.to_owned(),
+            line,
+            lints,
+            reason,
+            expires,
+            covers,
+            checked_by: None,
+        });
+    }
+}
+
+/// The index of the first line after a page's front matter (0 when it has none)
+fn front_matter_end(lines: &[&str]) -> usize {
+    if lines.first().map(|l| l.trim_end()) != Some("---") {
+        return 0;
+    }
+    lines[1..]
+        .iter()
+        .position(|l| l.trim_end() == "---")
+        .map_or(0, |e| e + 2)
+}
+
+/// The fence a fenced code block opens with (its run of backticks or tildes), if the line opens one
+fn fence_open(t: &str) -> Option<String> {
+    let c = t.chars().next().filter(|c| *c == '`' || *c == '~')?;
+    let n = t.chars().take_while(|x| *x == c).count();
+    (n >= 3).then(|| c.to_string().repeat(n))
+}
+
+/// The lines of the block below an own-line waiver at index `i`: from the next line with content to the line before
+/// the next blank one, a fenced code block whole
+fn markdown_block(lines: &[&str], i: usize, line: u32) -> (u32, u32) {
+    let is_waiver = |l: &str| l.trim_start().starts_with("<!--") && l.contains(MARK);
+    let Some(j) =
+        (i + 1..lines.len()).find(|&j| !lines[j].trim().is_empty() && !is_waiver(lines[j]))
+    else {
+        return (line, line);
+    };
+    let mut end = j;
+    if let Some(f) = fence_open(lines[j].trim_start()) {
+        end = (j + 1..lines.len())
+            .find(|&k| lines[k].trim_start().starts_with(&f))
+            .unwrap_or(lines.len() - 1);
+    } else {
+        while end + 1 < lines.len() && !lines[end + 1].trim().is_empty() {
+            end += 1;
+        }
+    }
+    (j as u32 + 1, end as u32 + 1)
 }
 
 #[expect(
@@ -448,6 +587,45 @@ mod tests {
             let last = item.lines().count() as u32 + 1;
             assert_eq!(found[0].covers, (2, last), "{item}");
         }
+    }
+
+    fn run_md(text: &str) -> (Vec<Waiver>, Vec<Problem>) {
+        let (mut w, mut p) = (Vec::new(), Vec::new());
+        parse_markdown(
+            "a.md",
+            text,
+            &resolve,
+            Date::parse("2026-11-13").unwrap(),
+            None,
+            &mut w,
+            &mut p,
+        );
+        (w, p)
+    }
+
+    #[test]
+    fn markdown_waivers_cover_line_block_and_page() {
+        let (w, p) = run_md(
+            "---\ntitle: T\n---\n<!-- spirit-level: allow(a) whole page -->\n\n# H\n\ntext <!-- spirit-level: allow(x) here -->\n\n<!-- spirit-level: allow(x-y) the block -->\nline one\nline two\n\nafter\n",
+        );
+        assert!(p.is_empty(), "{p:?}");
+        assert_eq!(w[0].covers, (1, u32::MAX));
+        assert_eq!(w[1].covers, (8, 8));
+        assert_eq!(w[2].covers, (11, 12));
+    }
+
+    #[test]
+    fn markdown_ignores_fences_and_inline_code() {
+        let (w, p) = run_md(
+            "# H\n\n```md\n<!-- spirit-level: allow(a) shown -->\n```\n\nuse `<!-- spirit-level: allow(a) shown -->` so\n",
+        );
+        assert!(p.is_empty() && w.is_empty(), "{w:?} {p:?}");
+    }
+
+    #[test]
+    fn markdown_book_markers_are_no_waivers() {
+        let (w, p) = run_md("<!-- spirit-level:crates -->\n| a |\n");
+        assert!(p.is_empty() && w.is_empty(), "{w:?} {p:?}");
     }
 
     #[test]
