@@ -143,6 +143,8 @@ repo = "../the_book"        # optional: that repo's checkout, relative to this f
 | to another page of the book | the file exists in `repo`; a miss is a candidate, since the book may take that page from a third repo |
 | to another page, and `repo` is not set or not checked out | not judged |
 
+[abbreviation-first-use](lints/D0012.md) takes the long forms of these pages from the abbreviations file of the book in `repo` ([its page](lints/D0012.md#pages-in-another-repos-book)).
+
 Pages outside `dir`, such as the README, are judged as before. Read from this repo's source tree, a link to the rest of the book stays broken: the table records that the book is where these pages are read.
 
 ### Kinds of page

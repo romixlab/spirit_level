@@ -17,3 +17,5 @@ SPI I2C personal computer (PC)
 ```
 
 See the [ALP paper](https://example.org/alp) for background.
+
+The QXR board checks the CRC.

@@ -7,11 +7,15 @@
 - Map key `test` on a layer: its crates count as test code for every lint that skips test code (GRAPH-7).
 - Fixtures: `to = N` in a `[[finding]]` checks the last line of the finding's primary span (TESTKIT-2).
 - Parameters of type "list of strings, added to the tiers'" add up across tiers, the project and exceptions (CFG-11).
+- `abbreviation-first-use`: `also-known` adds a repo's terms; the `embedded` tier adds hardware and firmware terms (DOCS-21).
+- `abbreviation-first-use`: pages of `[docs.book]` take long forms from the book in its `repo` checkout (DOCS-21).
 
 ### Changed
 
 - `dead-pub`: uses in crates of a test layer count only with `count-tests` (GRAPH-7).
 - A shipped tier may set only a lint's parameters, for when another tier enables it (CFG-11).
+- `abbreviation-first-use`: `known` holds common software and networking terms by default (DOCS-21).
+- `abbreviation-first-use`: an abbreviation in `known` and in the book's file is judged by its long form (DOCS-21).
 
 ### Fixed
 

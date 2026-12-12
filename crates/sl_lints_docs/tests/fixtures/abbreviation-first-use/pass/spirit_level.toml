@@ -4,3 +4,4 @@ extends = []
 level = "warn"
 reason = "fixture"
 
+also-known = ["QXR"]
