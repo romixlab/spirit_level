@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-12
+
 ### Added
 
 - Docs lints: a page's kind comes from front matter (`kind`), `records` patterns, the book's nav, then `reference` patterns (DOCS-20).
