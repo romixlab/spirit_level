@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `exact-units-quantity` reads numbers inside `Result`, `Range`, tuples, `NonZero` and atomics, and enum variants (CODE-19).
+- `exact-units-quantity` takes a unit from `Duration::from_*` calls, and from doc comments at warn (CODE-19).
+- `exact-units-quantity` knows `duration`, `uptime`, `bitrate`, `torque`, `humidity`, `dbm`, `mah`, `mps2` and more words (CODE-19).
+
 ## [0.14.0] - 2026-12-12
 
 ### Added

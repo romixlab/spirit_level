@@ -6,7 +6,7 @@ A plain integer named `timeout_ms` relies on every reader and every caller to ho
 
 ## What the lint reads
 
-The lint looks at struct and enum fields, constants, statics, function parameters and function results whose type is a plain number, an `Option`, a `Vec`, an array or a slice of one. It reports a name in one of two ways:
+The lint looks at struct and enum fields, enum variants that hold one number (`Timeout(u32)`), constants, statics, function parameters and function results. Their type is a plain number, or one inside a wrapper: `Option`, `Vec`, an array, a slice, a `Result`, a `Range`, a tuple of one number type, `NonZero` and the atomics. It reports a name in one of two ways:
 
 - The name ends in a unit word from `units` (`timeout_ms`, `vbat_mv`, `latency_ms_max`, where `max` is a qualifier). The message names the type that holds that unit.
 - The name holds a quantity word from `words` (`timeout`, `voltage`, `gain`) but no unit. The message names the type, with the scale `P` left for you to choose.
@@ -14,6 +14,11 @@ The lint looks at struct and enum fields, constants, statics, function parameter
 A name `X_per_Y` that ends in a unit is a rate: `tx_bytes_per_s` is a `Fixed<Per<Byte, Second>, One, T>`, and `samples_per_s` a `Fixed<Per<Of, Second>, One, T>`, where `Of` is what is counted. A name `X_from_Y` between two units, such as `MS_FROM_S`, is a conversion factor and holds no quantity of its own; [exact-units-in-bodies](C0036.md) is the lint for those.
 
 A time whose name holds a word of `points` (`now_ms`, `created_at_s`) is a point in time, unless a word of a span is in it too (`now_latency_ms`). The suggestion is a point type of `exact_units::origins`: `UnixSecs`, `UnixMillis`, `UnixMicros` or `UnixNanos` for a time since the Unix epoch, `DeviceMillis` and its siblings for a time since boot.
+
+A name that says neither takes its unit from what reads it, then from its doc comment:
+
+- `Duration::from_millis(n)` and the other constructors give the unit of a parameter, a constant or a field (`self.wait`) passed to them.
+- A doc comment names the unit as `in ms`, `, bytes` at the end of a line, `(ms)`, or a first word such as `Seconds since boot`. The parameter `doc-units` lists the words. A finding from the doc comment alone reports at `warn` at most.
 
 A byte buffer (`&[u8]`, `Vec<u8>`, `[u8; 4]`) holds bytes, not a quantity, and passes whatever its name. So does a name that ends in a unit with no type in the table, such as `frame_size_px`. Trait implementations are skipped, because the trait owns their signatures; so are `extern` functions and FFI declarations. Test code is not checked, nor every crate of a test layer (`test = true` in the [crate map](../map.md#test-layers)). The lint reads names only, so each finding is an estimate.
 
@@ -24,6 +29,9 @@ pub struct Config {
     pub voltage: u16,             // reported: Fixed<Volt, P, u16>
     pub tx_bytes_per_s: u32,      // reported: Fixed<Per<Byte, Second>, One, u32>
     pub now_ms: u64,              // reported: UnixMillis<u64> or DeviceMillis<u64>
+    pub poll_ms: AtomicU32,       // reported: keep it private, behind methods that take Millis<u32>
+    /// How long a write may take, in ms.
+    pub write: u32,               // reported: Fixed<Second, Milli, u32>
     pub timeout: Millis<u32>,     // passes
     pub payload_bytes: Vec<u8>,   // passes: a byte buffer
 }
@@ -40,6 +48,7 @@ A time span has a type in `core`: `core::time::Duration` needs no dependency, at
 1. Add `exact_units` to the crate's dependencies, with the feature of the unit group (`time`, `electrical`, `dimensionless`).
 2. Replace the plain type with the suggested one, and drop the unit word from the name: `timeout: Millis<u32>`.
 3. Where the suggestion leaves `P`, pick the scale the value is stored in: `One`, `Milli`, `Micro`, or a `Rational` for a register step.
+4. No unit type is atomic: an atomic stays private, with methods that load and store the unit type.
 
 ## Levels
 
