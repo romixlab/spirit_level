@@ -1,5 +1,6 @@
 //! `spl check`: run every lint the configuration enables, report the findings, apply the exact fixes
 
+use crate::guidance;
 use crate::progress::Display;
 use crate::registry::{Registered, Run};
 use crate::{DENIED, Format, NOT_RUN, ladder_candidates, lint_candidates, tier_candidates, today};
@@ -170,27 +171,30 @@ fn check(a: Check) -> Result<Exit, String> {
         );
     }
     match format {
-        Format::Text => print!(
-            "{}",
-            sl_report::text(
-                &report,
-                &spirit_level::lints(),
-                sl_report::TextOptions {
-                    show_allowed,
-                    timings,
-                    all,
-                    excerpts,
-                    group_by: match group_by {
-                        GroupByArg::Lint => sl_report::GroupBy::Lint,
-                        GroupByArg::Crate => sl_report::GroupBy::Crate,
-                        GroupByArg::File => sl_report::GroupBy::File,
-                    },
-                    paint: Paint::stdout(),
-                    allow_warn_not_run,
-                    ..sl_report::TextOptions::default()
-                }
-            )
-        ),
+        Format::Text => {
+            print!(
+                "{}",
+                sl_report::text(
+                    &report,
+                    &spirit_level::lints(),
+                    sl_report::TextOptions {
+                        show_allowed,
+                        timings,
+                        all,
+                        excerpts,
+                        group_by: match group_by {
+                            GroupByArg::Lint => sl_report::GroupBy::Lint,
+                            GroupByArg::Crate => sl_report::GroupBy::Crate,
+                            GroupByArg::File => sl_report::GroupBy::File,
+                        },
+                        paint: Paint::stdout(),
+                        allow_warn_not_run,
+                        ..sl_report::TextOptions::default()
+                    }
+                )
+            );
+            guidance::print(report.diagnostics.iter().any(|d| d.allowed.is_none()));
+        }
         Format::Json => println!("{}", sl_report::json(&report)),
     }
     Ok(if report.failing() > 0 {

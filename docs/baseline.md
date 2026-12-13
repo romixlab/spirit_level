@@ -42,6 +42,7 @@ spl baseline write --reason "untyped time from before the time core went to deny
 
 - `--only LINT` records the findings of one lint or category; repeat it for more. Use it to record only what the next change makes fail.
 - The command skips findings that a waiver or an exception allows. It also skips candidates, since a candidate never fails the run.
+- When stdout is not a terminal, it ends with [how to treat findings](output.md#when-the-output-is-not-a-terminal).
 - It records warnings too. A lint that warns today and fails tomorrow then fails only on its new findings.
 
 ## How a check reads it
