@@ -6,6 +6,10 @@
 
 - A piped `spl check` or `baseline write` with findings ends with how to treat them (CLI-13).
 
+### Fixed
+
+- `exact_units` lints suggest only storages that compile: `usize` maps to a fixed width (CODE-11).
+
 ## [0.16.0] - 2026-12-13
 
 ### Changed

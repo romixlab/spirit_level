@@ -262,6 +262,61 @@ pub(crate) fn parse_int(text: &str) -> Option<i128> {
     Some(if neg { -v } else { v })
 }
 
+/// The storage a suggested type takes for a plain number
+pub(crate) struct Stored {
+    pub storage: &'static str,
+    /// Why it differs from the number's own type, as the tail of a help; empty when it does not
+    pub note: String,
+}
+
+/// The storages `exact_units` implements, unsigned and then signed, narrowest first
+const UNSIGNED: [&str; 4] = ["u8", "u16", "u32", "u64"];
+const SIGNED: [&str; 4] = ["i8", "i16", "i32", "i64"];
+
+/// The storage for a number of type `plain` in the type `template`, when `plain` itself is none: `exact_units` has no
+/// `usize`, `isize`, `u128` or `i128`, and its `Index` and `Seq` are unsigned. A pointer-sized number in a known
+/// `range` takes the narrowest storage that holds it.
+pub(crate) fn stored(plain: &str, template: &str, range: Option<(i128, i128)>) -> Option<Stored> {
+    let unsigned = template.starts_with("Index") || template.starts_with("Seq<");
+    let pointer = matches!(plain, "usize" | "isize");
+    let signed = matches!(plain, "i8" | "i16" | "i32" | "i64" | "i128" | "isize");
+    let storages = if signed && !unsigned {
+        SIGNED
+    } else {
+        UNSIGNED
+    };
+    let narrowest = range.filter(|_| pointer).and_then(|(lo, hi)| {
+        storages
+            .into_iter()
+            .find(|s| storage_range(s).is_some_and(|(min, max)| min <= lo && hi <= max))
+    });
+    let storage = match plain {
+        "usize" | "isize" | "u128" | "i128" => narrowest.unwrap_or(storages[3]),
+        "i8" if unsigned => "u8",
+        "i16" if unsigned => "u16",
+        "i32" if unsigned => "u32",
+        "i64" if unsigned => "u64",
+        _ => return None,
+    };
+    let why = if narrowest.is_some() {
+        format!("exact_units has no `{plain}` storage: `{storage}` holds the range")
+    } else if pointer {
+        format!(
+            "exact_units has no `{plain}` storage: `{storage}` holds every `{plain}` on any target; take a narrower one where the value is known to fit"
+        )
+    } else if matches!(plain, "u128" | "i128") {
+        format!(
+            "exact_units has no `{plain}` storage: `{storage}` holds it while it stays within `{storage}`"
+        )
+    } else {
+        format!("`Index` and `Seq` are unsigned: `{storage}` for the `{plain}`")
+    };
+    Some(Stored {
+        storage,
+        note: format!("; {why}"),
+    })
+}
+
 /// The template with each `T` replaced by the storage
 pub(crate) fn render(template: &str, storage: &str) -> String {
     let mut out = String::with_capacity(template.len() + storage.len());
@@ -280,10 +335,12 @@ pub(crate) fn render(template: &str, storage: &str) -> String {
     out
 }
 
-/// The type with `Range<lo, hi>` (or `RangeDec` for a float) as the bounds of its first `Fixed`, `Index` or `IndexFrom1`
+/// The type with `Range<lo, hi>` (`RangeU64` past `i64`, `RangeDec` for a float) as the bounds of its first `Fixed`, `Index` or `IndexFrom1`
 pub(crate) fn with_bounds(ty: &str, range: (i128, i128), float: bool) -> String {
     let bound = if float {
         format!("RangeDec<{}, {}, 0>", range.0, range.1)
+    } else if range.1 > i128::from(i64::MAX) {
+        format!("RangeU64<{}, {}>", range.0, range.1)
     } else {
         format!("Range<{}, {}>", range.0, range.1)
     };
@@ -333,6 +390,29 @@ pub(crate) fn is_float(storage: &str) -> bool {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn storages_exact_units_has_not_are_mapped() {
+        let fit = |plain, template, range| stored(plain, template, range).map(|f| f.storage);
+        let q = "Fixed<Byte, One, T>";
+        assert_eq!(fit("usize", q, None), Some("u64"));
+        assert_eq!(fit("usize", q, Some((0, 4096))), Some("u16"));
+        assert_eq!(fit("isize", q, Some((-5, 5))), Some("i8"));
+        assert_eq!(fit("u128", q, None), Some("u64"));
+        assert_eq!(fit("i128", q, None), Some("i64"));
+        assert_eq!(fit("isize", "Index<Of, T>", None), Some("u64"));
+        assert_eq!(fit("i32", "Seq<Of, T>", None), Some("u32"));
+        assert_eq!(fit("i32", q, None), None);
+        assert_eq!(fit("u32", "Index<Of, T>", None), None);
+    }
+
+    #[test]
+    fn bounds_past_i64_take_range_u64() {
+        assert_eq!(
+            with_bounds("Fixed<Byte, One, u64>", (1, u64::MAX.into()), false),
+            "Fixed<Byte, One, u64, RangeU64<1, 18446744073709551615>>"
+        );
+    }
 
     #[test]
     fn renders_storage_but_not_words_with_t() {

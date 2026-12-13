@@ -3,7 +3,7 @@
 
 use crate::evidence::name_of;
 use crate::items::{numeric, tidy};
-use crate::names::{Tables, render};
+use crate::names::{Tables, render, stored};
 use crate::plain::{Plain, Scope, primitive, same, value};
 use crate::{BODIES, CRATE, Found};
 use sl_analysis::syntax::{Range, range};
@@ -15,8 +15,16 @@ use syn::{BinOp, Expr, Lit};
 /// Methods that round a float: `(x * 1e3).round() / 1e3` rounds to three places, it converts nothing
 const ROUNDING: &[&str] = &["round", "floor", "ceil", "trunc", "round_ties_even"];
 
-/// A parameter's unit word and the type that holds it
-type Param = Option<(String, String)>;
+/// A parameter's unit word, the type that holds it and why its storage differs from the parameter's
+type Param = Option<(String, String, String)>;
+
+/// The type `template` for a number of type `plain`, and the note on its storage
+fn suggest(template: &str, plain: &str) -> (String, String) {
+    stored(plain, template, None).map_or_else(
+        || (render(template, plain), String::new()),
+        |f| (render(template, f.storage), f.note),
+    )
+}
 
 /// The crate's functions by name, with each parameter's unit; a name declared twice with other units is dropped
 pub(crate) fn signatures<'a>(
@@ -42,7 +50,8 @@ pub(crate) fn signatures<'a>(
                     };
                     let storage = numeric(&t.ty)?;
                     let (w, tpl) = self.tables.unit(&p.ident.to_string())?;
-                    Some((w, render(&tpl, &storage)))
+                    let (ty, note) = suggest(&tpl, &storage);
+                    Some((w, ty, note))
                 })
                 .collect();
             let e = self
@@ -231,7 +240,7 @@ impl<'a> Bodies<'a> {
             return;
         };
         for (i, (arg, param)) in args.iter().zip(params).enumerate() {
-            let (Some(lit), Some((word, ty))) = (literal(arg), param) else {
+            let (Some(lit), Some((word, ty, note))) = (literal(arg), param) else {
                 continue;
             };
             let (item, at) = (self.item(&format!("{callee}#{i}")), range(arg));
@@ -239,7 +248,7 @@ impl<'a> Bodies<'a> {
                 at,
                 item,
                 format!("literal `{lit}` is passed to `{callee}` as a plain number in `{word}`"),
-                format!("make the parameter `{ty}` and pass a typed value, so the unit is checked at the call"),
+                format!("make the parameter `{ty}` and pass a typed value, so the unit is checked at the call{note}"),
             );
         }
     }
@@ -293,14 +302,14 @@ impl<'ast> Visit<'ast> for Bodies<'_> {
         if !self.owner.is_empty()
             && let (Some(storage), Some((word, tpl))) = (storage, self.tables.unit(&name))
         {
-            let ty = render(&tpl, &storage);
+            let (ty, note) = suggest(&tpl, &storage);
             let shown = ty_or(ty, l);
             let held = plain.as_ref().map_or(storage.as_str(), Plain::shown);
             self.push(
                 range(&p.ident),
                 self.item(&name),
                 format!("local `{name}` holds a quantity in a plain {held} (the unit `{word}`)"),
-                format!("make it `{shown}` from {CRATE}, so what it meets is checked"),
+                format!("make it `{shown}` from {CRATE}, so what it meets is checked{note}"),
             );
         }
         self.scope.bind(&name, plain);
@@ -319,12 +328,13 @@ impl<'ast> Visit<'ast> for Bodies<'_> {
             if let Some(storage) = numeric(&t.ty)
                 && let Some((word, tpl)) = self.tables.unit(&name)
             {
-                let ty = tidy(&t.ty).replacen(&storage, &render(&tpl, &storage), 1);
+                let (ty, note) = suggest(&tpl, &storage);
+                let ty = tidy(&t.ty).replacen(&storage, &ty, 1);
                 self.push(
                     range(&p.ident),
                     self.item(&format!("|{name}|")),
                     format!("closure parameter `{name}` holds a quantity in a plain {storage} (the unit `{word}`)"),
-                    format!("make it `{ty}` from {CRATE}, so what the closure is given is checked"),
+                    format!("make it `{ty}` from {CRATE}, so what the closure is given is checked{note}"),
                 );
             }
             self.scope
