@@ -198,11 +198,23 @@ pub fn parse(stderr: &str) -> Vec<Finding> {
                         .collect()
                 })
                 .unwrap_or_default(),
-            advisory: f.get("advisory").map(|a| s(a, "id")),
+            advisory: advisory(f),
             entry,
         });
     }
     out
+}
+
+/// The advisory id of a diagnostic. `patched` carries no advisory: its first label spans the ignored id
+fn advisory(fields: &Value) -> Option<String> {
+    if let Some(a) = fields.get("advisory") {
+        return a.get("id")?.as_str().map(str::to_owned);
+    }
+    if fields.get("code")?.as_str()? != "patched" {
+        return None;
+    }
+    let label = fields.get("labels")?.as_array()?.first()?;
+    label.get("span")?.as_str().map(str::to_owned)
 }
 
 /// The span text and line of a diagnostic's first label: for a diagnostic with no crate, a place in deny.toml
@@ -253,6 +265,31 @@ impl Finding {
         }
     }
 
+    fn help(&self, lint: &str) -> String {
+        match (lint, &self.advisory) {
+            _ if self.entry.is_some() => {
+                "the deny.toml entry is not needed by this workspace's graph: remove it".into()
+            }
+            (_, Some(id)) if self.code == "patched" => format!(
+                "update the crate to a fixed version, then remove {id} from deny.toml's [advisories] ignore"
+            ),
+            (_, Some(id)) => format!(
+                "update or replace the crate; https://rustsec.org/advisories/{id} says which versions are fixed, and deny.toml's [advisories] ignore takes an advisory with a reason"
+            ),
+            ("deny-advisories", None) => {
+                "update or replace the crate, or change [advisories] in deny.toml with a reason".into()
+            }
+            ("deny-bans", _) => {
+                "remove the crate from the graph, or change [bans] in deny.toml with a reason".into()
+            }
+            ("deny-licenses", _) => {
+                "replace the crate, or allow its licence in deny.toml's [licenses]".into()
+            }
+            _ => "take the crate from an allowed source, or allow its source in deny.toml's [sources]"
+                .into(),
+        }
+    }
+
     fn diagnostic(&self, lint: &str, cx: &Context<'_>) -> Diagnostic {
         let p = cx.project;
         let span = match (&self.krate, &self.entry) {
@@ -270,18 +307,9 @@ impl Finding {
         if let Some(id) = &self.advisory {
             msg = format!("{msg} ({id})");
         }
-        let help = match (lint, &self.advisory) {
-            _ if self.entry.is_some() => "the deny.toml entry is not needed by this workspace's graph: remove it".into(),
-            (_, Some(id)) => format!(
-                "update or replace the crate; https://rustsec.org/advisories/{id} says which versions are fixed, and deny.toml's [advisories] ignore takes an advisory with a reason"
-            ),
-            ("deny-bans", _) => "remove the crate from the graph, or change [bans] in deny.toml with a reason".into(),
-            ("deny-licenses", _) => "replace the crate, or allow its licence in deny.toml's [licenses]".into(),
-            _ => "take the crate from an allowed source, or allow its source in deny.toml's [sources]".into(),
-        };
         let mut d = Diagnostic::new(lint, self.item(), msg)
             .span(span)
-            .help(help)
+            .help(self.help(lint))
             .rule(format!("deny:{}", self.code));
         if let Some(r) = &self.root
             && p.package(r).is_some()
@@ -321,6 +349,25 @@ mod tests {
         let s = parse(include_str!("../tests/samples/deny-sources.jsonl"));
         assert_eq!(s.len(), 2);
         assert!(s.iter().all(|f| f.code == "source-not-allowed"));
+    }
+
+    #[test]
+    fn patched_names_the_ignored_advisory() {
+        let f = parse(include_str!("../tests/samples/deny-patched.jsonl"));
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].item(), "patched:RUSTSEC-2021-0003:smallvec@1.6.0");
+        assert_eq!(
+            f[0].help("deny-advisories"),
+            "update the crate to a fixed version, then remove RUSTSEC-2021-0003 from deny.toml's [advisories] ignore"
+        );
+    }
+
+    #[test]
+    fn yanked_is_helped_as_an_advisory() {
+        let f = parse(
+            r#"{"fields":{"code":"yanked","graphs":[{"Krate":{"name":"serde","version":"1.0.229"}}],"labels":[],"message":"detected yanked crate","severity":"warning"},"type":"diagnostic"}"#,
+        );
+        assert!(f[0].help("deny-advisories").contains("[advisories]"));
     }
 
     #[test]
