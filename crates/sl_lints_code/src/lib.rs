@@ -5,6 +5,7 @@ mod build_info;
 mod build_script;
 mod fakes;
 mod practice;
+mod vc_parse;
 
 use sl_analysis::syntax::{Range, range, without_tests};
 use sl_analysis::{Analysis, Context, lint};
@@ -85,6 +86,8 @@ lint!(BUILD_SCRIPT_CLOCK, "C0040", "build-script-clock", "code", "build.rs reads
         ("git-dir-evidence", StrList, "[\"git-dir\", \"git-common-dir\"]", "substrings anywhere in the build script that show it asked git for the real git dir first"),
     ],
     needs: [], fix: None);
+lint!(CLI_VC_UI_PARSE, "C0044", "cli-vc-ui-parse", "cli", "a crate that depends on vc_ui parses its command line through vc_ui, not through clap",
+    params: [], needs: [], fix: None);
 
 /// The source analysis
 pub struct Code;
@@ -109,6 +112,7 @@ static LINTS: &[&LintMeta] = &[
     &ASSERT_MESSAGE,
     &FLOAT_PARTIAL_CMP_UNWRAP,
     &BUILD_SCRIPT_CLOCK,
+    &CLI_VC_UI_PARSE,
 ];
 
 impl Analysis for Code {
@@ -139,6 +143,7 @@ impl Analysis for Code {
             fakes::run(cx, pkg);
             practice::run(cx, pkg);
             asserts::run(cx, pkg);
+            vc_parse::run(cx, pkg);
             let det = cx
                 .map()
                 .and_then(|m| m.crates.get(&pkg.name))

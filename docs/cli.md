@@ -18,6 +18,8 @@ For each CLI binary, spl runs `cargo build --message-format json -p CRATE --bins
 
 Each probe runs with a clean environment: only `PATH`, `TERM=dumb`, and a `HOME` and XDG directories inside an empty scratch directory, which is also the working directory. Standard input is closed and both outputs are pipes. A tool that draws progress only at a terminal therefore draws none for the probes; spl's own progress display follows the same rule ([progress](output.md#progress)). A probe that does not exit within `timeout-secs` is killed and reported. Help, version and a usage error never reach the tool's own code in a clap CLI, so the probes change nothing outside the scratch directory.
 
+One lint reads the sources instead: [cli-vc-ui-parse](lints/C0044.md) looks for clap's own parse calls, because the probes cannot reach an argument error of every command.
+
 The probe reads clap's help layout: a `Usage:` line, then sections such as `Commands:`, `Arguments:` and `Options:` with one indented entry per item. A binary whose help has no `Usage:` line is not a clap CLI, and its help lints are reported as not run.
 
 ## Settings
@@ -50,7 +52,7 @@ Without the key, or without a map, a workspace crate with a binary target and a 
 
 ## vhrd_cli and any clap CLI
 
-Every check holds for any clap CLI. vhrd_cli's crates make passing them cheap:
+Every check but one holds for any clap CLI; [cli-vc-ui-parse](lints/C0044.md) looks only at crates that depend on `vc_ui`. vhrd_cli's crates make passing the checks cheap:
 
 | Crate | What it gives | The lints it satisfies |
 |---|---|---|
@@ -101,6 +103,7 @@ One row per practice of the guide: the section that states it, the lint that che
 | A frame and a pager only at a terminal | §6 | by review | |
 | An error is one stderr line that names the tool and what to do | §7 | by review | |
 | No `unwrap` on outside data | §7 | [panic-in-library](lints/C0005.md) in libraries; by review in the binary | certain |
+| An error for a missing argument or subcommand lists the choices | §7 | [cli-vc-ui-parse](lints/C0044.md) in crates on `vc_ui`; by review elsewhere | certain |
 | A failed step shows its last lines and the log path | §7 | by review | |
 | A usage error exits with 2, on stderr only | §7 | [cli-usage-error](lints/C0026.md) | certain |
 | Exit codes 3-63 are documented; 75 and 78 keep their meaning | §7 | by review | |
@@ -119,4 +122,4 @@ One row per practice of the guide: the section that states it, the lint that che
 
 ## Levels
 
-The shipped tiers enable the CLI lints from `small` on, because a single crate is often a CLI. The lints that fail rarely and point at a plain defect (`cli-help-clean`, `cli-usage-error`, `cli-plain-when-piped`) deny from `medium` on. The lints that ask for work in most existing CLIs (examples, help lines, completion, `--color`, the version line, standard flags) warn. `cli-json-output` is off: which commands print data is a judgement its estimate cannot make for every tool.
+The shipped tiers enable the CLI lints from `small` on, because a single crate is often a CLI. The lints that fail rarely and point at a plain defect (`cli-help-clean`, `cli-usage-error`, `cli-plain-when-piped`) deny from `medium` on. The lints that ask for work in most existing CLIs (examples, help lines, completion, `--color`, the version line, standard flags, parsing through `vc_ui`) warn. `cli-json-output` is off: which commands print data is a judgement its estimate cannot make for every tool.

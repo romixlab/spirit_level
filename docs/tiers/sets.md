@@ -205,6 +205,7 @@ Command-line tools: help, version, completion, colour, exit codes, secrets.
 | [C0037](../lints/C0037.md) | cli-secret-flags | `warn` |
 | [C0038](../lints/C0038.md) | cli-no-abbreviations | `warn` |
 | [C0039](../lints/C0039.md) | command-registry | `warn` |
+| [C0044](../lints/C0044.md) | cli-vc-ui-parse | `warn` |
 
 ### size { #size }
 

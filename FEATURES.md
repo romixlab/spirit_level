@@ -122,6 +122,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CODE-6` `command-registry`: a CLI past a size parameter registers commands per module, not in one central Subcommand enum (estimate).
 - ✅ `CODE-5` `build-script-clock`: build.rs reads no clock and finds git through the real git dir, so worktree builds stay clean.
 - ✅ `CODE-9` CLI lints (`sl_lints_cli`): spl builds each CLI and checks its help, examples, completion, colour, version line and exit codes; the map key `cli` and the `[cli]` table.
+- ✅ `CODE-21` `cli-vc-ui-parse`: a crate that depends on vhrd_cli's `vc_ui` parses its command line through `vc_ui`, whose errors list the choices (vhrd_cli UI-3), not through clap's `parse()` or `get_matches()`.
 
 ## STATE - shared state (fewer-locks)
 

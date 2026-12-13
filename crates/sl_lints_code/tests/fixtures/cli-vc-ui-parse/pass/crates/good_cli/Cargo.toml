@@ -1,0 +1,8 @@
+[package]
+name = "good_cli"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap.workspace = true
+vc_ui.workspace = true

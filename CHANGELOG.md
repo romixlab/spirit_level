@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `cli-vc-ui-parse` (C0044): a crate on `vc_ui` parses through `vc_ui::parse` or `vc_ui::matches`, not clap (CODE-21).
+
 ## [0.16.0] - 2026-12-13
 
 ### Changed

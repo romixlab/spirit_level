@@ -102,6 +102,7 @@ nav = [
         "lints/C0041.md",
         "lints/C0042.md",
         "lints/C0043.md",
+        "lints/C0044.md",
         "lints/D0001.md",
         "lints/D0002.md",
         "lints/D0003.md",
