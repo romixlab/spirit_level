@@ -32,7 +32,7 @@ fn check(extra: &[&str]) -> Command {
 }
 
 /// A pseudo-terminal of 100 columns and 30 rows: the controller to read and the terminal side
-fn pty() -> (OwnedFd, std::fs::File) {
+pub(crate) fn pty() -> (OwnedFd, std::fs::File) {
     let controller = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("open a pty");
     grantpt(&controller).expect("grant the pty");
     unlockpt(&controller).expect("unlock the pty");

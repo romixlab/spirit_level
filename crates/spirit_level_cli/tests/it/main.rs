@@ -4,6 +4,8 @@ mod cli;
 mod commit_msg;
 mod elf;
 #[cfg(unix)]
+mod guidance;
+#[cfg(unix)]
 mod progress;
 mod projects;
 mod tools;

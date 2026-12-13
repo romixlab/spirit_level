@@ -25,6 +25,18 @@ For people, findings are grouped by lint, denied groups first, then warnings, ea
 - **Excluded code:** a line per [`[[exclude]]` entry](configuration.md#leaving-code-out) before the summary: `excluded until 2027-03-31 (132 days): 2 crates (foo_old_ui, foo_old_net): frozen (40 findings left out)`.
 - **Summary** last: the result, how many lints ran, and the counts, with the excluded crates and path patterns.
 
+### When the output is not a terminal
+
+Scripts and agents read the report through a pipe. When stdout is not a terminal and there is a finding that no waiver or exception allows, the text report ends with how to treat the findings:
+
+```text
+A finding marks code that can be better: fix its cause (`spl explain CODE` says how).
+Waive only code that is right as it is, and say why the code is right.
+Do not add a baseline, exception, rename or level change only to pass.
+```
+
+A terminal and `--format json` do not show it. `spl baseline write`, with or without `--add`, prints the same lines after it records an entry.
+
 Colour is off when the output is not a terminal, with `NO_COLOR`, or with `--color never`. `--show-allowed` also lists findings allowed by waivers and exceptions; `--timings` shows the time of each analysis.
 
 ## Progress
