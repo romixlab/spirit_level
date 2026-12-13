@@ -1,5 +1,6 @@
 //! `spl baseline write` and `spl baseline prune`: the committed file of known findings
 
+use crate::guidance;
 use crate::progress::Display;
 use crate::registry::{Registered, Run};
 use crate::{lint_candidates, today};
@@ -175,6 +176,7 @@ fn write(a: WriteArgs) -> Result<Exit, String> {
         if written == 1 { "entry" } else { "entries" },
         if a.add { "added" } else { "written" }
     );
+    guidance::print(written > 0);
     Ok(Exit::SUCCESS)
 }
 

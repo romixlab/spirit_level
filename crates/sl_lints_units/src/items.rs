@@ -4,7 +4,7 @@ use crate::calls::Calls;
 use crate::docs::doc_unit;
 use crate::evidence::Evidence;
 use crate::names::{
-    Tables, alternatives, fixed_parts, is_float, is_time, render, with_bounds, words,
+    Tables, alternatives, fixed_parts, is_float, is_time, render, stored, with_bounds, words,
 };
 use crate::wrappers::{Num, camel, replace_words, snake};
 use crate::{BOUNDS, CRATE, Found, PLAIN, QUANTITY};
@@ -466,7 +466,7 @@ impl<'a> Items<'a> {
 
     /// The help of a plain number: the type its unit takes, its bounds, the new name and the dependency
     fn help(&self, d: &Decl<'_>, num: &Num, p: &Pick, point: bool) -> String {
-        let storage = num.storage.as_str();
+        let plain = num.storage.as_str();
         let time = p.lint == QUANTITY && is_time(&p.template);
         let rename = without_word(&d.key(), &p.word)
             .filter(|_| matches!(p.source, Source::Name("unit")))
@@ -495,9 +495,11 @@ impl<'a> Items<'a> {
             );
         }
         if point {
+            let fit = stored(plain, &p.template, None);
+            let (storage, note) = fit.map_or((plain, String::new()), |f| (f.storage, f.note));
             let (unix, device) = points(&p.template, storage);
             return format!(
-                "{} from {CRATE}::origins when it counts from the Unix epoch, {} when it counts from boot{}{rename}{atomic}{}",
+                "{} from {CRATE}::origins when it counts from the Unix epoch, {} when it counts from boot{}{note}{rename}{atomic}{}",
                 Self::offer(d, num, &[unix]),
                 Self::listed(d, num, &[device]),
                 holes(&p.template),
@@ -506,12 +508,14 @@ impl<'a> Items<'a> {
         }
         let range = self
             .ev
-            .range(d.name, d.attrs, storage, self.tables)
+            .range(d.name, d.attrs, plain, self.tables)
             .map(|r| (r.range, r.from))
             .or_else(|| {
                 num.nonzero_range()
                     .map(|r| (r, "it is never zero".to_owned()))
             });
+        let fit = stored(plain, &p.template, range.as_ref().map(|(r, _)| *r));
+        let (storage, note) = fit.map_or((plain, String::new()), |f| (f.storage, f.note));
         let types: Vec<String> = alternatives(&p.template)
             .map(|tpl| {
                 let ty = render(tpl, storage);
@@ -525,7 +529,7 @@ impl<'a> Items<'a> {
             .map(|(r, from)| format!(", bounded to {}..={} as {from}", r.0, r.1))
             .unwrap_or_default();
         format!(
-            "{} from {CRATE}{bounds}{}{rename}{atomic}{}",
+            "{} from {CRATE}{bounds}{}{note}{rename}{atomic}{}",
             Self::offer(d, num, &types),
             types.first().map(|t| holes(t)).unwrap_or_default(),
             self.dep_note(time)

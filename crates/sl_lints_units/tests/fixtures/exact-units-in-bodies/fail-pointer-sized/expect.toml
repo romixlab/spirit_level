@@ -1,0 +1,9 @@
+[[finding]]
+at = "src/lib.rs:4:9"
+contains = "`Fixed<Byte, One, u64>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:5:17"
+contains = "`Fixed<Byte, One, u64>`"
+confidence = "estimate"

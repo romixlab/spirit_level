@@ -17,4 +17,6 @@ pub struct Ring {
 
 ## How to fix
 
+`Index` and `Seq` are unsigned, and `exact_units` has no `usize` storage: see [storage](C0033.md#storage).
+
 Replace the plain number with the suggested type and name the thing it counts. Where an assertion or a doc comment fixes the range, the suggestion includes the bounds: `Index<Slot, u8, Range<0, 7>>`. A `len()` and other names outside `words` are never reported. Remove a word from `words` when it means something else in your project.

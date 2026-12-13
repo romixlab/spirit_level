@@ -6,6 +6,26 @@
 
 - A usage error for a missing argument or subcommand lists the choices with their help texts (CLI-4).
 
+## [0.17.1] - 2026-12-13
+
+### Changed
+
+- X0034 tests cargo-deny up to 0.22; `spl tools needed` installs 0.22.3 (TOOL-8).
+
+### Fixed
+
+- `deny-advisories` names the advisory of `patched` findings and stops giving source help for `yanked` (TOOL-8).
+
+## [0.17.0] - 2026-12-13
+
+### Added
+
+- A piped `spl check` or `baseline write` with findings ends with how to treat them (CLI-13).
+
+### Fixed
+
+- `exact_units` lints suggest only storages that compile: `usize` maps to a fixed width (CODE-11).
+
 ## [0.16.0] - 2026-12-13
 
 ### Changed

@@ -45,6 +45,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CLI-9` Tier ladder: `spl tiers` marks the tiers a project extends; `spl check --next` and `--at TIER` check one rung away with the project's overrides, a per-lint summary first.
 - ✅ `CLI-10` `spl badge`: a self-contained SVG README badge with the tier the project extends (`medium +2`) and a level vial whose bubble and colour show the share of lints turned on, between small and big; `readme-badges` asks for it linking the tier's book page and keeps the committed file current ([README badge](docs/badge.md)).
 - ✅ `CLI-11` `spl commit-msg FILE`: the commit-message-only lints (`commit-subject-length`, `commit-body-lines`, `commit-tested-line`) on one message, before it is a commit; no cargo metadata, no git history, so a `commit-msg` hook can run it on every commit. Denies with the finding and its limit; passes a project with no `spirit_level.toml`. `commit-prose` and `fixes-tag` still need the branch's history and stay in `spl check`.
+- ✅ `CLI-13` With stdout not a terminal, `spl check` with findings and `spl baseline write` that records some end with how to treat findings; JSON and terminals are unchanged ([output](docs/output.md#when-the-output-is-not-a-terminal)).
 
 ## DEP - dependents (crater-lite)
 
@@ -186,6 +187,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `TOOL-5` `tool-shadowed`: an out-of-range tool with an in-range one further down PATH is named by both path and version, in the table's `shadowed by` column, the JSON `shadow` field and the lint's help; `--spec`/`--components` skip it ([tools](docs/tools.md#a-tool-shadowed-on-path)).
 - ✅ `TOOL-6` tested ranges widened for cargo-deny 0.21 and cargo-machete 0.10: both parse unchanged, so only `tools.toml` and its tests move.
 - ✅ `TOOL-7` cargo-udeps runs on the pinned nightly: `toolchain-pinned`'s `nightly` (`Config::pinned_nightly`), never the plain `nightly` alias.
+- ✅ `TOOL-8` cargo-deny 0.22 in the tested range; `patched` and `yanked` advisory findings get the right help.
 
 ## BOOK - the book
 

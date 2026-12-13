@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// A scratch copy of a project, removed on drop
-struct Copy(PathBuf);
+pub(crate) struct Copy(PathBuf);
 
 impl std::ops::Deref for Copy {
     type Target = Path;
@@ -27,7 +27,7 @@ impl Drop for Copy {
 }
 
 /// The project `name`, copied to a fresh scratch directory of the test `test` (tests run at the same time)
-fn copy(name: &str, test: &str) -> Copy {
+pub(crate) fn copy(name: &str, test: &str) -> Copy {
     let from = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/projects")
         .join(name);

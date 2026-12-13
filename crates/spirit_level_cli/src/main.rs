@@ -20,6 +20,7 @@ mod commit_msg;
 mod config;
 mod dependents;
 mod explain;
+mod guidance;
 mod lints;
 mod pages;
 mod panics;

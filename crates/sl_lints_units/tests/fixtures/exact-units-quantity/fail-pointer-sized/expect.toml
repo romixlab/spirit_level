@@ -1,0 +1,29 @@
+[[finding]]
+at = "src/lib.rs:4:24"
+contains = "`Fixed<Byte, One, u64>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:5:18"
+contains = "`Fixed<Second, Milli, i64>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:6:21"
+contains = "`Fixed<Second, Nano, u64>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:7:22"
+contains = "`Fixed<Byte, One, u64, RangeU64<1, 18446744073709551615>>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:8:22"
+contains = "`Option<Fixed<Byte, One, u64>>`"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:11:27"
+contains = "`Fixed<Byte, One, u8, Range<0, 64>>`"
+confidence = "estimate"
