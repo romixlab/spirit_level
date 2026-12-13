@@ -9,5 +9,6 @@ Source lints read with `syn`, without type information:
 - `float-determinism`: float transcendentals in crates the map marks `deterministic`.
 - `random-state-hash`: `HashMap` / `HashSet` with the default random hasher in such crates.
 - `cli-subprocess`: `Command::new` of a binary of the same workspace.
+- `cli-vc-ui-parse`: clap's own `parse()` and `get_matches()` in a crate that depends on `vc_ui`.
 
 Depends on `sl_analysis`, `sl_core`, `sl_model` and `syn`.

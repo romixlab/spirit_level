@@ -45,6 +45,10 @@ reason = "short flags are habits across tools; a different meaning turns a habit
 level = "warn"
 reason = "a caller tells a wrong call from a failure by exit code 2"
 
+[lints.cli-vc-ui-parse]
+level = "warn"
+reason = "vc_ui lists the choices of a missing argument or subcommand; older CLIs on vc_ui still call clap and change when touched"
+
 [lints.cli-version-line]
 level = "warn"
 reason = "the SHA and commit time say which build runs; older CLIs print other formats"

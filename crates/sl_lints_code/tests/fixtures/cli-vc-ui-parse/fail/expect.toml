@@ -1,0 +1,26 @@
+[[finding]]
+at = "crates/builder_cli/src/main.rs:6:24"
+contains = ".get_matches() is clap's own parsing"
+
+[[finding]]
+at = "crates/builder_cli/src/main.rs:7:22"
+
+[[finding]]
+at = "crates/builder_cli/src/main.rs:9:9"
+
+[[finding]]
+at = "crates/builder_cli/src/main.rs:13:10"
+
+[[finding]]
+at = "crates/derive_cli/src/main.rs:10:15"
+contains = "Cli::parse() is clap's own parsing"
+
+[[finding]]
+at = "crates/derive_cli/src/main.rs:15:5"
+
+[[finding]]
+at = "crates/derive_cli/src/main.rs:19:5"
+
+[[finding]]
+at = "crates/derive_cli/src/main.rs:24:5"
+contains = "A::parse() is clap's own parsing"

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `cli-vc-ui-parse` (C0044): a crate on `vc_ui` parses through `vc_ui::parse` or `vc_ui::matches`, not clap (CODE-21).
+
 ### Changed
 
 - A usage error for a missing argument or subcommand lists the choices with their help texts (CLI-4).

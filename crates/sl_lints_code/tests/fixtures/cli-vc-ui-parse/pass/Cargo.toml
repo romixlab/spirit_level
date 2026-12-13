@@ -1,0 +1,8 @@
+[workspace]
+members = ["crates/*"]
+exclude = ["stubs"]
+resolver = "3"
+
+[workspace.dependencies]
+clap = { path = "stubs/clap" }
+vc_ui = { path = "stubs/vc_ui" }

@@ -98,6 +98,7 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [C0037](C0037.md) | [cli-secret-flags](C0037.md) | no option takes a secret as its value | [cli](../tiers/sets.md#cli) | warn | warn | warn | warn | off | off | off | off |
 | [C0038](C0038.md) | [cli-no-abbreviations](C0038.md) | a CLI runs no subcommand from a unique prefix | [cli](../tiers/sets.md#cli) | warn | warn | deny | deny | off | off | off | off |
 | [C0039](C0039.md) | [command-registry](C0039.md) | a CLI with many commands registers each command group in its own module | [cli](../tiers/sets.md#cli) | warn | warn | warn | warn | off | off | off | off |
+| [C0044](C0044.md) | [cli-vc-ui-parse](C0044.md) | a crate that depends on vc_ui parses its command line through vc_ui, not through clap | [cli](../tiers/sets.md#cli) | warn | warn | warn | warn | off | off | off | off |
 
 ## clippy
 
