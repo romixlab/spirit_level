@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-13
+
 ### Changed
 
 - X0034 tests cargo-deny up to 0.22; `spl tools needed` installs 0.22.3 (TOOL-8).
