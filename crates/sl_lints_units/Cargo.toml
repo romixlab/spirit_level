@@ -18,6 +18,7 @@ sl_model.workspace = true
 syn.workspace = true
 
 [dev-dependencies]
+exact_units = { workspace = true, features = ["counting", "information", "time"] }
 sl_testkit.workspace = true
 
 [lints]
