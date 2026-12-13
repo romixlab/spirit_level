@@ -122,7 +122,7 @@ fn mixed(name: &str) -> Setup {
     Setup::new(
         name,
         &[
-            ("cargo-deny", "echo 'cargo-deny 0.20.9'"),
+            ("cargo-deny", "echo 'cargo-deny 0.22.3'"),
             (
                 "typos",
                 "[ \"$1\" = --version ] && echo 'typos-cli 1.50.3'; exit 0",
@@ -149,7 +149,7 @@ fn table_lists_each_tool_and_exits_1_when_one_is_missing() {
     assert_eq!(
         line("cargo-deny"),
         format!(
-            "cargo-deny >=0.20, <0.22 0.20.9 in range {} - deny-bans",
+            "cargo-deny >=0.20, <0.23 0.22.3 in range {} - deny-bans",
             s.bin("cargo-deny")
         )
     );
@@ -176,7 +176,7 @@ fn spec_prints_crate_at_version_and_missing_filters() {
     let o = s.spl(&["tools", "needed", "--spec"]);
     assert_eq!(
         stdout(&o),
-        "cargo-deny@0.21.0\ncargo-machete@0.10.1\ntypos-cli@1.52.2\n"
+        "cargo-deny@0.22.3\ncargo-machete@0.10.1\ntypos-cli@1.52.2\n"
     );
     assert_eq!(o.status.code(), Some(1));
     let o = s.spl(&["tools", "needed", "--spec", "--missing"]);

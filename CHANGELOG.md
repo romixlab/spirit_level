@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- X0034 tests cargo-deny up to 0.22; `spl tools needed` installs 0.22.3 (TOOL-8).
+
 ### Fixed
 
 - `deny-advisories` names the advisory of `patched` findings and stops giving source help for `yanked` (TOOL-8).

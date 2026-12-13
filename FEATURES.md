@@ -186,6 +186,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `TOOL-5` `tool-shadowed`: an out-of-range tool with an in-range one further down PATH is named by both path and version, in the table's `shadowed by` column, the JSON `shadow` field and the lint's help; `--spec`/`--components` skip it ([tools](docs/tools.md#a-tool-shadowed-on-path)).
 - ✅ `TOOL-6` tested ranges widened for cargo-deny 0.21 and cargo-machete 0.10: both parse unchanged, so only `tools.toml` and its tests move.
 - ✅ `TOOL-7` cargo-udeps runs on the pinned nightly: `toolchain-pinned`'s `nightly` (`Config::pinned_nightly`), never the plain `nightly` alias.
+- ✅ `TOOL-8` cargo-deny 0.22 in the tested range; `patched` and `yanked` advisory findings get the right help.
 
 ## BOOK - the book
 
