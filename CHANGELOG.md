@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-13
+
 ### Added
 
 - A piped `spl check` or `baseline write` with findings ends with how to treat them (CLI-13).
