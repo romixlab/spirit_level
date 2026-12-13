@@ -99,7 +99,7 @@ fn today(s: Option<String>) -> Result<Date, String> {
 fn main() -> ExitCode {
     vc_ui::restore_sigpipe();
     vc_complete::complete(cli);
-    let matches = cli().get_matches();
+    let matches = vc_ui::matches(cli);
     // the records' day follows the injected today, so a test's records are the same on every run
     let day = std::env::var("SPIRIT_LEVEL_TODAY")
         .ok()
@@ -110,4 +110,26 @@ fn main() -> ExitCode {
     cli.progress.apply();
     // every error that ends a run is a configuration or usage error (exit 2)
     vc_ui::finish(TOOL, registry::run(&matches), |_| Some(Exit::BAD_ARGS)).into()
+}
+
+#[cfg(test)]
+mod choices_tests {
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn usage_errors_list_the_choices() {
+        // CARGO_BIN_EXE_* is set for integration tests only, which also make cargo build the binary
+        let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(
+            || {
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .ancestors()
+                    .find(|dir| dir.join("Cargo.lock").is_file())
+                    .expect("the workspace root")
+                    .join("target")
+            },
+            PathBuf::from,
+        );
+        let bin = target.join("debug").join("spl");
+        vc_test::missing_choices_listed(&bin, &super::cli());
+    }
 }

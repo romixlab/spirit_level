@@ -42,6 +42,7 @@ vc_usage.workspace = true
 vc_build.workspace = true
 
 [dev-dependencies]
+vc_test.workspace = true
 serde_json.workspace = true
 sl_firmware = { workspace = true, features = ["synth"] }
 

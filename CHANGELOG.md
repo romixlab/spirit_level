@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- A usage error for a missing argument or subcommand lists the choices with their help texts (CLI-4).
+
 ## [0.16.0] - 2026-12-13
 
 ### Changed
