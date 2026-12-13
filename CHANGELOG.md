@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `deny-advisories` names the advisory of `patched` findings and stops giving source help for `yanked` (TOOL-8).
+
 ## [0.16.0] - 2026-12-13
 
 ### Changed
