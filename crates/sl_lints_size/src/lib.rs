@@ -3,7 +3,7 @@
 use sl_analysis::syntax::{complexity, functions, without_tests};
 use sl_analysis::{Analysis, Context, lint};
 use sl_core::{Diagnostic, Level, LintMeta, Span};
-use sl_model::{FileKind, LineCount, count_lines};
+use sl_model::{FileKind, LineCount, Package, SourceFile, count_lines};
 use std::collections::BTreeMap;
 
 lint!(CRATE_LINES, "S0001", "crate-lines", "size", "a crate's src/ stays under its line limit",
@@ -120,58 +120,10 @@ impl Analysis for Size {
                 continue;
             }
             let files = p.sources(pkg);
-            let (mut src, mut test) = (LineCount::default(), LineCount::default());
-            for f in files {
-                match f.kind {
-                    FileKind::Build => {}
-                    _ if cx.is_test_file(pkg, f) => test += f.lines,
-                    _ => src += f.lines,
-                }
-            }
-            let root = files
-                .iter()
-                .find(|f| f.is_crate_root())
-                .map_or_else(|| pkg.manifest.rel.clone(), |f| f.rel.clone());
-            for (id, count, what) in [
-                ("crate-lines", src.code, "src/"),
-                ("test-lines", test.code, "tests, benches and examples"),
-            ] {
-                // a crate of nothing but tests is where the help sends them: test-binaries judges it, by its binaries
-                if id == "test-lines" && src.code == 0 {
-                    continue;
-                }
-                let params = cx.params_for(id, pkg);
-                let max = params.int("max-lines");
-                let name = &pkg.name;
-                let found = Against::of(i64::from(count), max, params.float("warn-share")).finding(
-                    id,
-                    format!("crate:{name}"),
-                    || format!("{name} has {count} code lines in {what} (limit {max})"),
-                    |left| format!("{name} has {count} of {max} code lines in {what}, {left} left"),
-                    if id == "crate-lines" {
-                        CRATE_HELP
-                    } else {
-                        TEST_HELP
-                    },
-                );
-                if let Some(d) = found {
-                    cx.emit(d.span(Span::new(root.clone(), 0)).krate(name).metric(
-                        "code-lines",
-                        f64::from(count),
-                        Some(max as f64),
-                    ));
-                }
-            }
+            crate_lines(cx, pkg, files);
+            let limits = FunctionLimits::of(cx, pkg);
             let module = cx.params_for("module-lines", pkg);
             let (module_max, module_share) = (module.int("max-lines"), module.float("warn-share"));
-            let function = cx.params_for("function-lines", pkg);
-            let (fn_max, fn_target, fn_share) = (
-                function.int("max-lines"),
-                function.int("target-lines"),
-                function.float("warn-share"),
-            );
-            let complex = cx.params_for("function-complexity", pkg);
-            let (cx_max, cx_share) = (complex.int("max"), complex.float("warn-share"));
             for f in files
                 .iter()
                 .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
@@ -196,78 +148,145 @@ impl Analysis for Size {
                         Some(module_max as f64),
                     ));
                 }
-                if !(cx.enabled("function-lines") || cx.enabled("function-complexity")) {
-                    continue;
-                }
-                let Ok(ast) = f.ast() else { continue };
-                let ast = without_tests(ast);
-                let lines: Vec<&str> = f.text.lines().collect();
-                for func in functions(&ast, &f.module) {
-                    let (a, b) = func.lines;
-                    let body = lines
-                        .get(a.saturating_sub(1) as usize..(b as usize).min(lines.len()))
-                        .map(|l| l.join("\n"))
-                        .unwrap_or_default();
-                    let code = count_lines(&body).code;
-                    let item = format!("{}::{}", pkg.name, func.path);
-                    let span = Span::new(f.rel.clone(), a).to(b);
-                    let against = Against::of(i64::from(code), fn_max, fn_share);
-                    if !matches!(against, Against::Over)
-                        && fn_target > 0
-                        && i64::from(code) > fn_target
-                    {
-                        cx.emit(
-                            Diagnostic::new("function-lines", &item, format!("{} has {code} code lines, above the target {fn_target} (limit {fn_max})", func.path))
-                                .span(span.clone())
-                                .krate(&pkg.name)
-                                .metric("code-lines", f64::from(code), Some(fn_target as f64))
-                                .at_most(Level::Warn)
-                                .help("the limit is moving down to the target: split it into steps with names while it is in hand"),
-                        );
-                    } else if let Some(d) = against.finding(
-                        "function-lines",
-                        &item,
-                        || format!("{} has {code} code lines (limit {fn_max})", func.path),
-                        |left| {
-                            format!(
-                                "{} has {code} of {fn_max} code lines, {left} left",
-                                func.path
-                            )
-                        },
-                        FUNCTION_HELP,
-                    ) {
-                        cx.emit(d.span(span.clone()).krate(&pkg.name).metric(
-                            "code-lines",
-                            f64::from(code),
-                            Some(fn_max as f64),
-                        ));
-                    }
-                    let c = complexity(func.block);
-                    if let Some(d) = Against::of(i64::from(c), cx_max, cx_share).finding(
-                        "function-complexity",
-                        &item,
-                        || {
-                            format!(
-                                "{} has cyclomatic complexity {c} (limit {cx_max})",
-                                func.path
-                            )
-                        },
-                        |left| {
-                            format!(
-                                "{} has cyclomatic complexity {c} of {cx_max}, {left} left",
-                                func.path
-                            )
-                        },
-                        COMPLEXITY_HELP,
-                    ) {
-                        cx.emit(d.span(span).krate(&pkg.name).metric(
-                            "complexity",
-                            f64::from(c),
-                            Some(cx_max as f64),
-                        ));
-                    }
+                if cx.enabled("function-lines") || cx.enabled("function-complexity") {
+                    function_sizes(cx, pkg, f, &limits);
                 }
             }
+        }
+    }
+}
+
+/// `crate-lines` and `test-lines`: the code lines of a crate's library and binaries, and of its tests
+fn crate_lines(cx: &Context<'_>, pkg: &Package, files: &[SourceFile]) {
+    let (mut src, mut test) = (LineCount::default(), LineCount::default());
+    for f in files {
+        match f.kind {
+            FileKind::Build => {}
+            _ if cx.is_test_file(pkg, f) => test += f.lines,
+            _ => src += f.lines,
+        }
+    }
+    let root = files
+        .iter()
+        .find(|f| f.is_crate_root())
+        .map_or_else(|| pkg.manifest.rel.clone(), |f| f.rel.clone());
+    for (id, count, what) in [
+        ("crate-lines", src.code, "src/"),
+        ("test-lines", test.code, "tests, benches and examples"),
+    ] {
+        // a crate of nothing but tests is where the help sends them: test-binaries judges it, by its binaries
+        if id == "test-lines" && src.code == 0 {
+            continue;
+        }
+        let params = cx.params_for(id, pkg);
+        let max = params.int("max-lines");
+        let name = &pkg.name;
+        let found = Against::of(i64::from(count), max, params.float("warn-share")).finding(
+            id,
+            format!("crate:{name}"),
+            || format!("{name} has {count} code lines in {what} (limit {max})"),
+            |left| format!("{name} has {count} of {max} code lines in {what}, {left} left"),
+            if id == "crate-lines" {
+                CRATE_HELP
+            } else {
+                TEST_HELP
+            },
+        );
+        if let Some(d) = found {
+            cx.emit(d.span(Span::new(root.clone(), 0)).krate(name).metric(
+                "code-lines",
+                f64::from(count),
+                Some(max as f64),
+            ));
+        }
+    }
+}
+
+/// The parameters of `function-lines` and `function-complexity` for one crate
+struct FunctionLimits {
+    lines_max: i64,
+    lines_target: i64,
+    lines_share: f64,
+    complexity_max: i64,
+    complexity_share: f64,
+}
+
+impl FunctionLimits {
+    fn of(cx: &Context<'_>, pkg: &Package) -> Self {
+        let lines = cx.params_for("function-lines", pkg);
+        let complexity = cx.params_for("function-complexity", pkg);
+        Self {
+            lines_max: lines.int("max-lines"),
+            lines_target: lines.int("target-lines"),
+            lines_share: lines.float("warn-share"),
+            complexity_max: complexity.int("max"),
+            complexity_share: complexity.float("warn-share"),
+        }
+    }
+}
+
+/// `function-lines` and `function-complexity` for the functions of one file, test code left out
+fn function_sizes(cx: &Context<'_>, pkg: &Package, f: &SourceFile, limits: &FunctionLimits) {
+    let Ok(ast) = f.ast() else { return };
+    let ast = without_tests(ast);
+    let lines: Vec<&str> = f.text.lines().collect();
+    let (max, target) = (limits.lines_max, limits.lines_target);
+    for func in functions(&ast, &f.module) {
+        let (a, b) = func.lines;
+        let body = lines
+            .get(a.saturating_sub(1) as usize..(b as usize).min(lines.len()))
+            .map(|l| l.join("\n"))
+            .unwrap_or_default();
+        let code = count_lines(&body).code;
+        let item = format!("{}::{}", pkg.name, func.path);
+        let span = Span::new(f.rel.clone(), a).to(b);
+        let against = Against::of(i64::from(code), max, limits.lines_share);
+        if !matches!(against, Against::Over) && target > 0 && i64::from(code) > target {
+            cx.emit(
+                Diagnostic::new("function-lines", &item, format!("{} has {code} code lines, above the target {target} (limit {max})", func.path))
+                    .span(span.clone())
+                    .krate(&pkg.name)
+                    .metric("code-lines", f64::from(code), Some(target as f64))
+                    .at_most(Level::Warn)
+                    .help("the limit is moving down to the target: split it into steps with names while it is in hand"),
+            );
+        } else if let Some(d) = against.finding(
+            "function-lines",
+            &item,
+            || format!("{} has {code} code lines (limit {max})", func.path),
+            |left| format!("{} has {code} of {max} code lines, {left} left", func.path),
+            FUNCTION_HELP,
+        ) {
+            cx.emit(d.span(span.clone()).krate(&pkg.name).metric(
+                "code-lines",
+                f64::from(code),
+                Some(max as f64),
+            ));
+        }
+        let c = complexity(func.block);
+        let c_max = limits.complexity_max;
+        if let Some(d) = Against::of(i64::from(c), c_max, limits.complexity_share).finding(
+            "function-complexity",
+            &item,
+            || {
+                format!(
+                    "{} has cyclomatic complexity {c} (limit {c_max})",
+                    func.path
+                )
+            },
+            |left| {
+                format!(
+                    "{} has cyclomatic complexity {c} of {c_max}, {left} left",
+                    func.path
+                )
+            },
+            COMPLEXITY_HELP,
+        ) {
+            cx.emit(d.span(span).krate(&pkg.name).metric(
+                "complexity",
+                f64::from(c),
+                Some(c_max as f64),
+            ));
         }
     }
 }
