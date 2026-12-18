@@ -2,6 +2,7 @@
 level = "deny"
 reason = "fixture"
 max-flat = 3
+warn-share = 1
 
 [[exclude]]
 crates = ["d"]

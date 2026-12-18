@@ -1,6 +1,7 @@
 [lints.crate-folder-size]
 level = "deny"
 max-flat = 2
+warn-share = 1
 max-crates = 3
 reason = "fixture"
 

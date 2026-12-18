@@ -7,24 +7,30 @@ use sl_model::{FileKind, LineCount, count_lines};
 use std::collections::BTreeMap;
 
 lint!(CRATE_LINES, "S0001", "crate-lines", "size", "a crate's src/ stays under its line limit",
-    params: [("max-lines", Int, "20000", "code lines in src/ above which a crate is reported")],
+    params: [("max-lines", Int, "20000", "code lines in src/ above which a crate is reported"),
+             ("warn-share", Float, "0.9", "share of the limit past which a finding is a warning before the limit; 1: none")],
     needs: [], fix: None);
 lint!(TEST_LINES, "S0005", "test-lines", "size", "a library's or binary's test code stays under its line limit",
-    params: [("max-lines", Int, "20000", "code lines in tests/, benches/ and examples/ above which a crate is reported")],
+    params: [("max-lines", Int, "20000", "code lines in tests/, benches/ and examples/ above which a crate is reported"),
+             ("warn-share", Float, "0.9", "share of the limit past which a finding is a warning before the limit; 1: none")],
     needs: [], fix: None);
 lint!(MODULE_LINES, "S0004", "module-lines", "size", "a source file stays under its line limit",
-    params: [("max-lines", Int, "1000", "code lines of one file above which it is reported")],
+    params: [("max-lines", Int, "1000", "code lines of one file above which it is reported"),
+             ("warn-share", Float, "0.9", "share of the limit past which a finding is a warning before the limit; 1: none")],
     needs: [], fix: None);
 lint!(FUNCTION_LINES, "S0003", "function-lines", "size", "a function stays under its line limit",
     params: [("max-lines", Int, "150", "code lines of one function above which it is reported"),
-             ("target-lines", Int, "0", "a lower limit to tighten toward: a function above it but within max-lines is reported as a warning at most; 0: none")],
+             ("target-lines", Int, "0", "a lower limit to tighten toward: a function above it but within max-lines is reported as a warning at most; 0: none"),
+             ("warn-share", Float, "0.9", "share of the limit past which a finding is a warning before the limit; 1: none")],
     needs: [], fix: None);
 lint!(CRATE_FOLDER_SIZE, "S0006", "crate-folder-size", "size", "a folder holds no more crate folders than its limit",
     params: [("max-flat", Int, "80", "crate folders side by side in a folder that is not a layer folder (a flat crates/) above which it is reported"),
-             ("max-crates", Int, "100", "crate folders in one layer or discipline folder above which it is reported")],
+             ("max-crates", Int, "100", "crate folders in one layer or discipline folder above which it is reported"),
+             ("warn-share", Float, "0.9", "share of the limit past which a finding is a warning before the limit; 1: none")],
     needs: [], fix: None);
 lint!(FUNCTION_COMPLEXITY, "S0002", "function-complexity", "size", "a function's cyclomatic complexity stays under its limit",
-    params: [("max", Int, "15", "the highest complexity allowed")],
+    params: [("max", Int, "15", "the highest complexity allowed"),
+             ("warn-share", Float, "0.9", "share of the limit past which a finding is a warning before the limit; 1: none")],
     needs: [], fix: None);
 
 /// The size analysis
@@ -41,6 +47,48 @@ static LINTS: &[&LintMeta] = &[
     &FUNCTION_COMPLEXITY,
     &CRATE_FOLDER_SIZE,
 ];
+
+/// Where a measure stands against its limit
+enum Against {
+    /// Past the limit: reported at the lint's level
+    Over,
+    /// Past the lint's `warn-share` of the limit but within it: a warning, with what is left
+    Near(i64),
+    /// Not reported
+    Under,
+}
+
+impl Against {
+    fn of(count: i64, max: i64, share: f64) -> Self {
+        if count > max {
+            Self::Over
+        } else if count as f64 > share * max as f64 {
+            Self::Near(max - count)
+        } else {
+            Self::Under
+        }
+    }
+
+    /// The finding with the message of its case, capped at warn when near; None when under
+    fn finding(
+        self,
+        lint: &str,
+        item: impl Into<String>,
+        over: impl FnOnce() -> String,
+        near: impl FnOnce(i64) -> String,
+        help: &str,
+    ) -> Option<Diagnostic> {
+        match self {
+            Self::Over => Some(Diagnostic::new(lint, item, over()).help(help)),
+            Self::Near(left) => Some(
+                Diagnostic::new(lint, item, near(left))
+                    .at_most(Level::Warn)
+                    .help(format!("the limit is near, plan it now: {help}")),
+            ),
+            Self::Under => None,
+        }
+    }
+}
 
 impl Analysis for Size {
     fn name(&self) -> &'static str {
@@ -83,37 +131,56 @@ impl Analysis for Size {
                 if id == "test-lines" && src.code == 0 {
                     continue;
                 }
-                let max = cx.params_for(id, pkg).int("max-lines");
-                if i64::from(count) > max {
-                    cx.emit(
-                        Diagnostic::new(id, format!("crate:{}", pkg.name), format!("{} has {count} code lines in {what} (limit {max})", pkg.name))
-                            .span(Span::new(root.clone(), 0))
-                            .krate(&pkg.name)
-                            .metric("code-lines", f64::from(count), Some(max as f64))
-                            .help(if id == "crate-lines" {
-                                "split it along its seams (types, a heavy dependency, parts that change at their own pace); when it must stay big for a while, add an exception with a reason and an expiry"
-                            } else {
-                                "move tests into a crate of their own, or split the crate they test"
-                            }),
-                    );
+                let params = cx.params_for(id, pkg);
+                let max = params.int("max-lines");
+                let name = &pkg.name;
+                let found = Against::of(i64::from(count), max, params.float("warn-share")).finding(
+                    id,
+                    format!("crate:{name}"),
+                    || format!("{name} has {count} code lines in {what} (limit {max})"),
+                    |left| format!("{name} has {count} of {max} code lines in {what}, {left} left"),
+                    if id == "crate-lines" {
+                        "split it along its seams (types, a heavy dependency, parts that change at their own pace); when it must stay big for a while, add an exception with a reason and an expiry"
+                    } else {
+                        "move tests into a crate of their own, or split the crate they test"
+                    },
+                );
+                if let Some(d) = found {
+                    cx.emit(d.span(Span::new(root.clone(), 0)).krate(name).metric(
+                        "code-lines",
+                        f64::from(count),
+                        Some(max as f64),
+                    ));
                 }
             }
-            let module_max = cx.params_for("module-lines", pkg).int("max-lines");
-            let fn_max = cx.params_for("function-lines", pkg).int("max-lines");
-            let fn_target = cx.params_for("function-lines", pkg).int("target-lines");
-            let cx_max = cx.params_for("function-complexity", pkg).int("max");
+            let module = cx.params_for("module-lines", pkg);
+            let (module_max, module_share) = (module.int("max-lines"), module.float("warn-share"));
+            let function = cx.params_for("function-lines", pkg);
+            let (fn_max, fn_target, fn_share) = (
+                function.int("max-lines"),
+                function.int("target-lines"),
+                function.float("warn-share"),
+            );
+            let complex = cx.params_for("function-complexity", pkg);
+            let (cx_max, cx_share) = (complex.int("max"), complex.float("warn-share"));
             for f in files
                 .iter()
                 .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
             {
-                if i64::from(f.lines.code) > module_max {
-                    cx.emit(
-                        Diagnostic::new("module-lines", format!("file:{}", f.rel), format!("{} has {} code lines (limit {module_max})", f.rel, f.lines.code))
-                            .span(Span::new(f.rel.clone(), 0))
-                            .krate(&pkg.name)
-                            .metric("code-lines", f64::from(f.lines.code), Some(module_max as f64))
-                            .help("split the module by what its parts are about; a type and its impls can move to a file of their own"),
-                    );
+                let code = f.lines.code;
+                let found = Against::of(i64::from(code), module_max, module_share).finding(
+                    "module-lines",
+                    format!("file:{}", f.rel),
+                    || format!("{} has {code} code lines (limit {module_max})", f.rel),
+                    |left| format!("{} has {code} of {module_max} code lines, {left} left", f.rel),
+                    "split the module by what its parts are about; a type and its impls can move to a file of their own",
+                );
+                if let Some(d) = found {
+                    cx.emit(d.span(Span::new(f.rel.clone(), 0)).krate(&pkg.name).metric(
+                        "code-lines",
+                        f64::from(code),
+                        Some(module_max as f64),
+                    ));
                 }
                 if !(cx.enabled("function-lines") || cx.enabled("function-complexity")) {
                     continue;
@@ -129,32 +196,42 @@ impl Analysis for Size {
                         .unwrap_or_default();
                     let code = count_lines(&body).code;
                     let item = format!("{}::{}", pkg.name, func.path);
-                    if i64::from(code) > fn_max {
-                        cx.emit(
-                            Diagnostic::new("function-lines", &item, format!("{} has {code} code lines (limit {fn_max})", func.path))
-                                .span(Span::new(f.rel.clone(), a).to(b))
-                                .krate(&pkg.name)
-                                .metric("code-lines", f64::from(code), Some(fn_max as f64))
-                                .help("split it into steps with names; a long match often wants a function per arm"),
-                        );
-                    } else if fn_target > 0 && i64::from(code) > fn_target {
+                    let span = Span::new(f.rel.clone(), a).to(b);
+                    let against = Against::of(i64::from(code), fn_max, fn_share);
+                    if !matches!(against, Against::Over) && fn_target > 0 && i64::from(code) > fn_target {
                         cx.emit(
                             Diagnostic::new("function-lines", &item, format!("{} has {code} code lines, above the target {fn_target} (limit {fn_max})", func.path))
-                                .span(Span::new(f.rel.clone(), a).to(b))
+                                .span(span.clone())
                                 .krate(&pkg.name)
                                 .metric("code-lines", f64::from(code), Some(fn_target as f64))
                                 .at_most(Level::Warn)
                                 .help("the limit is moving down to the target: split it into steps with names while it is in hand"),
                         );
+                    } else if let Some(d) = against.finding(
+                        "function-lines",
+                        &item,
+                        || format!("{} has {code} code lines (limit {fn_max})", func.path),
+                        |left| format!("{} has {code} of {fn_max} code lines, {left} left", func.path),
+                        "split it into steps with names; a long match often wants a function per arm",
+                    ) {
+                        cx.emit(
+                            d.span(span.clone())
+                                .krate(&pkg.name)
+                                .metric("code-lines", f64::from(code), Some(fn_max as f64)),
+                        );
                     }
                     let c = complexity(func.block);
-                    if i64::from(c) > cx_max {
+                    if let Some(d) = Against::of(i64::from(c), cx_max, cx_share).finding(
+                        "function-complexity",
+                        &item,
+                        || format!("{} has cyclomatic complexity {c} (limit {cx_max})", func.path),
+                        |left| format!("{} has cyclomatic complexity {c} of {cx_max}, {left} left", func.path),
+                        "pull branches out into functions or a table; early returns flatten nesting",
+                    ) {
                         cx.emit(
-                            Diagnostic::new("function-complexity", &item, format!("{} has cyclomatic complexity {c} (limit {cx_max})", func.path))
-                                .span(Span::new(f.rel.clone(), a).to(b))
+                            d.span(span)
                                 .krate(&pkg.name)
-                                .metric("complexity", f64::from(c), Some(cx_max as f64))
-                                .help("pull branches out into functions or a table; early returns flatten nesting"),
+                                .metric("complexity", f64::from(c), Some(cx_max as f64)),
                         );
                     }
                 }
@@ -177,6 +254,7 @@ fn folder_size(cx: &Context<'_>) {
     }
     let is_layer = |name: &str| cx.map().is_some_and(|m| m.layer(name).is_some());
     let params = cx.params("crate-folder-size");
+    let share = params.float("warn-share");
     let root = &p.root_manifest;
     let span = Span::new(root.rel.clone(), root.line(&["workspace", "members"]));
     for (folder, count) in folders {
@@ -194,22 +272,24 @@ fn folder_size(cx: &Context<'_>) {
                 "group the crates by layer, crates/<layer>/<crate>, as the crate map's layers say; a layer of about 100 crates then splits by discipline",
             )
         };
-        if i64::from(count) > max {
-            let shown = if folder.is_empty() {
-                "the workspace root"
-            } else {
-                folder
-            };
-            cx.emit(
-                Diagnostic::new(
-                    "crate-folder-size",
-                    format!("folder:{folder}"),
-                    format!("{shown} holds {count} crate folders (limit {max})"),
-                )
-                .span(span.clone())
-                .metric("crate-folders", f64::from(count), Some(max as f64))
-                .help(help),
-            );
+        let shown = if folder.is_empty() {
+            "the workspace root"
+        } else {
+            folder
+        };
+        let found = Against::of(i64::from(count), max, share).finding(
+            "crate-folder-size",
+            format!("folder:{folder}"),
+            || format!("{shown} holds {count} crate folders (limit {max})"),
+            |left| format!("{shown} holds {count} of {max} crate folders, {left} left"),
+            help,
+        );
+        if let Some(d) = found {
+            cx.emit(d.span(span.clone()).metric(
+                "crate-folders",
+                f64::from(count),
+                Some(max as f64),
+            ));
         }
     }
 }

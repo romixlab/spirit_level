@@ -1,1 +1,1 @@
-params = { max-flat = 3 }
+params = { max-flat = 3, warn-share = 1 }
