@@ -98,10 +98,12 @@ fn quoted(s: &str) -> String {
     Value::from(s).to_string()
 }
 
-/// Whether a finding may be recorded: not allowed, not a candidate, not about the baseline itself
+/// Whether a finding may be recorded: not allowed, not a candidate, not capped at warn by its lint, not about the
+/// baseline itself. A capped finding never fails, and an entry for it would know the deny past the limit it warns of.
 fn recordable(d: &Diagnostic) -> bool {
     d.allowed.is_none()
         && d.confidence != Confidence::Candidate
+        && d.at_most.is_none_or(|cap| cap == Level::Deny)
         && !OWN_LINTS.contains(&d.lint.as_str())
 }
 
