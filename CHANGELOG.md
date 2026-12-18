@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-18
+
 ### Added
 
 - Every size lint warns past `warn-share` (default 0.9) of its limit and names the headroom left (SIZE-4).
