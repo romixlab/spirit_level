@@ -48,6 +48,17 @@ static LINTS: &[&LintMeta] = &[
     &CRATE_FOLDER_SIZE,
 ];
 
+// Each help weighs a split along a real seam against an exception asked of the owner.
+const CRATE_HELP: &str = "split it along its seams (types, a heavy dependency, parts that change at their own pace); when it must stay big for a while, add an exception with a reason and an expiry";
+const TEST_HELP: &str = "move tests into a crate of their own, or split the crate they test";
+const MODULE_HELP: &str = "split the module by what its parts are about; a type and its impls can move to a file of their own";
+const FUNCTION_HELP: &str =
+    "split it into steps with names; a long match often wants a function per arm";
+const COMPLEXITY_HELP: &str =
+    "pull branches out into functions or a table; early returns flatten nesting";
+const FLAT_HELP: &str = "group the crates by layer, crates/<layer>/<crate>, as the crate map's layers say; a layer of about 100 crates then splits by discipline";
+const LAYER_HELP: &str = "split the layer folder by discipline, crates/<layer>/<discipline>/<crate>, with the map key `discipline`";
+
 /// Where a measure stands against its limit
 enum Against {
     /// Past the limit: reported at the lint's level
@@ -140,9 +151,9 @@ impl Analysis for Size {
                     || format!("{name} has {count} code lines in {what} (limit {max})"),
                     |left| format!("{name} has {count} of {max} code lines in {what}, {left} left"),
                     if id == "crate-lines" {
-                        "split it along its seams (types, a heavy dependency, parts that change at their own pace); when it must stay big for a while, add an exception with a reason and an expiry"
+                        CRATE_HELP
                     } else {
-                        "move tests into a crate of their own, or split the crate they test"
+                        TEST_HELP
                     },
                 );
                 if let Some(d) = found {
@@ -172,8 +183,13 @@ impl Analysis for Size {
                     "module-lines",
                     format!("file:{}", f.rel),
                     || format!("{} has {code} code lines (limit {module_max})", f.rel),
-                    |left| format!("{} has {code} of {module_max} code lines, {left} left", f.rel),
-                    "split the module by what its parts are about; a type and its impls can move to a file of their own",
+                    |left| {
+                        format!(
+                            "{} has {code} of {module_max} code lines, {left} left",
+                            f.rel
+                        )
+                    },
+                    MODULE_HELP,
                 );
                 if let Some(d) = found {
                     cx.emit(d.span(Span::new(f.rel.clone(), 0)).krate(&pkg.name).metric(
@@ -198,7 +214,10 @@ impl Analysis for Size {
                     let item = format!("{}::{}", pkg.name, func.path);
                     let span = Span::new(f.rel.clone(), a).to(b);
                     let against = Against::of(i64::from(code), fn_max, fn_share);
-                    if !matches!(against, Against::Over) && fn_target > 0 && i64::from(code) > fn_target {
+                    if !matches!(against, Against::Over)
+                        && fn_target > 0
+                        && i64::from(code) > fn_target
+                    {
                         cx.emit(
                             Diagnostic::new("function-lines", &item, format!("{} has {code} code lines, above the target {fn_target} (limit {fn_max})", func.path))
                                 .span(span.clone())
@@ -211,28 +230,43 @@ impl Analysis for Size {
                         "function-lines",
                         &item,
                         || format!("{} has {code} code lines (limit {fn_max})", func.path),
-                        |left| format!("{} has {code} of {fn_max} code lines, {left} left", func.path),
-                        "split it into steps with names; a long match often wants a function per arm",
+                        |left| {
+                            format!(
+                                "{} has {code} of {fn_max} code lines, {left} left",
+                                func.path
+                            )
+                        },
+                        FUNCTION_HELP,
                     ) {
-                        cx.emit(
-                            d.span(span.clone())
-                                .krate(&pkg.name)
-                                .metric("code-lines", f64::from(code), Some(fn_max as f64)),
-                        );
+                        cx.emit(d.span(span.clone()).krate(&pkg.name).metric(
+                            "code-lines",
+                            f64::from(code),
+                            Some(fn_max as f64),
+                        ));
                     }
                     let c = complexity(func.block);
                     if let Some(d) = Against::of(i64::from(c), cx_max, cx_share).finding(
                         "function-complexity",
                         &item,
-                        || format!("{} has cyclomatic complexity {c} (limit {cx_max})", func.path),
-                        |left| format!("{} has cyclomatic complexity {c} of {cx_max}, {left} left", func.path),
-                        "pull branches out into functions or a table; early returns flatten nesting",
+                        || {
+                            format!(
+                                "{} has cyclomatic complexity {c} (limit {cx_max})",
+                                func.path
+                            )
+                        },
+                        |left| {
+                            format!(
+                                "{} has cyclomatic complexity {c} of {cx_max}, {left} left",
+                                func.path
+                            )
+                        },
+                        COMPLEXITY_HELP,
                     ) {
-                        cx.emit(
-                            d.span(span)
-                                .krate(&pkg.name)
-                                .metric("complexity", f64::from(c), Some(cx_max as f64)),
-                        );
+                        cx.emit(d.span(span).krate(&pkg.name).metric(
+                            "complexity",
+                            f64::from(c),
+                            Some(cx_max as f64),
+                        ));
                     }
                 }
             }
@@ -262,15 +296,9 @@ fn folder_size(cx: &Context<'_>) {
         let name = names.next().unwrap_or_default();
         let layered = is_layer(name) || names.next().is_some_and(is_layer);
         let (max, help) = if layered {
-            (
-                params.int("max-crates"),
-                "split the layer folder by discipline, crates/<layer>/<discipline>/<crate>, with the map key `discipline`",
-            )
+            (params.int("max-crates"), LAYER_HELP)
         } else {
-            (
-                params.int("max-flat"),
-                "group the crates by layer, crates/<layer>/<crate>, as the crate map's layers say; a layer of about 100 crates then splits by discipline",
-            )
+            (params.int("max-flat"), FLAT_HELP)
         };
         let shown = if folder.is_empty() {
             "the workspace root"
@@ -291,5 +319,37 @@ fn folder_size(cx: &Context<'_>) {
                 Some(max as f64),
             ));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_help_and_page_weighs_a_split_against_an_exception() {
+        for help in [
+            CRATE_HELP,
+            TEST_HELP,
+            MODULE_HELP,
+            FUNCTION_HELP,
+            COMPLEXITY_HELP,
+            FLAT_HELP,
+            LAYER_HELP,
+        ] {
+            assert!(help.contains("a real seam"), "{help}");
+            assert!(help.contains("ask its owner"), "{help}");
+            assert!(help.contains("a reason and an expiry"), "{help}");
+            assert!(help.contains("only to pass"), "{help}");
+        }
+        assert!(CRATE_HELP.contains("module-graph-scc"), "{CRATE_HELP}");
+        for meta in LINTS {
+            let path = format!("{}/docs/{}.md", env!("CARGO_MANIFEST_DIR"), meta.id);
+            let page = std::fs::read_to_string(&path).expect("every lint has its page");
+            assert!(page.contains("\n## Split or exception\n"), "{path}");
+            assert!(page.contains("\n## Near the limit\n"), "{path}");
+        }
+        let page = include_str!("../docs/crate-lines.md");
+        assert!(page.contains("module-graph-scc"), "crate-lines.md");
     }
 }
