@@ -447,6 +447,23 @@ mod tests {
     }
 
     #[test]
+    fn a_finding_capped_at_warn_is_never_recorded() {
+        let near = finding("crate-lines", "c", "crate:c", Level::Warn).at_most(Level::Warn);
+        let b = Baseline::of(std::slice::from_ref(&near), "r".into(), date("2027-06-30"));
+        assert!(b.entries.is_empty(), "{:?}", b.entries);
+        // an older file that holds one: it knows neither the warning nor the deny past the limit
+        let mut b = Baseline::of(&[], "r".into(), date("2027-06-30"));
+        b.add(
+            &[finding("crate-lines", "c", "crate:c", Level::Deny)],
+            "r",
+            date("2027-06-30"),
+        );
+        let mut ds = [near];
+        b.apply(&mut ds, &ran(), TODAY, None);
+        assert_eq!(ds[0].known, None);
+    }
+
+    #[test]
     fn known_new_and_duplicates() {
         let b = Baseline::of(
             &[finding("exact-units-quantity", "a", "a::x", Level::Deny)],

@@ -644,3 +644,58 @@ fn commit_waiver_is_unused_only_while_its_lint_checks_the_commit() {
     assert_eq!(o.status.code(), Some(0), "{}", text(&o));
     assert!(!text(&o).contains("waiver-unused"), "{}", text(&o));
 }
+
+#[test]
+fn a_crate_near_its_line_limit_warns_and_past_it_denies() {
+    let p = workspace("[lints.crate-lines]\nlevel = \"deny\"\nreason = \"r\"\nmax-lines = 100\n");
+    let lines = |n: usize| {
+        let fns: String = (0..n).map(|i| format!("pub fn f{i}() {{}}\n")).collect();
+        std::fs::write(p.0.join("crates/a/src/lib.rs"), format!("//! a\n{fns}"))
+            .expect("write the crate's source");
+    };
+
+    lines(89);
+    let o = run(&p.0, &["check"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    assert!(!text(&o).contains("crate-lines"), "{}", text(&o));
+
+    lines(91);
+    let o = run(&p.0, &["check"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    let t = text(&o);
+    assert!(t.contains("warn S0001 crate-lines ×1"), "{t}");
+    assert!(
+        t.contains("a has 91 of 100 code lines in src/, 9 left"),
+        "{t}"
+    );
+    let o = run(&p.0, &["check", "--format", "json"]);
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    let d = &v["diagnostics"][0];
+    assert_eq!(d["lint"], "crate-lines");
+    assert_eq!(d["level"], "warn");
+    assert_eq!(d["metric"]["value"], 91.0);
+    assert_eq!(d["metric"]["limit"], 100.0);
+    // a warning that only says the limit is near is never recorded, so the baseline cannot hide the deny past it
+    let o = run(
+        &p.0,
+        &[
+            "baseline",
+            "write",
+            "--reason",
+            "r",
+            "--expires",
+            "2027-06-30",
+        ],
+    );
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+
+    lines(101);
+    let o = run(&p.0, &["check"]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    let t = text(&o);
+    assert!(t.contains("deny S0001 crate-lines ×1"), "{t}");
+    assert!(
+        t.contains("a has 101 code lines in src/ (limit 100)"),
+        "{t}"
+    );
+}

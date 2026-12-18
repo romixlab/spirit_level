@@ -1,0 +1,5 @@
+params = { max-lines = 13 }
+
+[[finding]]
+at = "src/lib.rs"
+contains = "fx has 12 of 13 code lines in tests, benches and examples, 1 left"
