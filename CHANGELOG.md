@@ -9,6 +9,7 @@
 ### Changed
 
 - A baseline never records a finding its lint caps at warn; such an entry hid the deny past a limit (SIZE-4).
+- Size lints' help and pages weigh a split along a real seam against an owner-approved exception (SIZE-4).
 
 ## [0.18.0] - 2026-12-13
 

@@ -49,15 +49,13 @@ static LINTS: &[&LintMeta] = &[
 ];
 
 // Each help weighs a split along a real seam against an exception asked of the owner.
-const CRATE_HELP: &str = "split it along its seams (types, a heavy dependency, parts that change at their own pace); when it must stay big for a while, add an exception with a reason and an expiry";
-const TEST_HELP: &str = "move tests into a crate of their own, or split the crate they test";
-const MODULE_HELP: &str = "split the module by what its parts are about; a type and its impls can move to a file of their own";
-const FUNCTION_HELP: &str =
-    "split it into steps with names; a long match often wants a function per arm";
-const COMPLEXITY_HELP: &str =
-    "pull branches out into functions or a table; early returns flatten nesting";
-const FLAT_HELP: &str = "group the crates by layer, crates/<layer>/<crate>, as the crate map's layers say; a layer of about 100 crates then splits by discipline";
-const LAYER_HELP: &str = "split the layer folder by discipline, crates/<layer>/<discipline>/<crate>, with the map key `discipline`";
+const CRATE_HELP: &str = "split it along a real seam: where module-graph-scc reports a module cycle in it, the references it lists are spl's cheapest cut; else types, a heavy dependency, parts that change at their own pace. If the crate is one cohesive thing a split would scatter, ask its owner for an exception with a reason and an expiry; never split only to pass";
+const TEST_HELP: &str = "split along a real seam: move the tests into a crate of their own, or split the crate they test. If the tests are one cohesive suite a split would scatter, ask its owner for an exception with a reason and an expiry; never split only to pass";
+const MODULE_HELP: &str = "split it along a real seam, by what its parts are about; a type and its impls can move to a file of their own. If the file is one cohesive thing a split would scatter, such as one table, ask its owner for an exception with a reason and an expiry; never split only to pass";
+const FUNCTION_HELP: &str = "split it along a real seam, into steps with names; a long match often wants a function per arm. If it is one cohesive thing a split would scatter, such as a flat table, ask its owner for a waiver with a reason and an expiry; never split only to pass";
+const COMPLEXITY_HELP: &str = "split it along a real seam: pull branches out into functions or a table; early returns flatten nesting. If it is one cohesive decision a split would scatter, ask its owner for a waiver with a reason and an expiry; never split only to pass";
+const FLAT_HELP: &str = "group the crates along a real seam, by layer, crates/<layer>/<crate>, as the crate map's layers say; a layer of about 100 crates then splits by discipline. If the folder is one cohesive set a regrouping would scatter, ask its owner for a raised max-flat with a reason and an expiry; never move crates only to pass";
+const LAYER_HELP: &str = "split the layer folder along a real seam, by discipline, crates/<layer>/<discipline>/<crate>, with the map key `discipline`. If the layer is one cohesive set a split would scatter, ask its owner for a raised max-crates with a reason and an expiry; never move crates only to pass";
 
 /// Where a measure stands against its limit
 enum Against {
