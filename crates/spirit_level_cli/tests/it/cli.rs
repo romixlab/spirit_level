@@ -649,9 +649,12 @@ fn commit_waiver_is_unused_only_while_its_lint_checks_the_commit() {
 fn a_crate_near_its_line_limit_warns_and_past_it_denies() {
     let p = workspace("[lints.crate-lines]\nlevel = \"deny\"\nreason = \"r\"\nmax-lines = 100\n");
     let lines = |n: usize| {
-        let fns: String = (0..n).map(|i| format!("pub fn f{i}() {{}}\n")).collect();
-        std::fs::write(p.0.join("crates/a/src/lib.rs"), format!("//! a\n{fns}"))
-            .expect("write the crate's source");
+        let fns: Vec<String> = (0..n).map(|i| format!("pub fn f{i}() {{}}")).collect();
+        std::fs::write(
+            p.0.join("crates/a/src/lib.rs"),
+            format!("//! a\n{}\n", fns.join("\n")),
+        )
+        .expect("write the crate's source");
     };
 
     lines(89);
