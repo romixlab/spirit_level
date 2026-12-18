@@ -1,0 +1,5 @@
+params = { max-lines = 13 }
+
+[[finding]]
+at = "src/a.rs"
+contains = "src/a.rs has 12 of 13 code lines, 1 left"

@@ -1,0 +1,5 @@
+params = { max-flat = 5, warn-share = 0.5 }
+
+[[finding]]
+at = "Cargo.toml:2"
+contains = "crates holds 4 of 5 crate folders, 1 left"

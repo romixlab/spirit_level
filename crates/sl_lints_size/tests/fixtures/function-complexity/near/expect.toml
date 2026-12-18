@@ -1,0 +1,5 @@
+params = { max = 7, warn-share = 0.8 }
+
+[[finding]]
+at = "src/lib.rs:3"
+contains = "c has cyclomatic complexity 6 of 7, 1 left"
