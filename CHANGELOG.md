@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-21
+
 ### Added
 
 - `spl features split` turns FEATURES.md into one file per feature; `spl features index` writes the index (CLI-14).
