@@ -108,6 +108,11 @@ Use it with `extends = "medium"` in `spirit_level.toml`.
 | [P0007](../lints/P0007.md) | commit-subject-length | `warn` | the subject is what one-line logs and reviews show | [commits](sets.md#commits) |
 | [P0009](../lints/P0009.md) | changelog-entry-length | `warn` | a CHANGELOG is a list: one short line per change | [prose](sets.md#prose) |
 | [P0017](../lints/P0017.md) | fixes-tag | `warn` | a Fixes: trailer that points nowhere is worse than none; it fires only where one is written | [commits](sets.md#commits) |
+| [R0001](../lints/R0001.md) | feature-files | `warn` | tools read features/ whole: a file that does not read or sits in the wrong place drops its feature from all of them | [repo](sets.md#repo) |
+| [R0002](../lints/R0002.md) | feature-summary-length | `warn` | the index, tooltips and a website show the summary whole: one short sentence | [repo](sets.md#repo) |
+| [R0003](../lints/R0003.md) | feature-index | `warn` | FEATURES.md is generated from features/, so it never drifts from the files | [repo](sets.md#repo) |
+| [R0004](../lints/R0004.md) | feature-paths | `warn` | a feature's code, tests and media point at what exists, not at what was moved away | [repo](sets.md#repo) |
+| [R0005](../lints/R0005.md) | feature-refs | `warn` | an id in a CHANGELOG entry, a TODO or a related list names a feature that exists | [repo](sets.md#repo) |
 | [S0001](../lints/S0001.md) | crate-lines | `warn` | split a crate before it passes ~20,000 lines: one crate is one serial compile step | [size-strict](sets.md#size-strict) |
 | [S0002](../lints/S0002.md) | function-complexity | `warn` | more paths than can be tested or held in one's head | [size](sets.md#size) |
 | [S0003](../lints/S0003.md) | function-lines | `warn` | a function longer than a screen is changed without being read whole | [size](sets.md#size) |

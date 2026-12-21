@@ -89,7 +89,8 @@ mod tests {
                 "book",
                 "badge",
                 "commit-msg",
-                "baseline"
+                "baseline",
+                "features"
             ]
         );
     }

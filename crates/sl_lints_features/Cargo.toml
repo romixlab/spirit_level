@@ -1,0 +1,21 @@
+[package]
+name = "sl_lints_features"
+description = "spirit_level lints for a repo's feature tracker: the features/ folder, its summaries, paths and generated index, and the ids CHANGELOG and TODOs name"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+sl_analysis.workspace = true
+sl_core.workspace = true
+sl_features.workspace = true
+
+[dev-dependencies]
+sl_testkit.workspace = true
+
+[lints]
+workspace = true

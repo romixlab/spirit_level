@@ -1,0 +1,19 @@
+[package]
+name = "sl_features"
+description = "A repo's feature tracker: one Markdown file per feature under features/, its areas, the generated FEATURES.md index, and the converter from a single FEATURES.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+exact_units = { workspace = true, features = ["information"] }
+serde.workspace = true
+toml.workspace = true
+yaml-rust2.workspace = true
+
+[lints]
+workspace = true

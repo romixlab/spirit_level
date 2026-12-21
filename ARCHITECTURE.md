@@ -43,6 +43,7 @@ The table below is generated from each crate's `description` and its layer in th
 | [`sl_config`](crates/sl_config) | model | spirit_level's configuration format: tiers, extends, lint levels, parameters, reasons, expiries, scoped exceptions and the crate map |
 | [`sl_dependents`](crates/sl_dependents) | model | The repos that build on a library and the crates in them to retest when it changes (`spl dependents`) |
 | [`sl_docs`](crates/sl_docs) | model | Pages as a reader meets them, from Markdown or a built site: their shape, reading metrics, and the Zensical book they belong to |
+| [`sl_features`](crates/sl_features) | model | A repo's feature tracker: one Markdown file per feature under features/, its areas, the generated FEATURES.md index, and the converter from a single FEATURES.md |
 | [`sl_firmware`](crates/sl_firmware) | model | spirit_level's model of bare-metal firmware crates: cargo configuration, build script, memory.x, bedrock_fw.json, source facts, the linked ELF with frames and calls |
 | [`sl_model`](crates/sl_model) | model | spirit_level's project model: cargo metadata, manifests with spans, Rust sources parsed with syn, line counts |
 | [`sl_tools`](crates/sl_tools) | model | External tools for spirit_level's adapters: the tested versions, finding a tool on PATH and reading its version, running it, cargo's JSON messages |
@@ -55,6 +56,7 @@ The table below is generated from each crate's `description` and its layer in th
 | [`sl_lints_docs`](crates/sl_lints_docs) | lints | spirit_level lints on docs as a reader meets them: prose runs, reading time, headings, code walls, image text, and Zensical book practices |
 | [`sl_lints_embedded`](crates/sl_lints_embedded) | lints | spirit_level lints on bare-metal firmware: executors, interrupts, DMA, stack, memory, size, faults, boot, power, flash, pins, clocks, errata, USB, host input, logging, counters, build configuration (embedded_bedrock's bedrock_lint checks) |
 | [`sl_lints_errors`](crates/sl_lints_errors) | lints | spirit_level lints on error types: flat error enums that grow a variant per failure instead of wrapping the errors they come from |
+| [`sl_lints_features`](crates/sl_lints_features) | lints | spirit_level lints for a repo's feature tracker: the features/ folder, its summaries, paths and generated index, and the ids CHANGELOG and TODOs name |
 | [`sl_lints_graph`](crates/sl_lints_graph) | lints | spirit_level crate-graph lints against the crate map: layers edge by edge, forbidden closures, external git form, third-party placement, _core rules, cycles, the generated crate table, the unsafe allow-list |
 | [`sl_lints_manifest`](crates/sl_lints_manifest) | lints | spirit_level lints on manifests and repo files: package metadata, workspace inheritance and lints, dependency form, -sys crates, duplicates, profiles, toolchain, repo rule files, justfile, feature docs, contract snapshots, CI and the repo's public face |
 | [`sl_lints_modules`](crates/sl_lints_modules) | lints | spirit_level lints on a crate's module graph: the share of code caught in its biggest module cycle, and where to cut it |

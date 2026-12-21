@@ -2,7 +2,7 @@
 # retired lint keeps its row with status = "retired", so its code stays reserved. `spl codes --check` (in
 # `just lint`) holds the lints and this file to each other, and to main's copy.
 #
-# Groups: M manifest, S size, T state, G graph, C code, P prose, A ai, F firmware, U ui, X external tool adapters, D docs.
+# Groups: M manifest, S size, T state, G graph, C code, P prose, A ai, F firmware, U ui, X external tool adapters, D docs, R features.
 # A new lint takes the next free number of its group.
 
 M0001 = { id = "default-features-off", group = "manifest", status = "active" }
@@ -334,3 +334,8 @@ D0024 = { id = "paragraph-run-words", group = "docs", status = "active" }
 D0025 = { id = "prose-per-element", group = "docs", status = "active" }
 D0026 = { id = "glossary-terms", group = "docs", status = "active" }
 D0027 = { id = "page-kind", group = "docs", status = "active" }
+R0001 = { id = "feature-files", group = "features", status = "active" }
+R0002 = { id = "feature-summary-length", group = "features", status = "active" }
+R0003 = { id = "feature-index", group = "features", status = "active" }
+R0004 = { id = "feature-paths", group = "features", status = "active" }
+R0005 = { id = "feature-refs", group = "features", status = "active" }

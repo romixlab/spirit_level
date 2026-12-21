@@ -286,6 +286,7 @@ pub fn analyses() -> Vec<&'static dyn Analysis> {
         &sl_lints_prose::PROSE,
         &sl_lints_docs::DOCS,
         &sl_lints_ai::AI,
+        &sl_lints_features::FEATURES,
         &sl_lints_units::UNITS,
         &sl_lints_modules::MODULES,
         &sl_lints_dead::DEAD,

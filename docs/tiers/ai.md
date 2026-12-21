@@ -46,6 +46,11 @@ Use it with `extends = "ai"` in `spirit_level.toml`.
 | [P0019](../lints/P0019.md) | commit-tested-line | `warn` | an agent says how it tested, or that it did not; a warning while branches begun before the rule land | [ai](ai.md) |
 | [P0020](../lints/P0020.md) | commit-mixed-move | `warn` | a move edited in the same commit cuts every line's history; a warning, since it judges lines by their start | [ai](ai.md) |
 | [P0021](../lints/P0021.md) | url-tracking-params | `warn` | a link pasted from a browser or a chat app carries an id that tells the reader nothing and goes stale | [ai](ai.md) |
+| [R0001](../lints/R0001.md) | feature-files | `deny` | a feature file that does not read drops its feature from the index and every tool | [ai](ai.md) |
+| [R0002](../lints/R0002.md) | feature-summary-length | `deny` | agents write long summaries; the index and tooltips show one short sentence | [ai](ai.md) |
+| [R0003](../lints/R0003.md) | feature-index | `deny` | the index is generated; an agent's hand edit to it is lost at the next --fix | [ai](ai.md) |
+| [R0004](../lints/R0004.md) | feature-paths | `deny` | an agent's move or rename leaves a feature pointing at nothing | [ai](ai.md) |
+| [R0005](../lints/R0005.md) | feature-refs | `warn` | an id an agent wrote names a feature that exists; warn, as old CHANGELOG entries may name ids since renumbered | [ai](ai.md) |
 
 ## Clippy set (with what it extends)
 
@@ -214,6 +219,28 @@ reason = "a rewrite that keeps the old module is not finished"
 [lints.dead-features]
 level = "warn"
 reason = "a feature that enables nothing and gates nothing is left over"
+
+# Feature tracker: agents add and update features as they work
+
+[lints.feature-files]
+level = "deny"
+reason = "a feature file that does not read drops its feature from the index and every tool"
+
+[lints.feature-summary-length]
+level = "deny"
+reason = "agents write long summaries; the index and tooltips show one short sentence"
+
+[lints.feature-index]
+level = "deny"
+reason = "the index is generated; an agent's hand edit to it is lost at the next --fix"
+
+[lints.feature-paths]
+level = "deny"
+reason = "an agent's move or rename leaves a feature pointing at nothing"
+
+[lints.feature-refs]
+level = "warn"
+reason = "an id an agent wrote names a feature that exists; warn, as old CHANGELOG entries may name ids since renumbered"
 
 # Agent-config hygiene
 

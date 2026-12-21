@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `spl features split` turns FEATURES.md into one file per feature; `spl features index` writes the index (CLI-14).
+- Lints R0001 to R0005 check the features/ folder, its summaries, paths, index and the ids others name (MAN-22).
+
 ## [0.19.0] - 2026-12-18
 
 ### Added

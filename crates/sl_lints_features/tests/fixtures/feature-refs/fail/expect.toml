@@ -1,0 +1,8 @@
+[[finding]]
+at = "CHANGELOG.md:7"
+
+[[finding]]
+at = "features/plat/PLAT-3-new.md"
+
+[[finding]]
+at = "src/lib.rs:3"

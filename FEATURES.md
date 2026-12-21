@@ -45,6 +45,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CLI-9` Tier ladder: `spl tiers` marks the tiers a project extends; `spl check --next` and `--at TIER` check one rung away with the project's overrides, a per-lint summary first.
 - ✅ `CLI-10` `spl badge`: a self-contained SVG README badge with the tier the project extends (`medium +2`) and a level vial whose bubble and colour show the share of lints turned on, between small and big; `readme-badges` asks for it linking the tier's book page and keeps the committed file current ([README badge](docs/badge.md)).
 - ✅ `CLI-11` `spl commit-msg FILE`: the commit-message-only lints (`commit-subject-length`, `commit-body-lines`, `commit-tested-line`) on one message, before it is a commit; no cargo metadata, no git history, so a `commit-msg` hook can run it on every commit. Denies with the finding and its limit; passes a project with no `spirit_level.toml`. `commit-prose` and `fixes-tag` still need the branch's history and stay in `spl check`.
+- ✅ `CLI-14` `spl features split` turns a single FEATURES.md into `features/<area>/<ID>-<slug>.md`, `features/areas.toml` and a generated index; `spl features index` writes the index (MAN-22).
 - ✅ `CLI-13` With stdout not a terminal, `spl check` with findings and `spl baseline write` that records some end with how to treat findings; JSON and terminals are unchanged ([output](docs/output.md#when-the-output-is-not-a-terminal)).
 
 ## DEP - dependents (crater-lite)
@@ -86,6 +87,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `MAN-19` `dev-debug-off` (M0037): `[profile.dev]` sets `debug = false` (or `0`/`"none"`), missing counted as cargo's full-debug default; `allow` takes another value with its reason; `--fix` writes it. `profile-defaults` stops demanding `split-debuginfo` once debug is off.
 - ✅ `MAN-20` `duplicate-versions` drops a crate reached only through dev-dependency edges, as cargo-deny's own `multiple-versions-include-dev` (default off) does; `true` in deny.toml's `[bans]` adds it back on both sides.
 - ✅ `MAN-21` `contract-snapshot-wireweaver`: `contract-snapshot` reads the version from the package (`version = "package"`) and fills `{crate}` `{major}` `{minor}` `{patch}` in the snapshot path, for WireWeaver API crates; `base` takes a tag glob (`v*`, `{crate}-v*`) whose newest tag reachable from HEAD is the base.
+- ✅ `MAN-22` Feature tracker as a folder, one Markdown file per feature with YAML front matter (`sl_features`); group R lints: `feature-files` (R0001), `feature-summary-length` (R0002), `feature-index` (R0003, `--fix` writes FEATURES.md), `feature-paths` (R0004), `feature-refs` (R0005: ids in `related`, CHANGELOG entries and `TODO(ID)` exist; also on a single FEATURES.md). In the repo set (warn) and the ai tier (deny, `feature-refs` warn).
 
 ## GRAPH - crate graph and map
 

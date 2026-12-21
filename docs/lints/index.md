@@ -268,6 +268,16 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [F0042](F0042.md) | [ext-4](F0042.md) | external chip registers are written from shadow copies, not read-modify-write |  | off | off | off | off | off | warn | off | off |
 | [F0043](F0043.md) | [ext-7](F0043.md) | register fields are range-checked before they are encoded |  | off | off | off | off | off | warn | off | off |
 
+## features
+
+| Code | Lint | Rule | Set | small | small-workspace | medium | big | ai | embedded | ui | egui |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| [R0001](R0001.md) | [feature-files](R0001.md) | every file under features/ reads and sits where its id says | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | deny | off | off | off |
+| [R0002](R0002.md) | [feature-summary-length](R0002.md) | a feature's summary is one short sentence | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | deny | off | off | off |
+| [R0003](R0003.md) | [feature-index](R0003.md) | FEATURES.md is the index generated from features/ | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | deny | off | off | off |
+| [R0004](R0004.md) | [feature-paths](R0004.md) | the code, tests and media a feature names exist | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | deny | off | off | off |
+| [R0005](R0005.md) | [feature-refs](R0005.md) | the feature ids that features, CHANGELOG entries and TODO(ID) comments name exist | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | warn | off | off | off |
+
 ## fls
 
 | Code | Lint | Rule | Set | small | small-workspace | medium | big | ai | embedded | ui | egui |

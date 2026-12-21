@@ -165,6 +165,7 @@ pub const CODE_GROUPS: &[(char, &str)] = &[
     ('U', "ui"),
     ('X', "external"),
     ('D', "docs"),
+    ('R', "features"),
 ];
 
 /// The group a code belongs to, when it is a valid code: a group letter and four digits, not `0000`

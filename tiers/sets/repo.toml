@@ -32,3 +32,23 @@ reason = "every PC and the gate build with the same compiler: one exact release 
 [lints.toolchain-overrides-pinned]
 level = "warn"
 reason = "a `cargo +nightly` in a recipe or CI bypasses the pinned toolchain"
+
+[lints.feature-files]
+level = "warn"
+reason = "tools read features/ whole: a file that does not read or sits in the wrong place drops its feature from all of them"
+
+[lints.feature-summary-length]
+level = "warn"
+reason = "the index, tooltips and a website show the summary whole: one short sentence"
+
+[lints.feature-index]
+level = "warn"
+reason = "FEATURES.md is generated from features/, so it never drifts from the files"
+
+[lints.feature-paths]
+level = "warn"
+reason = "a feature's code, tests and media point at what exists, not at what was moved away"
+
+[lints.feature-refs]
+level = "warn"
+reason = "an id in a CHANGELOG entry, a TODO or a related list names a feature that exists"

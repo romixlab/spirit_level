@@ -82,10 +82,12 @@ sl_badge = { path = "crates/sl_badge" }
 sl_config = { path = "crates/sl_config" }
 sl_dependents = { path = "crates/sl_dependents" }
 sl_docs = { path = "crates/sl_docs" }
+sl_features = { path = "crates/sl_features" }
 sl_core = { path = "crates/sl_core" }
 sl_engine = { path = "crates/sl_engine" }
 sl_firmware = { path = "crates/sl_firmware" }
 sl_lints_ai = { path = "crates/sl_lints_ai" }
+sl_lints_features = { path = "crates/sl_lints_features" }
 sl_lints_units = { path = "crates/sl_lints_units" }
 sl_lints_board = { path = "crates/sl_lints_board" }
 sl_lints_cli = { path = "crates/sl_lints_cli" }

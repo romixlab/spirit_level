@@ -48,6 +48,7 @@ const DEFAULT_RECORDS: &[&str] = &[
     "**/CHANGELOG.md",
     "FEATURES.md",
     "**/FEATURES.md",
+    "features/**",
     "AGENTS.md",
     "**/AGENTS.md",
     "CLAUDE.md",

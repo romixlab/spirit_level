@@ -142,6 +142,28 @@ reason = "a rewrite that keeps the old module is not finished"
 level = "warn"
 reason = "a feature that enables nothing and gates nothing is left over"
 
+# Feature tracker: agents add and update features as they work
+
+[lints.feature-files]
+level = "deny"
+reason = "a feature file that does not read drops its feature from the index and every tool"
+
+[lints.feature-summary-length]
+level = "deny"
+reason = "agents write long summaries; the index and tooltips show one short sentence"
+
+[lints.feature-index]
+level = "deny"
+reason = "the index is generated; an agent's hand edit to it is lost at the next --fix"
+
+[lints.feature-paths]
+level = "deny"
+reason = "an agent's move or rename leaves a feature pointing at nothing"
+
+[lints.feature-refs]
+level = "warn"
+reason = "an id an agent wrote names a feature that exists; warn, as old CHANGELOG entries may name ids since renumbered"
+
 # Agent-config hygiene
 
 [lints.leftover-files]

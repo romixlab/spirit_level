@@ -1,0 +1,6 @@
+title = "Fx features"
+intro = "What fx does."
+
+[[area]]
+id = "PLAT"
+title = "Platform"

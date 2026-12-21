@@ -160,6 +160,11 @@ The repo's files: README, CHANGELOG, AGENTS.md, justfile, pinned toolchain, tool
 | [M0034](../lints/M0034.md) | readme-badges | `warn` |
 | [M0036](../lints/M0036.md) | toolchain-overrides-pinned | `warn` |
 | [P0001](../lints/P0001.md) | agent-file-lines | `warn` |
+| [R0001](../lints/R0001.md) | feature-files | `warn` |
+| [R0002](../lints/R0002.md) | feature-summary-length | `warn` |
+| [R0003](../lints/R0003.md) | feature-index | `warn` |
+| [R0004](../lints/R0004.md) | feature-paths | `warn` |
+| [R0005](../lints/R0005.md) | feature-refs | `warn` |
 | [X0034](../lints/X0034.md) | tool-version | `deny` |
 
 ### build { #build }
