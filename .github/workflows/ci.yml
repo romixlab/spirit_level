@@ -38,7 +38,7 @@ jobs:
           cache-bin: "false"
       - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: just@1.59.0,cargo-binstall@1.31.0
+          tool: just@1.59.0,cargo-binstall
       - run: just tools
       - run: just lint
 
@@ -60,7 +60,7 @@ jobs:
       - run: rustup toolchain install 1.88.0 --profile minimal
       - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: just@1.59.0,cargo-binstall@1.31.0,cargo-nextest@0.9.151
+          tool: just@1.59.0,cargo-binstall,cargo-nextest@0.9.151
       # sl_book's search test builds the book through uv (node, which searches it, is on the runner)
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
       - run: just tools
