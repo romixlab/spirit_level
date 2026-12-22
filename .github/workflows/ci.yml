@@ -1,22 +1,23 @@
 name: CI
 
-# The repo's own checks, as on a developer's PC: `just lint` (fmt, clippy, spl on itself at the big tier, the lint
-# codes, the generated pages) and `just test`. The adapters' tools come from `just tools`; cargo-udeps also needs a
-# nightly toolchain.
+# The standard workflow, the same in every repository: `lint` runs `just lint`, `test` runs `just test`, so a PC and
+# CI run the same recipe. The toolchain is rust-toolchain.toml's; tools are prebuilt binaries at the versions named
+# here. `just tools` installs the tools and toolchains the lints and their fixtures run, at the versions spl is tested
+# with. docs.yml builds the book.
 
 on:
+  push:
+    branches: [main, next]
+  pull_request:
   merge_group:
   workflow_dispatch:
-  pull_request:
-  push:
-    branches: [main]
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -25,36 +26,36 @@ jobs:
   lint:
     name: just lint
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # `spl codes --check --base main` compares with main
           fetch-depth: 0
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - run: rustup toolchain install nightly --profile minimal
-      - uses: taiki-e/install-action@v2
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: just,cargo-binstall
+          tool: just@1.59.0,cargo-binstall@1.31.0
       - run: just tools
       - run: just lint
 
   test:
     name: just test
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - run: rustup toolchain install nightly --profile minimal
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
       # the cargo-no-std and cargo-wasm fixtures of sl_tool_cargo build for these from a copy in the temporary
       # directory, outside rust-toolchain.toml: the targets go to the default toolchain
       - run: rustup target add thumbv7em-none-eabihf wasm32-unknown-unknown
         working-directory: ${{ runner.temp }}
       # the cargo-msrv fixtures build at their rust-version, 1.88
       - run: rustup toolchain install 1.88.0 --profile minimal
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: just,cargo-binstall,cargo-nextest
+          tool: just@1.59.0,cargo-binstall@1.31.0,cargo-nextest@0.9.151
       # sl_book's search test builds the book through uv (node, which searches it, is on the runner)
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
       - run: just tools
       - run: just test
