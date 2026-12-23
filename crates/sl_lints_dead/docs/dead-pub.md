@@ -2,13 +2,14 @@
 
 rustc's `dead_code` lint stops at the crate boundary: a `pub` item reachable from a library's root may be used by any other crate, so rustc never reports it. In a workspace that is the common case. An item made `pub` for one caller stays when the caller goes, and the library carries code nobody runs, tests for it, and docs for it. Its public surface only grows (see [pub-surface](C0001.md)).
 
-This lint closes the gap for workspace libraries: it reports public items that no other crate of the workspace names.
+This lint closes the gap for workspace libraries: it reports public items that nothing outside their library names.
 
 ## What is checked
 
 - Every library crate of the workspace that some other member depends on (or that its own package's binary uses). A library nothing in the workspace builds on is skipped: it is an API for outside users, or dead as a whole.
 - Its public items: `pub` items of modules reachable from the root through `pub mod`, `pub use` and globs, items re-exported by name, and exported `macro_rules!`.
 - An item is used when its name appears as an identifier in another crate's code, macro bodies included, or in the public face (signature, fields, variants, methods) of a used item of its crate. A type that only appears as the return type of a used function counts as used.
+- The crate's own `tests/`, `benches/` and `examples/` count as another crate: they are built apart from the library and see only what is `pub`. Its unit tests do not count, since `pub(crate)` is enough for them.
 - Test code of other crates counts only with `count-tests = true`. Every crate of a layer with `test = true` in the [crate map](../map.md#test-layers) is test code: its uses count only then, and its own public items are not checked.
 - Published crates (`publish` not `false`) are skipped unless `skip-published = false`; list other crates whose API is meant for outside users in `skip`.
 
@@ -27,5 +28,5 @@ pub fn migrate_v1(path: &Path) { ... }      // its caller went two months ago: r
 ## How to fix
 
 - Nothing uses it: delete it, with its tests.
-- Only its own crate uses it: make it `pub(crate)` (or private), so rustc's `dead_code` watches it from now on.
+- Only its own library uses it: make it `pub(crate)` (or private), so rustc's `dead_code` watches it from now on.
 - Users outside the workspace need it: add the crate to `skip`, or mark the crate published.

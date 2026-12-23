@@ -128,6 +128,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CODE-9` CLI lints (`sl_lints_cli`): spl builds each CLI and checks its help, examples, completion, colour, version line and exit codes; the map key `cli` and the `[cli]` table.
 - ✅ `CODE-21` `cli-vc-ui-parse`: a crate that depends on vhrd_cli's `vc_ui` parses its command line through `vc_ui`, whose errors list the choices (vhrd_cli UI-3), not through clap's `parse()` or `get_matches()`.
 - ✅ `CODE-22` `duration-is-a-unit`: `exact-units-plain-number` takes `Duration` for a unit type; the parameter `durations` reports it again.
+- ✅ `CODE-23` `own-tests-need-pub`: `dead-pub` counts the uses in a package's own tests, benches and examples: they are other crates and need `pub`.
 
 ## STATE - shared state (fewer-locks)
 

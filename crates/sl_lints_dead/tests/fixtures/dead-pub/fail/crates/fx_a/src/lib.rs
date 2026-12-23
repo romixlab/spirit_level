@@ -22,3 +22,15 @@ pub fn used_in_test_only() {
 }
 
 pub fn used_by_scenarios_only() {}
+
+pub fn used_in_tests_of_another() {}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn t() {
+        super::used_in_unit_tests();
+    }
+}
+
+pub fn used_in_unit_tests() {}

@@ -22,3 +22,9 @@ pub mod open {
 }
 
 pub(crate) fn private() {}
+
+pub fn used_in_own_tests() -> Checked {
+    Checked
+}
+
+pub struct Checked;

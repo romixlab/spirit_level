@@ -10,7 +10,14 @@ confidence = "candidate"
 at = "crates/fx_a/src/lib.rs:20"
 confidence = "candidate"
 
-
 [[finding]]
 at = "crates/fx_a/src/lib.rs:24"
+confidence = "candidate"
+
+[[finding]]
+at = "crates/fx_a/src/lib.rs:26"
+confidence = "candidate"
+
+[[finding]]
+at = "crates/fx_a/src/lib.rs:36"
 confidence = "candidate"

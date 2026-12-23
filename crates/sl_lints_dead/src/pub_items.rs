@@ -19,20 +19,22 @@ pub(crate) fn run(cx: &Context<'_>) {
     let p = cx.project;
     let params = cx.params("dead-pub");
     let count_tests = params.bool("count-tests");
-    // every identifier of every file, by file
-    let mut idents: HashMap<&str, HashSet<String>> = HashMap::new();
+    // every identifier of every file, by file, and the package whose tests alone count the file
+    let mut idents: HashMap<&str, (Option<&str>, HashSet<String>)> = HashMap::new();
     for (pkg, f) in p
         .packages
         .iter()
         .flat_map(|pkg| p.sources(pkg).iter().map(move |f| (pkg, f)))
     {
-        if !count_tests && (f.kind.is_test_like() || cx.is_test_crate(pkg)) {
+        if !count_tests && cx.is_test_crate(pkg) {
             continue;
         }
+        // tests/ of a package are a crate of their own: they reach the library only through what is `pub`
+        let only_for = (!count_tests && f.kind.is_test_like()).then_some(pkg.name.as_str());
         let (Ok(ast), Some(toks)) = (f.ast(), tokens(&f.text)) else {
             continue;
         };
-        let skip = if count_tests {
+        let skip = if count_tests || only_for.is_some() {
             Vec::new()
         } else {
             test_ranges(ast)
@@ -45,7 +47,7 @@ pub(crate) fn run(cx: &Context<'_>) {
                 _ => None,
             })
             .collect();
-        idents.insert(&f.rel, set);
+        idents.insert(&f.rel, (only_for, set));
     }
     for pkg in &p.packages {
         let params = cx.params_for("dead-pub", pkg);
@@ -74,8 +76,10 @@ pub(crate) fn run(cx: &Context<'_>) {
         let own: HashSet<&str> = tree.modules.iter().map(|m| m.file.rel.as_str()).collect();
         let outside: HashSet<&str> = idents
             .iter()
-            .filter(|(rel, _)| !own.contains(*rel))
-            .flat_map(|(_, s)| s.iter().map(String::as_str))
+            .filter(|(rel, (only_for, _))| {
+                !own.contains(*rel) && only_for.is_none_or(|name| name == pkg.name)
+            })
+            .flat_map(|(_, (_, s))| s.iter().map(String::as_str))
             .collect();
         let names = Names::new(&tree);
         let items = public_items(&names);

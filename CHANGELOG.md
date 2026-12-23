@@ -19,6 +19,7 @@
 - A failed cargo build quotes the errors that name no place in the project, such as rustdoc's own (TOOL-9).
 - `lock-held-across` no longer takes a call for a private or unrelated lock helper of the same name (STATE-3).
 - `exact-units-plain-number` no longer reports `Duration`; the parameter `durations = ["Duration"]` turns that on (CODE-22).
+- `dead-pub` counts uses in the package's own `tests/`, `benches/` and `examples/`, which need `pub` (CODE-23).
 
 ## [0.20.0] - 2026-12-21
 
