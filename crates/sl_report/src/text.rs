@@ -8,7 +8,7 @@
 
 use crate::excerpt;
 use sl_core::{Confidence, Diagnostic, Level, LintMeta};
-use sl_engine::{Excluded, NotRun, Report, Skipped};
+use sl_engine::{DueComment, Excluded, NotRun, Report, Skipped};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::Path;
@@ -31,6 +31,8 @@ pub enum GroupBy {
 pub struct TextOptions {
     /// Also list findings allowed by a waiver or an exception
     pub show_allowed: bool,
+    /// Also list every dated comment with the days left
+    pub show_due: bool,
     /// Also list per-analysis timings
     pub timings: bool,
     /// Every place of a group, not the first few
@@ -51,6 +53,7 @@ impl Default for TextOptions {
     fn default() -> Self {
         Self {
             show_allowed: false,
+            show_due: false,
             timings: false,
             all: false,
             places: 5,
@@ -110,6 +113,9 @@ pub fn text(r: &Report, lints: &[&LintMeta], o: TextOptions) -> String {
     not_run(&mut s, r, o);
     skipped(&mut s, &r.skipped, o);
     excluded(&mut s, &r.excluded, o);
+    if o.show_due {
+        due(&mut s, &r.due, o);
+    }
     if o.timings {
         for t in &r.timings {
             let line = format!("  {:>6} ms  {}", t.elapsed.get(), t.analysis);
@@ -369,6 +375,43 @@ fn excluded(s: &mut String, excluded: &[Excluded], o: TextOptions) {
     }
 }
 
+/// The dated comments, one line each: `2027-01-06  14 days left  src/lib.rs:12  remove the old reader`
+fn due(s: &mut String, due: &[DueComment], o: TextOptions) {
+    let _ = writeln!(
+        s,
+        "{} {}",
+        o.paint.paint(HEADING, "due:"),
+        count(due.len(), "dated comment")
+    );
+    let left = |d: &DueComment| {
+        let n = d.days_left.get();
+        let days = count(
+            usize::try_from(n.unsigned_abs()).unwrap_or(usize::MAX),
+            "day",
+        );
+        match n {
+            0 => "today".to_owned(),
+            1.. => format!("{days} left"),
+            _ => format!("{days} late"),
+        }
+    };
+    let width = due.iter().map(|d| left(d).len()).max().unwrap_or(0);
+    for d in due {
+        let shown = format!("{:width$}", left(d));
+        let shown = if d.days_left.get() > 0 {
+            shown
+        } else {
+            o.paint.paint(WARN, &shown)
+        };
+        let _ = writeln!(
+            s,
+            "  {}  {shown}  {}:{}  {}",
+            d.date, d.file, d.line, d.text
+        );
+    }
+    s.push('\n');
+}
+
 /// `1 crate`, `2 crates`
 fn count(n: usize, what: &str) -> String {
     format!("{n} {what}{}", if n == 1 { "" } else { "s" })
@@ -478,6 +521,7 @@ mod tests {
             not_run: Vec::new(),
             skipped: Vec::new(),
             excluded: Vec::new(),
+            due: Vec::new(),
             timings: Vec::new(),
         }
     }
@@ -556,6 +600,35 @@ mod tests {
         );
         assert!(
             t.contains("ok: 2 lints ran on /nonexistent (small): 2 crates excluded, 1 path pattern excluded\n"),
+            "{t}"
+        );
+    }
+
+    #[test]
+    fn dated_comments_are_listed_on_request() {
+        let mut r = report(Vec::new());
+        r.due = [(-1, 1), (0, 2), (14, 3)]
+            .into_iter()
+            .map(|(left, line)| DueComment {
+                file: "a.rs".into(),
+                line,
+                krate: None,
+                date: "2027-01-06".into(),
+                days_left: Days::new(left),
+                text: "remove it".into(),
+            })
+            .collect();
+        let t = plain(&text(&r, &[], TextOptions::default()));
+        assert!(!t.contains("remove it"), "{t}");
+        let o = TextOptions {
+            show_due: true,
+            ..TextOptions::default()
+        };
+        let t = plain(&text(&r, &[], o));
+        assert!(
+            t.starts_with(
+                "due: 3 dated comments\n  2027-01-06  1 day late    a.rs:1  remove it\n  2027-01-06  today         a.rs:2  remove it\n  2027-01-06  14 days left  a.rs:3  remove it\n\n"
+            ),
             "{t}"
         );
     }

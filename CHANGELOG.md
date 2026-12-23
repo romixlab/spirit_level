@@ -5,6 +5,7 @@
 ### Added
 
 - `due-comments` (A0013): a comment `spirit-level: due(2027-01-06) text` becomes a warning on that day (AI-4).
+- `spl check --show-due` lists every dated comment with the days left; the JSON report has them under `due` (AI-4).
 
 ### Changed
 

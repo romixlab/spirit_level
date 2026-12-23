@@ -156,6 +156,23 @@ pub struct Excluded {
     pub findings: usize,
 }
 
+/// A dated comment of the project (`spirit-level: due(2027-01-31) what to do`), due or not
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct DueComment {
+    /// File relative to the project root
+    pub file: String,
+    /// Its line
+    pub line: u32,
+    /// The workspace crate the file belongs to
+    pub krate: Option<String>,
+    /// The day it falls due
+    pub date: String,
+    /// Days until that day: 0 on it, negative after it
+    pub days_left: Days<i64>,
+    /// What is to be done
+    pub text: String,
+}
+
 /// How long one analysis took
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Timing {
@@ -185,6 +202,8 @@ pub struct Report {
     pub skipped: Vec<Skipped>,
     /// The `[[exclude]]` entries and what each left out
     pub excluded: Vec<Excluded>,
+    /// The dated comments, the earliest first, whether or not `due-comments` ran
+    pub due: Vec<DueComment>,
     /// Time per analysis
     pub timings: Vec<Timing>,
 }
@@ -533,6 +552,22 @@ fn apply_excludes(
         .collect()
 }
 
+/// The project's dated comments as the report lists them, the earliest first
+fn due_comments(project: &Project, today: Date) -> Vec<DueComment> {
+    let (mut due, _) = sl_analysis::due::collect(project);
+    due.sort_by(|a, b| (a.date, &a.file, a.line).cmp(&(b.date, &b.file, b.line)));
+    due.into_iter()
+        .map(|d| DueComment {
+            date: d.date.to_string(),
+            days_left: d.days_left(today),
+            file: d.file,
+            line: d.line,
+            krate: d.krate,
+            text: d.text,
+        })
+        .collect()
+}
+
 /// Allows each finding a waiver covers, with the waiver's reason; which waivers allowed something
 fn apply_waivers(diagnostics: &mut [Diagnostic], waivers: &[waiver::Waiver]) -> Vec<bool> {
     let mut used = vec![false; waivers.len()];
@@ -771,6 +806,7 @@ pub fn run(
         not_run,
         skipped,
         excluded,
+        due: due_comments(project, opts.today),
         timings,
     }
 }

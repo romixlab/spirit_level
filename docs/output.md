@@ -23,6 +23,7 @@ For people, findings are grouped by lint, denied groups first, then warnings, ea
 - **Places:** up to 5, then how many more and the command that lists them. `--all` lists every place. An exact fix is named once per group, with how many places it fixes.
 - **`--group-by crate|file`** groups by crate or file instead of lint.
 - **Excluded code:** a line per [`[[exclude]]` entry](configuration.md#leaving-code-out) before the summary: `excluded until 2027-03-31 (132 days): 2 crates (foo_old_ui, foo_old_net): frozen (40 findings left out)`.
+- **Dated comments:** `--show-due` lists every [dated comment](lints/A0013.md), the earliest first: `2027-01-06  14 days left  src/lib.rs:12  remove the 16-bit bundle`.
 - **Summary** last: the result, how many lints ran, and the counts, with the excluded crates and path patterns.
 
 ### When the output is not a terminal
@@ -85,11 +86,12 @@ Before the analyses it names the step (loading the project, finding the tools), 
   "not_run": [{ "lint": "deny-licenses", "code": "X0021", "level": "deny", "need": "tool:cargo-deny", "reason": "..." }],
   "skipped": [{ "lint": "stk-3", "code": "F0093", "level": "deny", "need": "elf", "reason": "no firmware binary" }],
   "excluded": [{ "crates": ["foo_old_ui"], "paths": [], "reason": "frozen", "expires": "2027-03-31", "days_left": 132, "origin": "spirit_level.toml:12", "findings": 40 }],
+  "due": [{ "file": "src/lib.rs", "line": 12, "krate": "foo", "date": "2027-01-06", "days_left": 14, "text": "remove the 16-bit bundle" }],
   "timings": [{ "analysis": "size", "ms": 41 }]
 }
 ```
 
-JSON is complete and ungrouped: every finding, whatever `--all` and `--group-by` say. A span may carry `end_line` and `end_column` (the column after its last character); the text view reads the file for its excerpt, JSON carries no source. `rule` names an adapter's tool rule (`"clippy:needless_return"`). `allowed` (the reason) and `fix` (the edits) appear on a finding when they apply. `days_left` is null for an entry that expires at a release. Configuration errors print `{"schema": "spirit_level.config-errors/1", "errors": [{"file", "line", "message"}]}`.
+JSON is complete and ungrouped: every finding, whatever `--all` and `--group-by` say. A span may carry `end_line` and `end_column` (the column after its last character); the text view reads the file for its excerpt, JSON carries no source. `rule` names an adapter's tool rule (`"clippy:needless_return"`). `allowed` (the reason) and `fix` (the edits) appear on a finding when they apply. `days_left` is null for an entry that expires at a release; under `due` it is 0 on the day and negative after it. Configuration errors print `{"schema": "spirit_level.config-errors/1", "errors": [{"file", "line", "message"}]}`.
 
 ## Confidence
 

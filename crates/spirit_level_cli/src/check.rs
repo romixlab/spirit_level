@@ -24,7 +24,7 @@ enum GroupByArg {
 #[command(
     name = "check",
     display_order = 0,
-    after_help = "Examples:\n  spl check\n  spl check --all --group-by crate\n  spl check --tier small --only cli ../other_repo\n  spl check --next\n  spl check --at big --only toolchain-pinned\n  spl check --format json --fix\n  spl check --allow-warn-not-run\n\nExit codes: 0 clean, 1 a denied finding, 2 a configuration or usage error, 3 an enabled lint could not run (a warn-level one not with --allow-warn-not-run)"
+    after_help = "Examples:\n  spl check\n  spl check --all --group-by crate\n  spl check --tier small --only cli ../other_repo\n  spl check --next\n  spl check --at big --only toolchain-pinned\n  spl check --format json --fix\n  spl check --allow-warn-not-run\n  spl check --only due-comments --show-due\n\nExit codes: 0 clean, 1 a denied finding, 2 a configuration or usage error, 3 an enabled lint could not run (a warn-level one not with --allow-warn-not-run)"
 )]
 pub(crate) struct Check {
     /// The project directory (cargo's search for the workspace root starts here)
@@ -58,6 +58,10 @@ pub(crate) struct Check {
     /// Also list findings allowed by waivers and exceptions
     #[arg(long)]
     show_allowed: bool,
+    /// Also list every dated comment (`spirit-level: due(2027-01-31) ...`) with the days left (text output; JSON
+    /// always has them)
+    #[arg(long)]
+    show_due: bool,
     /// List every place of a group, not the first 5 (text output; JSON always has every finding)
     #[arg(long, short = 'a')]
     all: bool,
@@ -102,6 +106,7 @@ fn check(a: Check) -> Result<Exit, String> {
         format,
         fix,
         show_allowed,
+        show_due,
         all,
         group_by,
         excerpts,
@@ -179,6 +184,7 @@ fn check(a: Check) -> Result<Exit, String> {
                     &spirit_level::lints(),
                     sl_report::TextOptions {
                         show_allowed,
+                        show_due,
                         timings,
                         all,
                         excerpts,

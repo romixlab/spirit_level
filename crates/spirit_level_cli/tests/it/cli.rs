@@ -227,6 +227,54 @@ fn waivers_allow_and_are_checked() {
     );
 }
 
+/// A dated comment warns from its day on in every shipped tier, and never fails the run by itself
+#[test]
+fn a_dated_comment_warns_from_its_day_and_never_fails() {
+    let p = workspace("extends = \"small\"\n# dated\n");
+    std::fs::write(
+        p.0.join("crates/a/src/lib.rs"),
+        "//! a\n\n// spirit-level: due(2026-11-13) remove the 16-bit bundle\nmod b {}\n",
+    )
+    .unwrap();
+    for (tier, _) in spirit_level::TIERS {
+        let check = |today: &str| {
+            let args = [
+                "check",
+                "--tier",
+                tier,
+                "--only",
+                "due-comments",
+                "--show-due",
+                "--today",
+                today,
+            ];
+            let o = run(&p.0, &args);
+            assert_eq!(o.status.code(), Some(0), "{tier}: {}", text(&o));
+            text(&o)
+        };
+        let t = check("2026-11-12");
+        assert!(!t.contains("warn A0013"), "{tier}: {t}");
+        if !t.contains("ok: 1 lints ran") {
+            // the add-on tiers that do not carry the lint
+            assert!(["embedded", "ui", "egui"].contains(tier), "{tier}: {t}");
+            continue;
+        }
+        assert!(
+            t.contains(
+                "  2026-11-13  1 day left  crates/a/src/lib.rs:3  remove the 16-bit bundle\n"
+            ),
+            "{tier}: {t}"
+        );
+        let t = check("2026-11-16");
+        assert!(t.contains("warn A0013 due-comments ×1"), "{tier}: {t}");
+        assert!(
+            t.contains("due since 2026-11-13 (3 days late): remove the 16-bit bundle"),
+            "{tier}: {t}"
+        );
+        assert!(t.contains("  2026-11-13  3 days late  "), "{tier}: {t}");
+    }
+}
+
 #[test]
 fn tiers_without_a_file_and_only() {
     let p = workspace("");

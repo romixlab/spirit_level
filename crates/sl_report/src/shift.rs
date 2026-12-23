@@ -101,6 +101,7 @@ mod tests {
             not_run: Vec::new(),
             skipped: Vec::new(),
             excluded: Vec::new(),
+            due: Vec::new(),
             timings: Vec::new(),
         };
         let own = |id: &str| {
