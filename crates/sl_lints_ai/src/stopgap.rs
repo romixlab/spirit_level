@@ -3,6 +3,7 @@
 
 use sl_analysis::Context;
 use sl_analysis::comments::{CommentKind, comments, line_comment_blocks};
+use sl_analysis::due;
 use sl_core::{Confidence, Diagnostic, Span};
 use sl_model::Package;
 
@@ -73,6 +74,10 @@ fn markers(cx: &Context<'_>) {
         for src in cx.project.sources(pkg) {
             for c in comments(&src.text) {
                 if c.kind.is_doc() && !p.bool("docs") {
+                    continue;
+                }
+                // work with a day to do it by is due-comments' to report
+                if c.kind == CommentKind::Line && due::is_dated(&c.text) {
                     continue;
                 }
                 for (i, line) in c.text.lines().enumerate() {

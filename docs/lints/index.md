@@ -563,6 +563,7 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [A0009](A0009.md) | [near-duplicate-modules](A0009.md) | no two modules are near copies of each other |  | off | off | off | off | deny | off | off | off |
 | [A0010](A0010.md) | [stop-gap-comments](A0010.md) | comments carry no stop-gap markers: TODO, HACK, for now, workaround | [stop-gaps-strict](../tiers/sets.md#stop-gaps-strict) | off | off | off | deny | deny | off | off | off |
 | [A0011](A0011.md) | [fixme-before-land](A0011.md) | no FIXME is left when a branch lands | [stop-gaps-strict](../tiers/sets.md#stop-gaps-strict) | off | off | off | deny | deny | off | off | off |
+| [A0013](A0013.md) | [due-comments](A0013.md) | a dated comment is valid, and its day has not come | [stop-gaps](../tiers/sets.md#stop-gaps) | warn | warn | warn | warn | warn | off | off | off |
 
 ## structure
 

@@ -171,6 +171,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `AI-1` Stop-gap comments, commented-out code, lint-table allows without reason, near-duplicate fns and modules, dead features, leftover files, agent-config secrets, permissions and transcripts (`sl_lints_ai`).
 - ✅ `AI-2` `fixme-before-land`: a FIXME is a candidate on the branch and a finding in a landing run; `stop-gap-comments` leaves FIXME to it.
 - ✅ `AI-3` `large-blobs`: a git-tracked file over `max-bytes` that matches no glob in `allow`.
+- ✅ `AI-4` `due-comments`: `spirit-level: due(2027-01-06) what to do` warns from its day on, or at once when written wrong; `spl check --show-due` lists all with the days left; `stop-gap-comments` accepts it.
 
 ## UI - user interface lints
 

@@ -35,10 +35,11 @@ Panics and lost errors: no bare unwrap, no exit, no dropped error cause.
 
 ### stop-gaps { #stop-gaps }
 
-Stop-gaps in code: todo!, unimplemented!, dbg!, ignored tests without a reason.
+Stop-gaps in code: todo!, unimplemented!, dbg!, ignored tests without a reason, dated comments whose day has come.
 
 | Code | Lint | Level |
 |---|---|---|
+| [A0013](../lints/A0013.md) | due-comments | `warn` |
 | [C0008](../lints/C0008.md) | todo-macros | `warn` |
 | [Clippy](../clippy/dbg_macro.md) | `dbg_macro` | `warn` |
 | [Clippy](../clippy/ignore_without_reason.md) | `ignore_without_reason` | `warn` |

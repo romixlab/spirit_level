@@ -1,7 +1,8 @@
-//! Stop-gap smells and agent-config hygiene: marker comments, commented-out code, lint tables that allow without
-//! a reason, features that enable nothing, near-duplicate functions and modules left from a rewrite, and files
-//! committed by mistake (leftovers, agent settings with secrets or broad permissions, session transcripts).
+//! Stop-gap smells and agent-config hygiene: marker comments, dated comments, commented-out code, lint tables that
+//! allow without a reason, features that enable nothing, near-duplicate functions and modules left from a rewrite,
+//! and files committed by mistake (leftovers, agent settings with secrets or broad permissions, session transcripts).
 
+mod due;
 mod dupes;
 mod hygiene;
 mod stopgap;
@@ -22,6 +23,8 @@ lint!(FIXME_BEFORE_LAND, "A0011", "fixme-before-land", "stop-gap", "no FIXME is 
 lint!(COMMENTED_OUT_CODE, "A0005", "commented-out-code", "stop-gap", "no code is left commented out",
     params: [("min-lines", Int, "1", "lines a run of comments needs to be judged")],
     needs: [], fix: None);
+lint!(DUE_COMMENTS, "A0013", "due-comments", "stop-gap", "a dated comment is valid, and its day has not come",
+    params: [], needs: [], fix: None);
 lint!(LINT_TABLE_ALLOW_REASON, "A0007", "lint-table-allow-reason", "stop-gap", "a lint allowed in a Cargo.toml [lints] table says why in a comment",
     params: [], needs: [], fix: None);
 lint!(NEAR_DUPLICATE_FNS, "A0008", "near-duplicate-fns", "stop-gap", "no two functions are near copies of each other",
@@ -65,6 +68,7 @@ static LINTS: &[&LintMeta] = &[
     &STOP_GAP_COMMENTS,
     &FIXME_BEFORE_LAND,
     &COMMENTED_OUT_CODE,
+    &DUE_COMMENTS,
     &LINT_TABLE_ALLOW_REASON,
     &NEAR_DUPLICATE_FNS,
     &NEAR_DUPLICATE_MODULES,
@@ -87,6 +91,7 @@ impl Analysis for Ai {
 
     fn run(&self, cx: &Context<'_>) {
         stopgap::run(cx);
+        due::run(cx);
         dupes::run(cx);
         hygiene::run(cx);
     }

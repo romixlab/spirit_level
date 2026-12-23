@@ -1,0 +1,27 @@
+[[finding]]
+at = "Cargo.toml:5"
+contains = "due since 2026-11-01 (12 days late): drop the old edition's notes"
+
+[[finding]]
+at = "README.md:3"
+contains = "due since 2026-10-14 (30 days late): drop the section on the old format"
+
+[[finding]]
+at = "src/lib.rs:3"
+contains = "due today (2026-11-13): remove the 16-bit bundle, P2646#23dec-0544"
+
+[[finding]]
+at = "src/lib.rs:7"
+contains = "due since 2026-11-12 (1 day late): remove it, one day late"
+
+[[finding]]
+at = "src/lib.rs:9"
+contains = "due(2027-02-30) names no day of the calendar"
+
+[[finding]]
+at = "src/lib.rs:12"
+contains = "due(2027-01-06) does not say what to do"
+
+[[finding]]
+at = "src/lib.rs:15"
+contains = "a dated comment reads"

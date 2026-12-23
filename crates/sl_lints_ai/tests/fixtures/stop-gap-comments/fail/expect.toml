@@ -10,3 +10,6 @@ at = "src/lib.rs:6"
 [[finding]]
 at = "src/lib.rs:7"
 
+[[finding]]
+at = "src/lib.rs:10"
+contains = "stop-gap comment `shim`"

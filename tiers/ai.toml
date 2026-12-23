@@ -106,6 +106,10 @@ reason = "a TODO or a 'for now' marks a path the final design throws away; track
 level = "deny"
 reason = "an agent may leave itself a FIXME on its branch; the landing refuses it"
 
+[lints.due-comments]
+level = "warn"
+reason = "code an agent keeps until a day is named from that day on; a warning, so a passing day never fails a build"
+
 [lints.unit-suffix]
 level = "warn"
 reason = "agents write units last in names from the start; a warning, since it reads names only and fires widely in older code"

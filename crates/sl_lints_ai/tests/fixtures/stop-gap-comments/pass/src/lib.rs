@@ -9,5 +9,8 @@ pub fn reset() {
     let _ = s;
 }
 
+// spirit-level: due(2027-01-06) remove this shim for the 16-bit bundle
+pub fn dated() {}
+
 // The workspace-hack package builds each shared dependency once.
 pub fn shared() {}

@@ -1,0 +1,7 @@
+[package]
+name = "fx"
+version = "0.1.0"
+edition = "2024"
+# spirit-level: due(2026-11-01) drop the old edition's notes
+
+[workspace]

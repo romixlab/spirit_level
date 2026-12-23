@@ -10,6 +10,7 @@ Use it with `extends = "small"` in `spirit_level.toml`.
 
 | Code | Lint | Level | Reason | Set in |
 |---|---|---|---|---|
+| [A0013](../lints/A0013.md) | due-comments | `warn` | work with a day to do it by is named from that day on; a warning, so a passing day never fails a build | [stop-gaps](sets.md#stop-gaps) |
 | [C0002](../lints/C0002.md) | allow-without-reason | `warn` | an exception to a lint says why, or it outlives its reason | [waivers](sets.md#waivers) |
 | [C0006](../lints/C0006.md) | print-in-library | `warn` | printing is the binary's choice | [printing](sets.md#printing) |
 | [C0008](../lints/C0008.md) | todo-macros | `warn` | no stop-gaps: a todo!() is a panic waiting in shipped code | [stop-gaps](sets.md#stop-gaps) |

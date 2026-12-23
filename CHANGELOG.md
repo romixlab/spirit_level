@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `due-comments` (A0013): a comment `spirit-level: due(2027-01-06) text` becomes a warning on that day (AI-4).
+
+### Changed
+
+- `stop-gap-comments` accepts a valid dated comment (AI-4).
+
 ### Fixed
 
 - A waiver after a string that holds `//` or `#` on its line is read (ENG-2).

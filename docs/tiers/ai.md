@@ -20,6 +20,7 @@ Use it with `extends = "ai"` in `spirit_level.toml`.
 | [A0010](../lints/A0010.md) | stop-gap-comments | `deny` | a TODO or a 'for now' marks a path the final design throws away; tracked work names its id | [ai](ai.md) |
 | [A0011](../lints/A0011.md) | fixme-before-land | `deny` | an agent may leave itself a FIXME on its branch; the landing refuses it | [ai](ai.md) |
 | [A0012](../lints/A0012.md) | large-blobs | `warn` | a large tracked file stays in every clone forever; agents commit dumps and binaries with git add -A | [ai](ai.md) |
+| [A0013](../lints/A0013.md) | due-comments | `warn` | code an agent keeps until a day is named from that day on; a warning, so a passing day never fails a build | [ai](ai.md) |
 | [C0002](../lints/C0002.md) | allow-without-reason | `deny` | an allowed lint says why, so it can be turned back on | [ai](ai.md) |
 | [C0008](../lints/C0008.md) | todo-macros | `deny` | todo!() and unimplemented!() are stop-gaps that compile | [ai](ai.md) |
 | [C0018](../lints/C0018.md) | unit-suffix | `warn` | agents write units last in names from the start; a warning, since it reads names only and fires widely in older code | [ai](ai.md) |
@@ -183,6 +184,10 @@ reason = "a TODO or a 'for now' marks a path the final design throws away; track
 [lints.fixme-before-land]
 level = "deny"
 reason = "an agent may leave itself a FIXME on its branch; the landing refuses it"
+
+[lints.due-comments]
+level = "warn"
+reason = "code an agent keeps until a day is named from that day on; a warning, so a passing day never fails a build"
 
 [lints.unit-suffix]
 level = "warn"

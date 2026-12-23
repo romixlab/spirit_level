@@ -1,5 +1,9 @@
 [tier]
-description = "Stop-gaps in code: todo!, unimplemented!, dbg!, ignored tests without a reason"
+description = "Stop-gaps in code: todo!, unimplemented!, dbg!, ignored tests without a reason, dated comments whose day has come"
+
+[lints.due-comments]
+level = "warn"
+reason = "work with a day to do it by is named from that day on; a warning, so a passing day never fails a build"
 
 [lints.todo-macros]
 level = "warn"

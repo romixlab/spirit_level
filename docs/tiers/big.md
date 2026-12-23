@@ -12,6 +12,7 @@ Use it with `extends = "big"` in `spirit_level.toml`.
 |---|---|---|---|---|
 | [A0010](../lints/A0010.md) | stop-gap-comments | `deny` | no stop-gaps: a TODO or a 'for now' names its tracker id or goes | [stop-gaps-strict](sets.md#stop-gaps-strict) |
 | [A0011](../lints/A0011.md) | fixme-before-land | `deny` | a FIXME is a note for the branch; a candidate while it is in work, refused when it lands | [stop-gaps-strict](sets.md#stop-gaps-strict) |
+| [A0013](../lints/A0013.md) | due-comments | `warn` | work with a day to do it by is named from that day on; a warning, so a passing day never fails a build | [stop-gaps](sets.md#stop-gaps) |
 | [C0001](../lints/C0001.md) | pub-surface | `warn` | in a big workspace pub is the easy way across crates; a library that is all surface keeps nothing apart | [api](sets.md#api) |
 | [C0002](../lints/C0002.md) | allow-without-reason | `deny` | an exception to a lint says why, or it outlives its reason | [big](big.md) |
 | [C0003](../lints/C0003.md) | cli-subprocess | `deny` | components call each other as libraries, not through their CLIs | [structure](sets.md#structure) |

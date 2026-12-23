@@ -10,6 +10,7 @@ Use it with `extends = "medium"` in `spirit_level.toml`.
 
 | Code | Lint | Level | Reason | Set in |
 |---|---|---|---|---|
+| [A0013](../lints/A0013.md) | due-comments | `warn` | work with a day to do it by is named from that day on; a warning, so a passing day never fails a build | [stop-gaps](sets.md#stop-gaps) |
 | [C0002](../lints/C0002.md) | allow-without-reason | `warn` | an exception to a lint says why, or it outlives its reason | [waivers](sets.md#waivers) |
 | [C0003](../lints/C0003.md) | cli-subprocess | `deny` | components call each other as libraries, not through their CLIs | [structure](sets.md#structure) |
 | [C0005](../lints/C0005.md) | panic-in-library | `warn` | a library returns errors for what can fail and says why where it panics; warn until tpm_cli, wire_weaver and embedded_bedrock are under 50 findings each, then deny | [panics-strict](sets.md#panics-strict) |
