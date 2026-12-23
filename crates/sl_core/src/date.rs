@@ -20,7 +20,8 @@ impl Date {
     pub fn parse(s: &str) -> Option<Self> {
         let mut it = s.split('-');
         let (y, m, d) = (it.next()?, it.next()?, it.next()?);
-        if it.next().is_some() || y.len() != 4 || m.len() != 2 || d.len() != 2 {
+        let digits = |p: &str, n| p.len() == n && p.bytes().all(|b| b.is_ascii_digit());
+        if it.next().is_some() || !digits(y, 4) || !digits(m, 2) || !digits(d, 2) {
             return None;
         }
         let date = Self {
@@ -159,6 +160,7 @@ mod tests {
         assert!(Date::parse("2028-02-29").is_some());
         assert_eq!(Date::parse("2026-13-01"), None);
         assert_eq!(Date::parse("26-01-01"), None);
+        assert_eq!(Date::parse("2026-+1-01"), None);
     }
 
     #[test]

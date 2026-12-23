@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A date with a sign in it, `2027-+1-06`, is no longer read as a date (CFG-2).
+
 ## [0.20.0] - 2026-12-21
 
 ### Added
