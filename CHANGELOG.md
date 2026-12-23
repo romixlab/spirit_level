@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-23
+
 ### Added
 
 - `due-comments` (A0013): a comment `spirit-level: due(2027-01-06) text` becomes a warning on that day (AI-4).
