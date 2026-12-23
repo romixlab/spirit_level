@@ -1,0 +1,34 @@
+[[finding]]
+at = "app/src/globbed.rs:8"
+contains = "is held across I/O (std::fs::write)"
+confidence = "estimate"
+
+[[finding]]
+at = "app/src/lib.rs:10"
+contains = "is held across I/O (std::fs::write)"
+confidence = "estimate"
+
+[[finding]]
+at = "app/src/lib.rs:16"
+contains = "is held across I/O (std::fs::write)"
+confidence = "estimate"
+
+[[finding]]
+at = "app/src/lib.rs:22"
+contains = "is held across I/O (std::fs::write)"
+confidence = "estimate"
+
+[[finding]]
+at = "app/src/lib.rs:28"
+contains = "is held across I/O (std::fs::write)"
+confidence = "estimate"
+
+[[finding]]
+at = "app/src/own.rs:11"
+contains = "is held across I/O (std::fs::write)"
+confidence = "estimate"
+
+[[finding]]
+at = "app/src/own.rs:21"
+contains = "is held across I/O (std::fs::write)"
+confidence = "estimate"

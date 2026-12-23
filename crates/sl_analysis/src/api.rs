@@ -133,7 +133,12 @@ impl<'t, 'a> Names<'t, 'a> {
 
     /// Whether `name` is imported into module `m` by a `use`
     pub fn imported(&self, m: usize, name: &str) -> bool {
-        self.imports[m].contains_key(name)
+        self.import(m, name).is_some()
+    }
+
+    /// The path a `use` in module `m` gives `name`, as written there
+    pub fn import(&self, m: usize, name: &str) -> Option<&[String]> {
+        self.imports[m].get(name).map(Vec::as_slice)
     }
 
     /// What a path written in module `from` names inside the crate; `None` for another crate, the prelude or a

@@ -5,12 +5,15 @@
 //! or with a turbofish (`rd.read()?`, `rd.read::<T>()`) is a decoder's, not a lock's.
 //!
 //! A lock helper of the workspace ([`Helper`]) takes a guard too: a call of one that returns the guard binds it
-//! like `lock()`, and the closure handed to one that passes the guard on runs while it lives.
+//! like `lock()`, and the closure handed to one that passes the guard on runs while it lives. A helper the caller
+//! cannot see, or another function of the same name in the module a path names ([`Places`]), is none.
 //!
 //! A `RefCell` borrow is a guard for `.await` and I/O, but no lock: it waits for nobody, so it nests freely. Nor is a
 //! thread-local's `with`, whatever the workspace's own helpers are called; its closure runs at once.
 
+use crate::places::{Home, Places, Reach};
 use sl_core::Span;
+use sl_model::SourceFile;
 use std::collections::BTreeSet;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
@@ -49,9 +52,30 @@ pub(crate) struct Known<'a> {
     pub(crate) helpers: &'a [Helper],
     /// The `thread_local!` statics of every crate: a method call on one is `LocalKey`'s
     pub(crate) thread_locals: &'a BTreeSet<String>,
+    /// The modules of every crate
+    pub(crate) places: &'a Places<'a, 'a>,
+    /// The file being read
+    pub(crate) file: &'a SourceFile,
 }
 
-impl Known<'_> {
+impl<'h> Known<'h> {
+    /// The helper that fits a call written on `line`, by `fits` and by who may call it; a path call names the
+    /// function by `path`
+    fn helper<'e>(
+        &self,
+        line: u32,
+        path: Option<&[String]>,
+        fits: impl Fn(&'h Helper) -> Option<HelperCall<'h, 'e>>,
+    ) -> Option<HelperCall<'h, 'e>> {
+        self.helpers.iter().find_map(|h| {
+            let call = fits(h)?;
+            let from = self.places.home(self.file, line);
+            (self.places.sees(from, h.home, h.reach)
+                && path.is_none_or(|p| self.places.names(from, p, h.home)))
+            .then_some(call)
+        })
+    }
+
     /// Whether a method is called on a thread-local (`FORKING.with(..)`, `super::FORKING.take()`)
     fn on_thread_local(&self, m: &syn::ExprMethodCall) -> bool {
         matches!(&*m.receiver, Expr::Path(p)
@@ -60,7 +84,6 @@ impl Known<'_> {
 }
 
 pub(crate) struct Guards<'a> {
-    file: &'a str,
     io: &'a [String],
     known: Known<'a>,
     /// (lint, place, message)
@@ -100,9 +123,8 @@ struct Frame {
 }
 
 impl<'a> Guards<'a> {
-    pub(crate) fn new(file: &'a str, io: &'a [String], known: Known<'a>) -> Self {
+    pub(crate) fn new(io: &'a [String], known: Known<'a>) -> Self {
         Guards {
-            file,
             io,
             known,
             found: Vec::new(),
@@ -209,6 +231,10 @@ pub(crate) struct Helper {
     inputs: usize,
     /// The closure parameter it hands the guard to, among those inputs
     closure: Option<usize>,
+    /// The module it is defined in
+    home: Option<Home>,
+    /// Who may call it
+    reach: Reach,
 }
 
 impl Helper {
@@ -243,42 +269,67 @@ enum Callee {
 }
 
 /// The lock helpers of a file
-pub(crate) fn helpers(ast: &syn::File) -> Vec<Helper> {
-    struct Find(Vec<Helper>);
-    impl Find {
-        fn add(&mut self, sig: &syn::Signature, body: &syn::Block) {
+pub(crate) fn helpers(ast: &syn::File, file: &SourceFile, places: &Places<'_, '_>) -> Vec<Helper> {
+    struct Find<'a> {
+        file: &'a SourceFile,
+        places: &'a Places<'a, 'a>,
+        /// Whether the impl being visited is a trait's: its methods reach as far as the trait
+        of_trait: bool,
+        found: Vec<Helper>,
+    }
+    impl Find<'_> {
+        fn add(&mut self, sig: &syn::Signature, body: &syn::Block, reach: Reach) {
             if let Some((_, closure)) = helper_call(sig, body, |e| guard_call(e, LOCK_METHODS))
                 && (closure.is_some() || returns_guard(&sig.output))
             {
                 let method = sig.receiver().is_some();
-                self.0.push(Helper {
+                self.found.push(Helper {
                     name: sig.ident.to_string(),
                     method,
                     inputs: sig.inputs.len() - usize::from(method),
                     closure,
+                    home: self
+                        .places
+                        .home(self.file, sig.ident.span().start().line as u32),
+                    reach,
                 });
             }
         }
     }
-    impl<'ast> Visit<'ast> for Find {
+    impl<'ast> Visit<'ast> for Find<'_> {
         fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
-            self.add(&f.sig, &f.block);
+            self.add(&f.sig, &f.block, Reach::of(&f.vis));
             syn::visit::visit_item_fn(self, f);
         }
+        fn visit_item_impl(&mut self, i: &'ast syn::ItemImpl) {
+            let outer = std::mem::replace(&mut self.of_trait, i.trait_.is_some());
+            syn::visit::visit_item_impl(self, i);
+            self.of_trait = outer;
+        }
         fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
-            self.add(&f.sig, &f.block);
+            let reach = if self.of_trait {
+                Reach::Everywhere
+            } else {
+                Reach::of(&f.vis)
+            };
+            self.add(&f.sig, &f.block, reach);
             syn::visit::visit_impl_item_fn(self, f);
         }
         fn visit_trait_item_fn(&mut self, f: &'ast syn::TraitItemFn) {
             if let Some(b) = &f.default {
-                self.add(&f.sig, b);
+                self.add(&f.sig, b, Reach::Everywhere);
             }
             syn::visit::visit_trait_item_fn(self, f);
         }
     }
-    let mut f = Find(Vec::new());
+    let mut f = Find {
+        file,
+        places,
+        of_trait: false,
+        found: Vec::new(),
+    };
     f.visit_file(ast);
-    f.0
+    f.found
 }
 
 /// Wrappers a guard comes back in from a helper
@@ -324,14 +375,13 @@ fn method_helper<'h, 'e>(
     if m.turbofish.is_some() || known.on_thread_local(m) {
         return None;
     }
-    known
-        .helpers
-        .iter()
-        .find_map(|h| h.call(&m.method, &m.args, Callee::Method))
+    known.helper(pos(m).0 as u32, None, |h| {
+        h.call(&m.method, &m.args, Callee::Method)
+    })
 }
 
 /// The helper a path call is to (`locked(&m)`, `Self::locked(self)`)
-fn call_helper<'h, 'e>(helpers: &'h [Helper], c: &'e syn::ExprCall) -> Option<HelperCall<'h, 'e>> {
+fn call_helper<'h, 'e>(known: Known<'h>, c: &'e syn::ExprCall) -> Option<HelperCall<'h, 'e>> {
     let Expr::Path(p) = &*c.func else { return None };
     let segs = &p.path.segments;
     let callee = &segs.last()?.ident;
@@ -346,14 +396,18 @@ fn call_helper<'h, 'e>(helpers: &'h [Helper], c: &'e syn::ExprCall) -> Option<He
     } else {
         Callee::Path
     };
-    helpers.iter().find_map(|h| h.call(callee, &c.args, call))
+    let path: Option<Vec<String>> =
+        (call == Callee::Path).then(|| segs.iter().map(|s| s.ident.to_string()).collect());
+    known.helper(callee.span().start().line as u32, path.as_deref(), |h| {
+        h.call(callee, &c.args, call)
+    })
 }
 
 /// The helper a call expression is to
 fn helper_of<'h, 'e>(known: Known<'h>, e: &'e Expr) -> Option<HelperCall<'h, 'e>> {
     match e {
         Expr::MethodCall(m) => method_helper(known, m),
-        Expr::Call(c) => call_helper(known.helpers, c),
+        Expr::Call(c) => call_helper(known, c),
         _ => None,
     }
 }
@@ -505,7 +559,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
     }
 
     fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
-        if call_helper(self.known.helpers, c).is_some() {
+        if call_helper(self.known, c).is_some() {
             self.fx.lock.get_or_insert(c.span().start().line as u32);
         }
         if let Expr::Path(p) = &*c.func {
@@ -556,19 +610,19 @@ impl Guards<'_> {
         let found = if let Some(l2) = fx.awaits {
             (
                 "lock-held-across",
-                Span::new(self.file, l2).label(".await"),
+                Span::new(&*self.known.file.rel, l2).label(".await"),
                 format!("guard `{name}` (from {what} on line {at}) is held across an .await"),
             )
         } else if let Some((l2, call)) = &fx.io {
             (
                 "lock-held-across",
-                Span::new(self.file, *l2).label(call.clone()),
+                Span::new(&*self.known.file.rel, *l2).label(call.clone()),
                 format!("guard `{name}` (from {what} on line {at}) is held across I/O ({call})"),
             )
         } else if let Some(l2) = fx.lock.filter(|_| *lock) {
             (
                 "nested-locks",
-                Span::new(self.file, l2),
+                Span::new(&*self.known.file.rel, l2),
                 format!("a second lock is taken while guard `{name}` (line {at}) is alive"),
             )
         } else {
@@ -617,7 +671,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
                 f.calls.push(self.unwraps.len());
             }
             self.unwraps.push(Unwrap {
-                span: Span::new(self.file, at.0 as u32)
+                span: Span::new(&*self.known.file.rel, at.0 as u32)
                     .label(format!(".{}().{}()", inner.method, m.method)),
                 helper: None,
                 at,
@@ -631,10 +685,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
     }
 
     fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
-        self.helper_closure(
-            call_helper(self.known.helpers, c),
-            c.span().start().line as u32,
-        );
+        self.helper_closure(call_helper(self.known, c), c.span().start().line as u32);
         syn::visit::visit_expr_call(self, c);
     }
 

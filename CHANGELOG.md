@@ -17,6 +17,7 @@
 - A date with a sign in it, `2027-+1-06`, is no longer read as a date (CFG-2).
 - `cargo-doc` (X0005) retries once in a new folder when `target/doc` holds a broken shared file, and says so (TOOL-9).
 - A failed cargo build quotes the errors that name no place in the project, such as rustdoc's own (TOOL-9).
+- `lock-held-across` no longer takes a call for a private or unrelated lock helper of the same name (STATE-3).
 
 ## [0.20.0] - 2026-12-21
 

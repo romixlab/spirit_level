@@ -2,7 +2,9 @@
 
 mod fork;
 mod guards;
+mod places;
 
+use sl_analysis::crate_tree::crates;
 use sl_analysis::syntax::{line, type_idents, without_tests};
 use sl_analysis::{Analysis, Context, lint};
 use sl_core::{Confidence, Diagnostic, LintMeta, Span};
@@ -63,27 +65,21 @@ impl Analysis for State {
         let atomics = cx.params("static-interior-mutability").bool("atomics");
         let tl_types = cx.params("thread-local-state").list("types").to_vec();
         let io = cx.params("lock-held-across").list("io").to_vec();
+        let trees: Vec<_> = p.packages.iter().flat_map(|pkg| crates(p, pkg)).collect();
+        let places = places::Places::new(&trees);
         // a helper in one crate takes the guard for callers in every crate
         let mut helpers: Vec<guards::Helper> = Vec::new();
         let mut locals = LocalNames::default();
-        for ast in p
-            .packages
-            .iter()
-            .flat_map(|pkg| {
-                p.sources(pkg)
-                    .iter()
-                    .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
-            })
-            .filter_map(|f| f.ast().ok())
-        {
+        for f in p.packages.iter().flat_map(|pkg| {
+            p.sources(pkg)
+                .iter()
+                .filter(|f| f.kind == FileKind::Src && !cx.is_test_file(pkg, f))
+        }) {
+            let Ok(ast) = f.ast() else { continue };
             let ast = without_tests(ast);
-            helpers.extend(guards::helpers(&ast));
+            helpers.extend(guards::helpers(&ast, f, &places));
             locals.visit_file(&ast);
         }
-        let known = guards::Known {
-            helpers: &helpers,
-            thread_locals: &locals.0,
-        };
         for pkg in &p.packages {
             let mut unwraps: Vec<guards::Unwrap> = Vec::new();
             for f in p
@@ -105,7 +101,15 @@ impl Analysis for State {
                     fork: &fork,
                 };
                 v.visit_file(&ast);
-                let mut g = guards::Guards::new(&f.rel, &io, known);
+                let mut g = guards::Guards::new(
+                    &io,
+                    guards::Known {
+                        helpers: &helpers,
+                        thread_locals: &locals.0,
+                        places: &places,
+                        file: f,
+                    },
+                );
                 g.visit_file(&ast);
                 unwraps.extend(g.unwraps);
                 for (lint, s, msg) in g.found {
