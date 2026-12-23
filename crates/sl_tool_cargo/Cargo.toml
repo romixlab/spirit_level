@@ -17,6 +17,7 @@ sl_model.workspace = true
 sl_tools.workspace = true
 
 [dev-dependencies]
+sl_engine.workspace = true
 sl_testkit.workspace = true
 
 [lints]

@@ -2,17 +2,18 @@
 //! `cargo doc` without warnings.
 //!
 //! Each runs cargo with `--message-format json` and reports the compiler's messages ([`sl_tools::cargo_json`]).
-//! A build that fails without a compiler message (a dependency that needs a newer compiler, a resolver error) is
-//! one finding with cargo's error lines. A toolchain or target that is not installed makes the lint not run, with
+//! A build that fails without a compiler message in the project (a dependency that needs a newer compiler, a
+//! resolver error) is one finding with the errors that name no place in it and cargo's error lines. A toolchain or target that is not installed makes the lint not run, with
 //! the command that installs it. The builds of other toolchains and targets go to their own target directories
 //! under `target/spirit-level/`, so they never invalidate the normal build.
 
 use sl_analysis::{Analysis, Context, lint};
-use sl_core::{Diagnostic, LintMeta, Need, Span};
+use sl_core::{Confidence, Diagnostic, LintMeta, Need, Span};
 use sl_model::Package;
 use sl_tools::Output;
 use sl_tools::cargo_json::{self, Message};
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 lint!(CARGO_MSRV, "X0006", "cargo-msrv", "build", "every crate builds with the toolchain of its declared rust-version",
     tool: ("cargo", Executable, docs: "https://doc.rust-lang.org/cargo/reference/rust-version.html"),
@@ -73,7 +74,7 @@ impl Analysis for CargoChecks {
 
 struct Runner<'a, 'b> {
     cx: &'a Context<'b>,
-    cargo: std::path::PathBuf,
+    cargo: PathBuf,
 }
 
 /// What one cargo run gave
@@ -90,8 +91,12 @@ impl Runner<'_, '_> {
         let env: Vec<(&str, &str)> = toolchain
             .map(|t| vec![("RUSTUP_TOOLCHAIN", t), ("RUSTUP_AUTO_INSTALL", "0")])
             .unwrap_or_default();
+        self.cargo_with(args, toolchain, &env)
+    }
+
+    fn cargo_with(&self, args: &[String], toolchain: Option<&str>, env: &[(&str, &str)]) -> Run {
         let argv: Vec<&str> = args.iter().map(String::as_str).collect();
-        let out: Output = match sl_tools::run(&self.cargo, &argv, &self.cx.project.root, &env) {
+        let out: Output = match sl_tools::run(&self.cargo, &argv, &self.cx.project.root, env) {
             Ok(o) => o,
             Err(e) => return Run::NotRun("run:cargo".into(), format!("cannot run cargo: {e}")),
         };
@@ -158,6 +163,10 @@ impl Runner<'_, '_> {
         if let Some(e) = errors
             && !reported
         {
+            let e = match unplaced_errors(&msgs, &cx.project.root) {
+                Some(u) => format!("{u} | {e}"),
+                None => e,
+            };
             let mut d = Diagnostic::new(lint, format!("{what}:build"), format!("{what}: the build failed: {e}"))
                 .span(anchor)
                 .help("cargo's error says what is missing: a dependency that needs a newer compiler, a feature that pulls std, a target without a crate");
@@ -176,6 +185,25 @@ impl Runner<'_, '_> {
             .join(name)
             .display()
             .to_string()
+    }
+
+    /// `cargo doc` in a target directory no other run uses, removed afterwards
+    fn doc_in_new_folder(&self, args: &[String]) -> std::io::Result<Run> {
+        let base = PathBuf::from(self.target_dir(""));
+        std::fs::create_dir_all(&base)?;
+        let mut n = 0_u32;
+        let dir = loop {
+            let dir = base.join(format!("doc-{}-{n}", std::process::id()));
+            // creating it is the claim: two runs in one process never get the same one
+            match std::fs::create_dir(&dir) {
+                Ok(()) => break dir,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
+                Err(e) => return Err(e),
+            }
+        };
+        let run = self.cargo_with(args, None, &[("CARGO_TARGET_DIR", &dir.to_string_lossy())]);
+        std::fs::remove_dir_all(&dir)?;
+        Ok(run)
     }
 
     fn msrv(&self) {
@@ -324,8 +352,31 @@ impl Runner<'_, '_> {
         let extra = self.cx.params("cargo-doc").list("args");
         args.extend(extra.iter().cloned());
         args.extend(self.cx.cargo_excludes(extra));
-        let run = self.cargo(&args, None);
         let anchor = Span::new(p.root_manifest.rel.clone(), 0);
+        let mut run = self.cargo(&args, None);
+        if let Run::Done(msgs, Some(_)) = &run
+            && let Some(broken) = broken_doc_folder(msgs, &p.root)
+        {
+            run = match self.doc_in_new_folder(&args) {
+                Ok(r) => r,
+                Err(e) => Run::NotRun(
+                    "folder:doc".into(),
+                    format!("{broken}; no new folder for a retry under target/spirit-level: {e}"),
+                ),
+            };
+            if matches!(run, Run::Done(_, None)) {
+                self.cx.emit(
+                    Diagnostic::new(
+                        "cargo-doc",
+                        "cargo doc:retry",
+                        format!("cargo doc: {broken}; a retry in a new folder passed"),
+                    )
+                    .span(anchor.clone())
+                    .confidence(Confidence::Candidate)
+                    .help("the documentation is sound, a shared file in the folder is broken: remove target/doc, the next `cargo doc` writes it anew"),
+                );
+            }
+        }
         self.report(
             "cargo-doc",
             "cargo doc",
@@ -337,7 +388,51 @@ impl Runner<'_, '_> {
     }
 }
 
-/// Whether rustup refused because the toolchain is not installed
+/// How many different errors a finding about a failed build quotes
+const QUOTED_MAX: usize = 3;
+
+/// The errors that name no place in the project (rustdoc's own, a dependency's), each once with its notes
+fn unplaced_errors(msgs: &[Message], root: &Path) -> Option<String> {
+    let mut out: Vec<String> = Vec::new();
+    for m in msgs.iter().filter(|m| {
+        m.level == "error" && m.span_in(root).is_none() && !m.message.starts_with("aborting due to")
+    }) {
+        let text = quoted(m, root);
+        if !out.contains(&text) {
+            out.push(text);
+        }
+    }
+    let more = out.len().saturating_sub(QUOTED_MAX);
+    out.truncate(QUOTED_MAX);
+    if more > 0 {
+        out.push(format!("{more} more"));
+    }
+    (!out.is_empty()).then(|| out.join(" | "))
+}
+
+/// A message with its notes in one line, paths relative to the project
+fn quoted(m: &Message, root: &Path) -> String {
+    let mut text = m.message.clone();
+    for n in &m.notes {
+        text.push_str("; ");
+        text.push_str(n);
+    }
+    let text = text.replace(&format!("{}/", root.display()), "");
+    text.lines().map(str::trim).collect::<Vec<_>>().join(" ")
+}
+
+/// What rustdoc said when it could not read or extend a file every crate's documentation shares (`src-files.js`,
+/// `crates.js`, a trait's implementors): a run that was stopped, or another one at the same time, broke it
+fn broken_doc_folder(msgs: &[Message], root: &Path) -> Option<String> {
+    msgs.iter()
+        .find(|m| {
+            m.level == "error"
+                && m.span.is_none()
+                && m.message.starts_with("couldn't generate documentation")
+        })
+        .map(|m| quoted(m, root))
+}
+
 /// The `error:` lines cargo wrote to stderr (outside the JSON messages), with what follows each on the same
 /// topic, in one line
 fn cargo_errors(stderr: &str) -> Option<String> {

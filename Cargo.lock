@@ -1444,6 +1444,7 @@ dependencies = [
  "sl_analysis",
  "sl_config",
  "sl_core",
+ "sl_engine",
  "sl_model",
  "sl_testkit",
  "sl_tools",

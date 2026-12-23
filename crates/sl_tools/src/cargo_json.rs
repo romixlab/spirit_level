@@ -23,6 +23,8 @@ pub struct Message {
     pub span: Option<MessageSpan>,
     /// The first `help:` child, with its suggested replacement when it has one
     pub help: Option<String>,
+    /// The `note:` children
+    pub notes: Vec<String>,
 }
 
 /// The primary span of a [`Message`]
@@ -107,6 +109,7 @@ pub fn parse(stdout: &str) -> Messages {
                     message: str_of(m, "message"),
                     span: primary(m),
                     help: help(m),
+                    notes: notes(m),
                 };
                 if !out.messages.contains(&msg) {
                     out.messages.push(msg);
@@ -158,6 +161,16 @@ fn primary(m: &Value) -> Option<MessageSpan> {
         end_column: n("column_end"),
         text,
     })
+}
+
+fn notes(m: &Value) -> Vec<String> {
+    m.get("children")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|c| c.get("level").and_then(Value::as_str) == Some("note"))
+        .map(|c| str_of(c, "message"))
+        .collect()
 }
 
 fn help(m: &Value) -> Option<String> {

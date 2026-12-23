@@ -126,7 +126,7 @@ Builds that cargo does itself, reported from `--message-format json`. Other tool
 - **`cargo-msrv`:** `cargo check` with the toolchain of each crate's `rust-version`, per version.
 - **`cargo-no-std`:** `cargo check -p <crate> --target <t> --no-default-features` for each crate the map marks `no_std = true`, on each of the `targets` (default `thumbv7em-none-eabihf`); `args` replaces `--no-default-features`.
 - **`cargo-wasm`:** `cargo check -p <crate> --target wasm32-unknown-unknown` for each crate the map marks `wasm = true`.
-- **`cargo-doc`:** `cargo doc`; every rustdoc warning is a finding, as `RUSTDOCFLAGS=-D warnings` would fail.
+- **`cargo-doc`:** `cargo doc`; every rustdoc warning is a finding, as `RUSTDOCFLAGS=-D warnings` would fail. A broken shared file in `target/doc` gets one retry in a new folder, and the finding says so.
 
 ## Installing the tools
 
