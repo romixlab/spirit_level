@@ -10,9 +10,11 @@ homepage.workspace = true
 publish = false
 
 [dependencies]
+exact_units = { workspace = true, features = ["time"] }
 proc-macro2.workspace = true
 sl_config.workspace = true
 sl_core.workspace = true
+sl_docs.workspace = true
 sl_model.workspace = true
 syn.workspace = true
 

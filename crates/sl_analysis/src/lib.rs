@@ -33,6 +33,8 @@
 pub mod api;
 pub mod comments;
 pub mod crate_tree;
+pub mod due;
+pub mod marked;
 pub mod syntax;
 
 use sl_config::{Config, Map};

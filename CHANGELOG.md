@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- A waiver after a string that holds `//` or `#` on its line is read (ENG-2).
 - A date with a sign in it, `2027-+1-06`, is no longer read as a date (CFG-2).
 
 ## [0.20.0] - 2026-12-21

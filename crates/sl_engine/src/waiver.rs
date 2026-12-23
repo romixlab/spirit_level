@@ -12,13 +12,12 @@
 //! (up to the next blank line, a fenced code block whole), and a waiver that is the page's first block (after the
 //! front matter) covers the page.
 
+use sl_analysis::due;
+use sl_analysis::marked::{self, MARK, Syntax, fence_open};
 use sl_core::{Date, Expiry, Version};
 use sl_model::Project;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
-
-/// The marker that starts a waiver
-pub const MARK: &str = "spirit-level:";
 
 /// One waiver comment
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -60,149 +59,21 @@ pub fn collect(
 ) -> (Vec<Waiver>, Vec<Problem>) {
     let mut ws = Vec::new();
     let mut ps = Vec::new();
-    for f in project.all_sources() {
-        if f.text.contains(MARK) {
-            let extents = f.ast().map(extents).unwrap_or_default();
-            parse(
-                &f.rel, &f.text, true, &extents, resolve, today, version, &mut ws, &mut ps,
-            );
-        }
-    }
-    let mut tomls: Vec<&sl_model::TomlFile> =
-        project.packages.iter().map(|p| &p.manifest).collect();
-    if !project.packages.iter().any(|p| p.dir.is_empty()) {
-        tomls.push(&project.root_manifest);
-    }
-    for t in tomls {
-        if t.text.contains(MARK) {
-            parse(
-                &t.rel,
-                &t.text,
-                false,
-                &[],
-                resolve,
-                today,
-                version,
-                &mut ws,
-                &mut ps,
-            );
-        }
-    }
-    let members: Vec<&str> = project.packages.iter().map(|p| p.dir.as_str()).collect();
-    for rel in sl_docs::walk::files(&project.root, &members, &["**/*.md".to_owned()], &[]) {
-        let Some(text) = sl_docs::walk::read_page(&project.root, &rel) else {
-            continue;
+    for f in marked::files(project) {
+        let extents = f
+            .source
+            .and_then(|s| s.ast().ok())
+            .map(extents)
+            .unwrap_or_default();
+        let file = Source {
+            rel: &f.rel,
+            text: &f.text,
+            syntax: f.syntax,
+            extents: &extents,
         };
-        if text.contains(MARK) {
-            parse_markdown(&rel, &text, resolve, today, version, &mut ws, &mut ps);
-        }
+        file.waivers(resolve, today, version, &mut ws, &mut ps);
     }
     (ws, ps)
-}
-
-/// The waivers of a Markdown page: `<!-- spirit-level: allow(lint) reason -->` on one line, outside fenced code
-/// and inline code
-fn parse_markdown(
-    rel: &str,
-    text: &str,
-    resolve: &dyn Fn(&str) -> Option<&'static str>,
-    today: Date,
-    version: Option<Version>,
-    ws: &mut Vec<Waiver>,
-    ps: &mut Vec<Problem>,
-) {
-    let lines: Vec<&str> = text.lines().collect();
-    let body_start = front_matter_end(&lines);
-    let mut fence: Option<String> = None;
-    // no content yet but waivers: the next waiver on its own line is the page's first block
-    let mut first_block = true;
-    for (i, l) in lines.iter().enumerate().skip(body_start) {
-        let t = l.trim_start();
-        if let Some(f) = &fence {
-            if t.starts_with(f.as_str()) {
-                fence = None;
-            }
-            continue;
-        }
-        if let Some(f) = fence_open(t) {
-            fence = Some(f);
-            first_block = false;
-            continue;
-        }
-        let Some(at) = l.find(MARK) else {
-            if !t.is_empty() {
-                first_block = false;
-            }
-            continue;
-        };
-        let before = &l[..at];
-        let Some(open) = before.rfind("<!--") else {
-            first_block = false;
-            continue;
-        };
-        let rest = l[at + MARK.len()..].trim();
-        // `<!-- spirit-level:crates -->` and its like are the book's own markers, no waivers
-        let Some(rest) = rest
-            .strip_suffix("-->")
-            .filter(|_| rest.starts_with("allow"))
-        else {
-            first_block = false;
-            continue;
-        };
-        if !before[open + 4..].trim().is_empty() || before[..open].matches('`').count() % 2 == 1 {
-            first_block = false;
-            continue;
-        }
-        let line = i as u32 + 1;
-        let own_line = before[..open].trim().is_empty();
-        let parsed = allow(rest.trim(), resolve, today, version, &mut |m| {
-            ps.push(Problem {
-                file: rel.to_owned(),
-                line,
-                message: m,
-            });
-        });
-        if !own_line {
-            first_block = false;
-        }
-        let Some((lints, expires, reason)) = parsed else {
-            continue;
-        };
-        let covers = if !own_line {
-            (line, line)
-        } else if first_block {
-            (1, u32::MAX)
-        } else {
-            markdown_block(&lines, i, line)
-        };
-        ws.push(Waiver {
-            file: rel.to_owned(),
-            line,
-            lints,
-            reason,
-            expires,
-            covers,
-            checked_by: None,
-        });
-    }
-}
-
-/// The index of the first line after a page's front matter (0 when it has none)
-fn front_matter_end(lines: &[&str]) -> usize {
-    if lines.first().map(|l| l.trim_end()) != Some("---") {
-        return 0;
-    }
-    lines[1..]
-        .iter()
-        .position(|l| l.trim_end() == "---")
-        .map_or(0, |e| e + 2)
-}
-
-/// The fence a fenced code block opens with (its run of backticks or tildes), if the line opens one
-fn fence_open(t: &str) -> Option<String> {
-    let c = t.chars().next().filter(|c| *c == '`' || *c == '~')?;
-    let n = t.chars().take_while(|x| *x == c).count();
-    (n >= 3).then(|| c.to_string().repeat(n))
 }
 
 /// The lines of the block below an own-line waiver at index `i`: from the next line with content to the line before
@@ -227,63 +98,63 @@ fn markdown_block(lines: &[&str], i: usize, line: u32) -> (u32, u32) {
     (j as u32 + 1, end as u32 + 1)
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one internal call site; a struct would only rename the arguments"
-)]
-fn parse(
-    rel: &str,
-    text: &str,
-    rust: bool,
-    extents: &[(u32, u32)],
-    resolve: &dyn Fn(&str) -> Option<&'static str>,
-    today: Date,
-    version: Option<Version>,
-    ws: &mut Vec<Waiver>,
-    ps: &mut Vec<Problem>,
-) {
-    let lines: Vec<&str> = text.lines().collect();
-    let comment = if rust { "//" } else { "#" };
-    for (i, l) in lines.iter().enumerate() {
-        let Some(at) = l.find(MARK) else { continue };
-        let before = &l[..at];
-        let Some(cpos) = before.find(comment) else {
-            continue;
-        };
-        // a plain comment only: not a doc comment (`///`, `//!`: documentation shows waivers as examples), not
-        // inside a string literal, and the marker right after the comment start
-        if !before[cpos + comment.len()..].trim().is_empty()
-            || (rust && (l[cpos..].starts_with("///") || l[cpos..].starts_with("//!")))
-            || in_string(&l[..cpos])
-        {
-            continue;
-        }
-        let line = i as u32 + 1;
-        let own_line = before[..cpos].trim().is_empty();
-        let rest = l[at + MARK.len()..].trim();
-        let Some((lints, expires, reason)) = allow(rest, resolve, today, version, &mut |m| {
-            ps.push(Problem {
-                file: rel.to_owned(),
-                line,
-                message: m,
+/// One file's text, as its waivers are read
+struct Source<'a> {
+    rel: &'a str,
+    text: &'a str,
+    syntax: Syntax,
+    /// The lines of each item of a Rust file
+    extents: &'a [(u32, u32)],
+}
+
+impl Source<'_> {
+    /// Adds the file's waivers to `ws` and those written wrong to `ps`; a dated comment is no waiver
+    fn waivers(
+        &self,
+        resolve: &dyn Fn(&str) -> Option<&'static str>,
+        today: Date,
+        version: Option<Version>,
+        ws: &mut Vec<Waiver>,
+        ps: &mut Vec<Problem>,
+    ) {
+        let lines: Vec<&str> = self.text.lines().collect();
+        for m in marked::scan(self.text, self.syntax) {
+            if due::parse(m.text).is_some() {
+                continue;
+            }
+            let Some((lints, expires, reason)) =
+                allow(m.text, resolve, today, version, &mut |message| {
+                    ps.push(Problem {
+                        file: self.rel.to_owned(),
+                        line: m.line,
+                        message,
+                    });
+                })
+            else {
+                continue;
+            };
+            let i = m.line as usize - 1;
+            let covers = if !m.own_line {
+                (m.line, m.line)
+            } else if m.first_block {
+                (1, u32::MAX)
+            } else {
+                match self.syntax {
+                    Syntax::Rust => coverage(&lines, i, m.line, true, "//", self.extents),
+                    Syntax::Toml => coverage(&lines, i, m.line, false, "#", &[]),
+                    Syntax::Markdown => markdown_block(&lines, i, m.line),
+                }
+            };
+            ws.push(Waiver {
+                file: self.rel.to_owned(),
+                line: m.line,
+                lints,
+                reason,
+                expires,
+                covers,
+                checked_by: None,
             });
-        }) else {
-            continue;
-        };
-        let covers = if own_line {
-            coverage(&lines, i, line, rust, comment, extents)
-        } else {
-            (line, line)
-        };
-        ws.push(Waiver {
-            file: rel.to_owned(),
-            line,
-            lints,
-            reason,
-            expires,
-            covers,
-            checked_by: None,
-        });
+        }
     }
 }
 
@@ -456,23 +327,6 @@ fn coverage(
     }
 }
 
-/// Whether a position after `prefix` is inside a string literal (an odd count of unescaped quotes before it)
-fn in_string(prefix: &str) -> bool {
-    let mut n = 0;
-    let mut esc = false;
-    for c in prefix.chars() {
-        match c {
-            '\\' if !esc => esc = true,
-            '"' if !esc => n += 1,
-            _ => esc = false,
-        }
-        if c != '\\' {
-            esc = false;
-        }
-    }
-    n % 2 == 1
-}
-
 /// (first line, last line) of every item, impl item, trait item, field and statement
 fn extents(file: &syn::File) -> Vec<(u32, u32)> {
     struct V(Vec<(u32, u32)>);
@@ -526,26 +380,28 @@ mod tests {
     }
 
     fn run(rel: &str, text: &str) -> (Vec<Waiver>, Vec<Problem>) {
-        let rust = std::path::Path::new(rel)
+        let syntax = match std::path::Path::new(rel)
             .extension()
-            .is_some_and(|e| e == "rs");
-        let ext = if rust {
+            .and_then(|e| e.to_str())
+        {
+            Some("rs") => Syntax::Rust,
+            Some("md") => Syntax::Markdown,
+            _ => Syntax::Toml,
+        };
+        let extents = if syntax == Syntax::Rust {
             extents(&syn::parse_file(text).unwrap())
         } else {
             Vec::new()
         };
         let (mut w, mut p) = (Vec::new(), Vec::new());
-        parse(
+        let file = Source {
             rel,
             text,
-            rust,
-            &ext,
-            &resolve,
-            Date::parse("2026-11-13").unwrap(),
-            None,
-            &mut w,
-            &mut p,
-        );
+            syntax,
+            extents: &extents,
+        };
+        let today = Date::parse("2026-11-13").unwrap();
+        file.waivers(&resolve, today, None, &mut w, &mut p);
         (w, p)
     }
 
@@ -589,18 +445,25 @@ mod tests {
         }
     }
 
+    /// A dated comment is due-comments' own: no waiver, and no waiver written wrong
+    #[test]
+    fn dated_comments_are_no_waivers() {
+        for (rel, text) in [
+            (
+                "a.rs",
+                "// spirit-level: due(2026-01-01) remove f\nfn f() {}\n",
+            ),
+            ("a.rs", "// spirit-level: due 2026-01-01\nfn f() {}\n"),
+            ("Cargo.toml", "# spirit-level: due(2026-01-01) remove it\n"),
+            ("a.md", "<!-- spirit-level: due(2026-01-01) remove it -->\n"),
+        ] {
+            let (w, p) = run(rel, text);
+            assert!(p.is_empty() && w.is_empty(), "{text}: {w:?} {p:?}");
+        }
+    }
+
     fn run_md(text: &str) -> (Vec<Waiver>, Vec<Problem>) {
-        let (mut w, mut p) = (Vec::new(), Vec::new());
-        parse_markdown(
-            "a.md",
-            text,
-            &resolve,
-            Date::parse("2026-11-13").unwrap(),
-            None,
-            &mut w,
-            &mut p,
-        );
-        (w, p)
+        run("a.md", text)
     }
 
     #[test]

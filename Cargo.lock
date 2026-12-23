@@ -1036,9 +1036,11 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 name = "sl_analysis"
 version = "0.20.0"
 dependencies = [
+ "exact_units",
  "proc-macro2",
  "sl_config",
  "sl_core",
+ "sl_docs",
  "sl_model",
  "syn 3.0.10",
 ]
@@ -1134,7 +1136,6 @@ dependencies = [
  "sl_analysis",
  "sl_config",
  "sl_core",
- "sl_docs",
  "sl_firmware",
  "sl_model",
  "sl_tools",
