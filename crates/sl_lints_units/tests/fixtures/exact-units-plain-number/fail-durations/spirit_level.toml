@@ -1,0 +1,4 @@
+[lints.exact-units-plain-number]
+level = "deny"
+durations = ["Duration"]
+reason = "fixture"

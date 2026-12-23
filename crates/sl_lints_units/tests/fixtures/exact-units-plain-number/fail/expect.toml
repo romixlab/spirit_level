@@ -1,24 +1,19 @@
 [[finding]]
-at = "src/lib.rs:6:19"
+at = "src/lib.rs:4:19"
 confidence = "estimate"
 
 [[finding]]
-at = "src/lib.rs:7:23"
+at = "src/lib.rs:5:23"
 confidence = "estimate"
 
 [[finding]]
-at = "src/lib.rs:8:17"
+at = "src/lib.rs:6:17"
 confidence = "estimate"
 
 [[finding]]
-at = "src/lib.rs:9:21"
+at = "src/lib.rs:7:21"
 confidence = "estimate"
 
 [[finding]]
-at = "src/lib.rs:10:15"
+at = "src/lib.rs:11:26"
 confidence = "estimate"
-
-[[finding]]
-at = "src/lib.rs:14:26"
-confidence = "estimate"
-

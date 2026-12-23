@@ -29,6 +29,7 @@ const UNIT_TYPES: &[&str] = &[
     "Seq",
     "Q15",
     "Q31",
+    "Duration",
 ];
 
 /// The first words of a function that converts to the unit its name ends in (`as_millis`, `to_secs`)

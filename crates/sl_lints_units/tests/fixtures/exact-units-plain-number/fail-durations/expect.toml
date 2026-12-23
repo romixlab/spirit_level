@@ -1,0 +1,7 @@
+[[finding]]
+at = "src/lib.rs:6:15"
+confidence = "estimate"
+
+[[finding]]
+at = "src/lib.rs:9:22"
+confidence = "estimate"

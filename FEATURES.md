@@ -127,6 +127,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CODE-5` `build-script-clock`: build.rs reads no clock and finds git through the real git dir, so worktree builds stay clean.
 - ✅ `CODE-9` CLI lints (`sl_lints_cli`): spl builds each CLI and checks its help, examples, completion, colour, version line and exit codes; the map key `cli` and the `[cli]` table.
 - ✅ `CODE-21` `cli-vc-ui-parse`: a crate that depends on vhrd_cli's `vc_ui` parses its command line through `vc_ui`, whose errors list the choices (vhrd_cli UI-3), not through clap's `parse()` or `get_matches()`.
+- ✅ `CODE-22` `duration-is-a-unit`: `exact-units-plain-number` takes `Duration` for a unit type; the parameter `durations` reports it again.
 
 ## STATE - shared state (fewer-locks)
 

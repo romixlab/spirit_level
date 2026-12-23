@@ -29,10 +29,10 @@ lint!(EXACT_UNITS_QUANTITY, "C0033", "exact-units-quantity", "units", "a number 
         ("points", StrList, "[\"now\", \"timestamp\", \"ts\", \"at\", \"epoch\", \"unix\", \"utc\", \"expires\", \"expiry\", \"expiration\", \"created\", \"updated\", \"modified\", \"started\", \"deadline\"]", "words that make a time a point in time (`now_ms`, `created_at_s`), unless the name also holds a word of a time span"),
     ],
     needs: [], fix: None);
-lint!(EXACT_UNITS_PLAIN_NUMBER, "C0034", "exact-units-plain-number", "units", "an index, a count, a sequence number or a duration carries what it counts in its type",
+lint!(EXACT_UNITS_PLAIN_NUMBER, "C0034", "exact-units-plain-number", "units", "an index, a count or a sequence number carries what it counts in its type",
     params: [
         ("words", StrList, "[\"idx=Index<Of, T>\", \"index=Index<Of, T>\", \"pos=Index<Of, T>\", \"count=Fixed<Of, One, T>\", \"num=Fixed<Of, One, T>\", \"n=Fixed<Of, One, T>\", \"seq=Seq<Of, T>\", \"seqno=Seq<Of, T>\", \"samples=Fixed<Sample, One, T>\", \"frames=Fixed<Frame, One, T>\", \"packets=Fixed<Packet, One, T>\", \"items=Fixed<Item, One, T>\", \"cycles=Fixed<Cycle, One, T>\", \"ticks=Fixed<Second, Rational<1, TICK_HZ>, T>\"]", "name words of positions and counts, matched anywhere in a name, with the type that holds them; Of is the thing counted, a unit of the crate made with counted!"),
-        ("durations", StrList, "[\"Duration\"]", "types of a time span that a Fixed of seconds holds in the bytes of its integer"),
+        ("durations", StrList, "[]", "types of a time span to report as well, for code where their 12 or 16 bytes cost: a Fixed of seconds takes those of its integer"),
     ],
     needs: [], fix: None);
 lint!(EXACT_UNITS_BOUNDS, "C0035", "exact-units-bounds", "units", "a number whose range the code knows says it in its type",
