@@ -147,6 +147,32 @@ fn path_reports_the_findings_of_the_named_files_only() {
 }
 
 #[test]
+fn path_lists_every_place() {
+    let names = ["c1", "c2", "c3", "c4", "c5", "c6", "c7"];
+    let p = two_crates("path_all");
+    for n in names {
+        let dir = p.0.join("crates").join(n);
+        std::fs::create_dir_all(dir.join("src")).expect("create a crate");
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            A.replace("\"a\"", &format!("\"{n}\"")),
+        )
+        .expect("write a manifest");
+        std::fs::write(dir.join("src/lib.rs"), "//! c\n").expect("write a source");
+    }
+    let sampled = text(&run(&p.0, &["check"]));
+    assert!(sampled.contains("more: `spl check --all`"), "{sampled}");
+    let t = text(&run(&p.0, &["check", "--path", "crates"]));
+    assert!(!t.contains(" more: "), "{t}");
+    for n in names {
+        assert!(
+            t.contains(&format!("crates/{n}/Cargo.toml  {n} does")),
+            "{t}"
+        );
+    }
+}
+
+#[test]
 fn path_keeps_fix_to_the_named_files() {
     let p = two_crates("path_fix");
     let o = run(&p.0, &["check", "--fix", "--path", "crates/ab"]);

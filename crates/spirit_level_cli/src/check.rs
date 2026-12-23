@@ -47,7 +47,7 @@ pub(crate) struct Check {
     #[arg(long, add = ArgValueCandidates::new(lint_candidates))]
     only: Vec<String>,
     /// Report only what is found in this file or folder (repeat for more); every lint still reads the whole project,
-    /// and `--fix` edits nothing else
+    /// and `--fix` edits nothing else. Lists every place, as `--all` does
     #[arg(long = "path", value_name = "PATH")]
     paths: Vec<PathBuf>,
     /// A linked ELF of the project's firmware, for the embedded lints that read it (repeat for several firmware crates)
@@ -133,6 +133,8 @@ fn check(a: Check) -> Result<Exit, String> {
         .map(|at| own_levels(&path, &opts, at))
         .transpose()?;
     opts.only = only;
+    // the paths are the narrowing: nothing of them is left to `--all`
+    let all = all || !paths.is_empty();
     opts.paths = paths;
     for e in &elf {
         if !e.is_file() {

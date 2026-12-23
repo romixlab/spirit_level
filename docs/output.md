@@ -29,10 +29,15 @@ For people, findings are grouped by lint, denied groups first, then warnings, ea
 
 ### Findings of some files
 
-`spl check --path src/parser --path src/lib.rs` reports the findings of the files a change touched, in a project with many findings elsewhere:
+`--path` reports the findings of the files a change touched, in a project with many findings elsewhere:
+
+```bash
+spl check --path src/parser --path src/lib.rs
+```
 
 - Every lint still reads the whole project, so a finding is the same with and without `--path`.
 - A finding stays when one of its places is in a named file or folder. A finding without a place, or about a commit, is left out.
+- The text report lists every place, as `--all` does.
 - The exit code follows the findings that stay. A lint that could not run still gives 3.
 - `--fix` applies the fixes that edit only the named files.
 - JSON has the paths, relative to the project root, under `paths`.
