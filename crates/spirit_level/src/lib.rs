@@ -339,6 +339,9 @@ pub struct Options {
     pub landing: bool,
     /// A ladder tier to check at instead of the project's own, keeping its overrides and exceptions
     pub at: Option<At>,
+    /// Report only what is found in these files and folders; empty for the whole project. Every lint still reads
+    /// the whole project.
+    pub paths: Vec<PathBuf>,
 }
 
 impl Options {
@@ -352,6 +355,7 @@ impl Options {
             elf: Vec::new(),
             landing: false,
             at: None,
+            paths: Vec::new(),
         }
     }
 }
@@ -367,6 +371,8 @@ pub enum CheckError {
     UnknownOnly(String),
     /// `--at` or `--next` cannot move the project (the message says why)
     At(String),
+    /// A path to report on is not there or not in the project (the message says which)
+    Path(String),
 }
 
 impl fmt::Display for CheckError {
@@ -380,7 +386,7 @@ impl fmt::Display for CheckError {
                 Ok(())
             }
             Self::UnknownOnly(o) => write!(f, "--only {o}: no lint or category of that name"),
-            Self::At(m) => f.write_str(m),
+            Self::At(m) | Self::Path(m) => f.write_str(m),
         }
     }
 }
@@ -518,6 +524,30 @@ pub fn tool_needs(project: &Project, config: &Config) -> ToolNeeds {
     n
 }
 
+/// The paths to report on, relative to the project root with forward slashes
+fn paths_in(project: &Project, paths: &[PathBuf]) -> Result<Vec<String>, CheckError> {
+    let real = |p: &Path| {
+        p.canonicalize()
+            .map_err(|e| CheckError::Path(format!("--path {}: {e}", p.display())))
+    };
+    let root = real(&project.root)?;
+    paths
+        .iter()
+        .map(|p| {
+            let inside = real(p)?;
+            let Ok(rel) = inside.strip_prefix(&root) else {
+                return Err(CheckError::Path(format!(
+                    "--path {}: not in the project at {}",
+                    p.display(),
+                    root.display()
+                )));
+            };
+            let parts: Vec<_> = rel.iter().map(|c| c.to_string_lossy()).collect();
+            Ok(parts.join("/"))
+        })
+        .collect()
+}
+
 /// Loads the project at `dir` and its configuration, and runs every enabled lint, reporting each step to
 /// `progress`
 pub fn check(
@@ -534,7 +564,8 @@ pub fn check(
             return Err(CheckError::UnknownOnly(o.clone()));
         }
     }
-    let report = sl_engine::run(
+    let paths = paths_in(&project, &opts.paths)?;
+    let mut report = sl_engine::run(
         &project,
         &config,
         &analyses(),
@@ -547,6 +578,9 @@ pub fn check(
         },
         progress,
     );
+    if !paths.is_empty() {
+        report.keep_paths(paths);
+    }
     Ok((project, report))
 }
 

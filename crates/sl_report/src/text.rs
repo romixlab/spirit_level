@@ -14,6 +14,9 @@ use std::fmt::Write;
 use std::path::Path;
 use vc_ui::{DIM, ERR, HEADING, ID, NEXT, OK, Paint, WARN};
 
+/// How many paths of `--path` the summary names; it counts more
+const PATHS_NAMED_MAX: usize = 3;
+
 /// What the findings are grouped by
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GroupBy {
@@ -481,13 +484,18 @@ fn summary(s: &mut String, r: &Report, o: TextOptions) {
     };
     let _ = writeln!(
         s,
-        "{head}: {} lints ran on {} ({}){}",
+        "{head}: {} lints ran on {} ({}){}{}",
         r.ran.len(),
         r.root,
         if r.extends.is_empty() {
             "no tier".to_owned()
         } else {
             r.extends.join(" + ")
+        },
+        match &*r.paths {
+            [] => String::new(),
+            few if few.len() <= PATHS_NAMED_MAX => format!(", findings of {} only", few.join(", ")),
+            many => format!(", findings of {} only", count(many.len(), "path")),
         },
         if parts.is_empty() {
             String::new()
@@ -516,6 +524,7 @@ mod tests {
             schema: "spirit_level.report/1",
             root: "/nonexistent".into(),
             extends: vec!["small".into()],
+            paths: Vec::new(),
             diagnostics: ds,
             ran: vec!["a".into(), "b".into()],
             not_run: Vec::new(),
@@ -602,6 +611,20 @@ mod tests {
             t.contains("ok: 2 lints ran on /nonexistent (small): 2 crates excluded, 1 path pattern excluded\n"),
             "{t}"
         );
+    }
+
+    #[test]
+    fn the_summary_names_the_paths_the_findings_are_of() {
+        let mut r = report(Vec::new());
+        r.paths = vec!["src/a.rs".into(), "src/b".into()];
+        let t = plain(&text(&r, &[], TextOptions::default()));
+        assert!(
+            t.contains("ran on /nonexistent (small), findings of src/a.rs, src/b only\n"),
+            "{t}"
+        );
+        r.paths = (0..9).map(|i| format!("src/{i}.rs")).collect();
+        let t = plain(&text(&r, &[], TextOptions::default()));
+        assert!(t.contains("(small), findings of 9 paths only\n"), "{t}");
     }
 
     #[test]

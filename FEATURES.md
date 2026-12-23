@@ -46,6 +46,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CLI-10` `spl badge`: a self-contained SVG README badge with the tier the project extends (`medium +2`) and a level vial whose bubble and colour show the share of lints turned on, between small and big; `readme-badges` asks for it linking the tier's book page and keeps the committed file current ([README badge](docs/badge.md)).
 - ✅ `CLI-11` `spl commit-msg FILE`: the commit-message-only lints (`commit-subject-length`, `commit-body-lines`, `commit-tested-line`) on one message, before it is a commit; no cargo metadata, no git history, so a `commit-msg` hook can run it on every commit. Denies with the finding and its limit; passes a project with no `spirit_level.toml`. `commit-prose` and `fixes-tag` still need the branch's history and stay in `spl check`.
 - ✅ `CLI-14` `spl features split` turns a single FEATURES.md into `features/<area>/<ID>-<slug>.md`, `features/areas.toml` and a generated index; `spl features index` writes the index (MAN-22).
+- ✅ `CLI-15` `spl check --path PATH` reports the findings of the named files and folders only; every lint still reads the whole project ([output](docs/output.md#findings-of-some-files)).
 - ✅ `CLI-13` With stdout not a terminal, `spl check` with findings and `spl baseline write` that records some end with how to treat findings; JSON and terminals are unchanged ([output](docs/output.md#when-the-output-is-not-a-terminal)).
 
 ## DEP - dependents (crater-lite)

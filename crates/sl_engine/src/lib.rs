@@ -192,6 +192,9 @@ pub struct Report {
     pub root: String,
     /// What the configuration extends
     pub extends: Vec<String>,
+    /// The files and folders the findings are of, relative to the root; empty for the whole project
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<String>,
     /// Findings, worst first, then by lint and place
     pub diagnostics: Vec<Diagnostic>,
     /// Lints that ran
@@ -209,6 +212,29 @@ pub struct Report {
 }
 
 impl Report {
+    /// Keeps the findings and dated comments of `paths`, files and folders relative to the root ("" is the root).
+    /// A finding stays when one of its places is there; its fix stays when it edits nothing else.
+    pub fn keep_paths(&mut self, paths: Vec<String>) {
+        let named = |file: &str| {
+            paths.iter().any(|p| {
+                p.is_empty()
+                    || file
+                        .strip_prefix(p.as_str())
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+            })
+        };
+        self.diagnostics
+            .retain(|d| d.spans.iter().any(|s| named(&s.file)));
+        for d in &mut self.diagnostics {
+            d.fix = d
+                .fix
+                .take()
+                .filter(|f| f.edits.iter().all(|e| named(&e.file)));
+        }
+        self.due.retain(|c| named(&c.file));
+        self.paths = paths;
+    }
+
     /// Findings that fail the run
     pub fn failing(&self) -> usize {
         self.diagnostics.iter().filter(|d| d.fails()).count()
@@ -801,6 +827,7 @@ pub fn run(
         schema: "spirit_level.report/1",
         root: project.root.display().to_string(),
         extends: config.extends.clone(),
+        paths: Vec::new(),
         diagnostics,
         ran,
         not_run,

@@ -24,7 +24,7 @@ enum GroupByArg {
 #[command(
     name = "check",
     display_order = 0,
-    after_help = "Examples:\n  spl check\n  spl check --all --group-by crate\n  spl check --tier small --only cli ../other_repo\n  spl check --next\n  spl check --at big --only toolchain-pinned\n  spl check --format json --fix\n  spl check --allow-warn-not-run\n  spl check --only due-comments --show-due\n\nExit codes: 0 clean, 1 a denied finding, 2 a configuration or usage error, 3 an enabled lint could not run (a warn-level one not with --allow-warn-not-run)"
+    after_help = "Examples:\n  spl check\n  spl check --all --group-by crate\n  spl check --tier small --only cli ../other_repo\n  spl check --next\n  spl check --at big --only toolchain-pinned\n  spl check --format json --fix\n  spl check --allow-warn-not-run\n  spl check --only due-comments --show-due\n  spl check --path src/parser --path src/lib.rs\n\nExit codes: 0 clean, 1 a denied finding, 2 a configuration or usage error, 3 an enabled lint could not run (a warn-level one not with --allow-warn-not-run)"
 )]
 pub(crate) struct Check {
     /// The project directory (cargo's search for the workspace root starts here)
@@ -46,6 +46,10 @@ pub(crate) struct Check {
     /// Only this lint or category (repeat for more)
     #[arg(long, add = ArgValueCandidates::new(lint_candidates))]
     only: Vec<String>,
+    /// Report only what is found in this file or folder (repeat for more); every lint still reads the whole project,
+    /// and `--fix` edits nothing else
+    #[arg(long = "path", value_name = "PATH")]
+    paths: Vec<PathBuf>,
     /// A linked ELF of the project's firmware, for the embedded lints that read it (repeat for several firmware crates)
     #[arg(long, value_name = "PATH")]
     elf: Vec<PathBuf>,
@@ -102,6 +106,7 @@ fn check(a: Check) -> Result<Exit, String> {
         at,
         next,
         only,
+        paths,
         elf,
         format,
         fix,
@@ -128,6 +133,7 @@ fn check(a: Check) -> Result<Exit, String> {
         .map(|at| own_levels(&path, &opts, at))
         .transpose()?;
     opts.only = only;
+    opts.paths = paths;
     for e in &elf {
         if !e.is_file() {
             return Err(format!("--elf {}: no such file", e.display()));

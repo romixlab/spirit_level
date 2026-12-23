@@ -97,6 +97,7 @@ mod tests {
             schema: "spirit_level.report/1",
             root: "/nonexistent".into(),
             extends: vec!["big".into()],
+            paths: Vec::new(),
             ran: Vec::new(),
             not_run: Vec::new(),
             skipped: Vec::new(),

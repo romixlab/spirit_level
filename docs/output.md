@@ -22,9 +22,21 @@ For people, findings are grouped by lint, denied groups first, then warnings, ea
 - **Excerpt:** the source of the first place that points at a line, with 2 lines of context and its exact range marked with the finding's message. `--excerpts N` shows N per group; `0` turns them off.
 - **Places:** up to 5, then how many more and the command that lists them. `--all` lists every place. An exact fix is named once per group, with how many places it fixes.
 - **`--group-by crate|file`** groups by crate or file instead of lint.
+- **`--path PATH`** reports only what is found in one file or folder; repeat it for more. The summary names the paths. See [findings of some files](#findings-of-some-files).
 - **Excluded code:** a line per [`[[exclude]]` entry](configuration.md#leaving-code-out) before the summary: `excluded until 2027-03-31 (132 days): 2 crates (foo_old_ui, foo_old_net): frozen (40 findings left out)`.
 - **Dated comments:** `--show-due` lists every [dated comment](lints/A0013.md), the earliest first: `2027-01-06  14 days left  src/lib.rs:12  remove the 16-bit bundle`.
 - **Summary** last: the result, how many lints ran, and the counts, with the excluded crates and path patterns.
+
+### Findings of some files
+
+`spl check --path src/parser --path src/lib.rs` reports the findings of the files a change touched, in a project with many findings elsewhere:
+
+- Every lint still reads the whole project, so a finding is the same with and without `--path`.
+- A finding stays when one of its places is in a named file or folder. A finding without a place, or about a commit, is left out.
+- The exit code follows the findings that stay. A lint that could not run still gives 3.
+- `--fix` applies the fixes that edit only the named files.
+- JSON has the paths, relative to the project root, under `paths`.
+- A path that does not exist or lies outside the project is a usage error.
 
 ### When the output is not a terminal
 

@@ -97,6 +97,77 @@ fn denied_finding_exits_1_and_fix_repairs_it() {
     );
 }
 
+/// A workspace of the crates `a` and `ab`, neither inheriting the workspace lints
+fn two_crates(name: &str) -> Scratch {
+    Scratch::new(
+        name,
+        &[
+            ("Cargo.toml", ROOT),
+            ("crates/a/Cargo.toml", A),
+            ("crates/a/src/lib.rs", "//! a\n"),
+            ("crates/ab/Cargo.toml", &A.replace("\"a\"", "\"ab\"")),
+            ("crates/ab/src/lib.rs", "//! ab\n"),
+            (
+                "spirit_level.toml",
+                "[lints.workspace-lints]\nlevel = \"deny\"\nreason = \"policy in one table\"\n",
+            ),
+        ],
+    )
+}
+
+#[test]
+fn path_reports_the_findings_of_the_named_files_only() {
+    let p = two_crates("path");
+    let all = text(&run(&p.0, &["check"]));
+    assert!(all.contains("workspace-lints ×2"), "{all}");
+
+    // a folder, not every path that starts with its name
+    let o = run(&p.0, &["check", "--path", "crates/a"]);
+    let t = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{t}");
+    assert!(t.contains("workspace-lints ×1"), "{t}");
+    assert!(t.contains("crates/a/Cargo.toml  a does not"), "{t}");
+    assert!(t.contains(", findings of crates/a only: 1 denied"), "{t}");
+
+    // a file, relative to where spl runs; a clean one exits 0 whatever the others have
+    let o = run(
+        &p.0.join("crates/ab"),
+        &["check", "--path", "src/lib.rs", "--path", "Cargo.toml"],
+    );
+    let t = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{t}");
+    assert!(t.contains("crates/ab/Cargo.toml  ab does not"), "{t}");
+    let o = run(&p.0, &["check", "--path", "crates/a/src/lib.rs"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+
+    let o = run(&p.0, &["check", "--format", "json", "--path", "crates/ab/"]);
+    let json: serde_json::Value = serde_json::from_slice(&o.stdout).expect("a JSON report");
+    assert_eq!(json["paths"], serde_json::json!(["crates/ab"]));
+    assert_eq!(json["diagnostics"].as_array().map(Vec::len), Some(1));
+}
+
+#[test]
+fn path_keeps_fix_to_the_named_files() {
+    let p = two_crates("path_fix");
+    let o = run(&p.0, &["check", "--fix", "--path", "crates/ab"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    assert!(p.read("crates/ab/Cargo.toml").contains("[lints]"));
+    assert!(!p.read("crates/a/Cargo.toml").contains("[lints]"));
+}
+
+#[test]
+fn a_path_not_in_the_project_is_a_usage_error() {
+    let p = two_crates("path_bad");
+    for (path, why) in [
+        ("crates/none.rs", "--path crates/none.rs: "),
+        ("..", "--path ..: not in the project at "),
+    ] {
+        let o = run(&p.0, &["check", "--path", path]);
+        assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+        assert!(text(&o).contains(why), "{}", text(&o));
+    }
+}
+
 #[test]
 fn fix_writes_the_licence_the_map_sets() {
     let p = Scratch::new(
