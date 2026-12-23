@@ -3,9 +3,10 @@
 //!
 //! Each runs cargo with `--message-format json` and reports the compiler's messages ([`sl_tools::cargo_json`]).
 //! A build that fails without a compiler message in the project (a dependency that needs a newer compiler, a
-//! resolver error) is one finding with the errors that name no place in it and cargo's error lines. A toolchain or target that is not installed makes the lint not run, with
-//! the command that installs it. The builds of other toolchains and targets go to their own target directories
-//! under `target/spirit-level/`, so they never invalidate the normal build.
+//! resolver error) is one finding with the errors that name no place in it and cargo's error lines. A
+//! toolchain or target that is not installed makes the lint not run, with the command that installs it. The builds
+//! of other toolchains and targets go to their own target directories under `target/spirit-level/`, so they never
+//! invalidate the normal build.
 
 use sl_analysis::{Analysis, Context, lint};
 use sl_core::{Confidence, Diagnostic, LintMeta, Need, Span};

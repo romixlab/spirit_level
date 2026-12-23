@@ -15,12 +15,14 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use syn::visit::Visit;
 use syn::{ImplItem, Item};
 
-pub(crate) fn run(cx: &Context<'_>) {
+/// The identifiers of a file, with the package whose own library alone they count for (its tests); None for every one
+type Identifiers<'a> = (Option<&'a str>, HashSet<String>);
+
+/// Every identifier of every file that can use a public item, by file
+fn identifiers<'a>(cx: &Context<'a>) -> HashMap<&'a str, Identifiers<'a>> {
     let p = cx.project;
-    let params = cx.params("dead-pub");
-    let count_tests = params.bool("count-tests");
-    // every identifier of every file, by file, and the package whose tests alone count the file
-    let mut idents: HashMap<&str, (Option<&str>, HashSet<String>)> = HashMap::new();
+    let count_tests = cx.params("dead-pub").bool("count-tests");
+    let mut idents = HashMap::new();
     for (pkg, f) in p
         .packages
         .iter()
@@ -47,8 +49,14 @@ pub(crate) fn run(cx: &Context<'_>) {
                 _ => None,
             })
             .collect();
-        idents.insert(&f.rel, (only_for, set));
+        idents.insert(f.rel.as_str(), (only_for, set));
     }
+    idents
+}
+
+pub(crate) fn run(cx: &Context<'_>) {
+    let p = cx.project;
+    let idents = identifiers(cx);
     for pkg in &p.packages {
         let params = cx.params_for("dead-pub", pkg);
         if pkg.is_proc_macro()
