@@ -1,0 +1,7 @@
+[project]
+site_name = "fx"
+docs_dir = "docs/en"
+
+[project.markdown_extensions]
+abbr = {}
+"vhrd_zensical.abbreviations" = {}

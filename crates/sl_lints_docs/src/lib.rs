@@ -299,9 +299,8 @@ fn long_forms(root: &Path, config: &Config) -> (LongForms, Vec<LongFormsError>) 
     (out, errs)
 }
 
-/// The long forms of the book at `root`, the abbreviations file its kit settings name; none when there is no book,
-/// empty when it does not turn the abbreviations extension on. `shown` is `root` as a finding names it, empty for
-/// the project's own root.
+/// The long forms of the book at `root`, of every language when it has a configuration file for each; none when
+/// there is no book. `shown` is `root` as a finding names it, empty for the project's own root.
 fn book_long_forms(
     root: &Path,
     shown: &str,
@@ -313,22 +312,48 @@ fn book_long_forms(
             format!("{}/{file}", shown.trim_end_matches('/'))
         }
     };
-    let Ok(Some(book)) = Book::read(root) else {
-        return Ok(None);
+    let books = match Book::read(root) {
+        Ok(Some(book)) => vec![book],
+        // the lints on the book say that its configuration does not read
+        Err(_) => return Ok(None),
+        Ok(None) => Book::read_languages(root)
+            .into_iter()
+            .map(|(file, book)| {
+                book.map_err(|e| LongFormsError {
+                    message: format!("the book's configuration does not read: {e}"),
+                    file: path(&file),
+                })
+            })
+            .collect::<Result<_, _>>()?,
     };
-    let settings = book.kit().map_err(|e| LongFormsError {
-        message: format!("the book kit's settings do not read: {e}"),
-        file: path(&book.file_rel),
+    let mut long = None;
+    for book in books {
+        let map: &mut BTreeMap<_, _> = long.get_or_insert_default();
+        for (k, v) in kit_long_forms(root, &book).map_err(|(file, message)| LongFormsError {
+            message,
+            file: path(&file),
+        })? {
+            map.entry(k).or_insert(v);
+        }
+    }
+    Ok(long)
+}
+
+/// The long forms in the abbreviations file a book's kit settings name, empty when it does not turn the extension
+/// on; the file at fault and why when they do not read
+fn kit_long_forms(root: &Path, book: &Book) -> Result<BTreeMap<String, String>, (String, String)> {
+    let settings = book.kit().map_err(|e| {
+        (
+            book.file_rel.clone(),
+            format!("the book kit's settings do not read: {e}"),
+        )
     })?;
     let Some(a) = settings.abbreviations else {
-        return Ok(Some(BTreeMap::new()));
+        return Ok(BTreeMap::new());
     };
     sl_docs::kit::read_abbreviations(root, &a.file)
-        .map(|a| Some(a.long_forms))
-        .map_err(|e| LongFormsError {
-            message: format!("the abbreviations file does not read: {e}"),
-            file: path(&a.file),
-        })
+        .map(|a| a.long_forms)
+        .map_err(|e| (a.file, format!("the abbreviations file does not read: {e}")))
 }
 
 /// The findings about the long forms themselves: a file that does not read, a book whose long forms are not read

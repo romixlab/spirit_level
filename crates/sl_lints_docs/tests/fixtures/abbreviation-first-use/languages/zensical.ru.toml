@@ -1,0 +1,7 @@
+[project]
+site_name = "fx"
+docs_dir = "docs/ru"
+
+[project.markdown_extensions]
+abbr = {}
+"vhrd_zensical.abbreviations" = { file = "docs/ru.toml" }

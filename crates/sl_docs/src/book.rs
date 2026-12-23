@@ -1,5 +1,8 @@
 //! A book Zensical builds: `zensical.toml` at the project root, or, failing that, `mkdocs.yml`.
 //!
+//! A book in several languages has one file per language instead (`zensical.en.toml`), which
+//! [`Book::read_languages`] reads.
+//!
 //! Zensical reads a legacy `MkDocs` project's `mkdocs.yml` unchanged. [`Book`] reads for its docs folder, its
 //! navigation, the pages it leaves out of the navigation or the build, its theme language, and every key it
 //! writes (for `zensical-keys`) — all through the generic [`sl_model::ConfigNode`] tree, so the two file formats
@@ -215,15 +218,44 @@ impl Book {
     /// Reads `zensical.toml`, or `mkdocs.yml` when there is none; None when there is neither
     pub fn read(root: &Path) -> Result<Option<Self>, String> {
         if let Ok(text) = std::fs::read_to_string(root.join(FILE)) {
-            let tree = TomlFile::parse(FILE, text)?.tree();
-            let scope = tree.get(&["project"]).cloned().unwrap_or(tree);
-            return Ok(Some(Self::from_tree(FILE, &scope)));
+            return Self::from_toml(FILE, text).map(Some);
         }
         if let Ok(text) = std::fs::read_to_string(root.join(FILE_MKDOCS)) {
             let file = YamlFile::parse(FILE_MKDOCS, text)?;
             return Ok(Some(Self::from_tree(FILE_MKDOCS, &file.root)));
         }
         Ok(None)
+    }
+
+    /// The books of a root with one configuration file per language (`zensical.en.toml`, `zensical.ru.toml`), by file
+    /// name, each with what reading it gave
+    pub fn read_languages(root: &Path) -> Vec<(String, Result<Self, String>)> {
+        let mut files: Vec<String> = std::fs::read_dir(root)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|name| {
+                name.strip_prefix("zensical.")
+                    .and_then(|rest| rest.strip_suffix(".toml"))
+                    .is_some_and(|language| !language.is_empty())
+            })
+            .collect();
+        files.sort();
+        files
+            .into_iter()
+            .map(|file| {
+                let book = std::fs::read_to_string(root.join(&file))
+                    .map_err(|e| format!("{file}: {e}"))
+                    .and_then(|text| Self::from_toml(&file, text));
+                (file, book)
+            })
+            .collect()
+    }
+
+    fn from_toml(file: &str, text: String) -> Result<Self, String> {
+        let tree = TomlFile::parse(file, text)?.tree();
+        let scope = tree.get(&["project"]).cloned().unwrap_or(tree);
+        Ok(Self::from_tree(file, &scope))
     }
 
     /// Builds a book from the scope its keys are read relative to: `zensical.toml`'s `[project]` table, or
