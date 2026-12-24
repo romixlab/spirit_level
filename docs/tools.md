@@ -10,6 +10,41 @@ spirit_level reuses established Rust lint tools instead of reimplementing them. 
 - **Tested versions.** `crates/sl_tools/tools.toml` gives each tool the range of versions its parser is tested against. A tool outside that range still runs; `tool-version` (deny from the small tier) reports its results as untested and fails the run.
 - **What a project needs.** `spl tools needed` lists what the project's enabled lints need: their tools, the toolchain of each `rust-version` for `cargo-msrv`, and the targets of `cargo-no-std` and `cargo-wasm` when the map marks crates. Install them before `check` in CI, so no lint is left not run.
 
+## Which tools a tier runs
+
+A tool runs only when one of its lints is on. `spl tools needed` lists the tools of a project's own configuration.
+
+| Tool | On from |
+|---|---|
+| cargo-deny | `small` (advisories), `medium` (licences), `big` (bans, sources) |
+| cargo-machete, typos, `cargo doc` | `small` |
+| taplo | `small-workspace` |
+| cargo-semver-checks, hakari | `big` |
+| clippy, rustfmt, cargo-audit, cargo-shear, cargo-udeps, geiger | no tier: a project turns their lints on |
+
+The tiers do set Clippy lints, but only as an expectation: [tier-clippy-set](lints/M0025.md) checks that the project's `[workspace.lints.clippy]` turns them on. Clippy itself runs beside `spl check`, or through it.
+
+### Clippy and rustfmt in the same run
+
+Turn their lints on in `spirit_level.toml`, and `spl check` starts both tools and reports their findings with its own. Waivers, exceptions and the baseline then work for them too.
+
+```toml
+[lints.clippy-build]                 # rustc's own errors and warnings; its args hold for every clippy lint
+level = "deny"
+args = ["--workspace", "--all-targets", "--all-features"]
+reason = "warnings are fixed, not collected"
+
+[lints.clippy-correctness]
+level = "deny"
+reason = "code that is outright wrong"
+
+[lints.rustfmt-unformatted]
+level = "deny"
+reason = "one format"
+```
+
+Add a table for each other group the project uses: `clippy-suspicious`, `-style`, `-complexity`, `-perf`, `-pedantic`, `-nursery`, `-cargo` and `-restriction`. A group without one is not reported. With all of them at `deny`, `spl check` is as strict as `cargo clippy -- -D warnings`.
+
 ## Library or executable
 
 Cost of linking: a scratch project depending only on the library (`default-features = false`), built cold with `cargo build --release -j 4`. Crates are the unique packages in `cargo tree -e normal,build`. C is any `-sys` crate with a native build, `cc`, `cmake`, `ring` or `aws-lc-sys` in that tree. For scale, spirit_level's own base (cargo_metadata, toml_edit, syn, serde_json) is 26 crates and 12 s.
