@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `git`, `cargo` and the external tools are found on Windows, where executables end in `.exe` (TOOL-10).
+
 ## [0.21.0] - 2026-12-23
 
 ### Added
