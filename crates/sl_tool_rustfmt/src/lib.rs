@@ -86,11 +86,37 @@ pub fn parse(stdout: &str, root: &Path) -> Vec<String> {
         .map(str::trim)
         .filter(|l| Path::new(l).extension().is_some_and(|e| e == "rs"))
         .map(|l| {
+            if let Some(rel) = verbatim_in(l, root) {
+                return rel;
+            }
             Path::new(l)
                 .strip_prefix(root)
                 .map_or_else(|_| l.to_owned(), |r| r.to_string_lossy().replace('\\', "/"))
         })
         .collect()
+}
+
+/// A Windows verbatim path (`\\?\C:\...`, `\\?\UNC\server\...`) relative to `root`, which cargo gives in the plain form.
+///
+/// rustfmt prints the verbatim form on Windows. None for any other path and for one outside `root`.
+fn verbatim_in(path: &str, root: &Path) -> Option<String> {
+    let path = plain(path)?;
+    let root = root.to_string_lossy();
+    let root = plain(&root).unwrap_or_else(|| root.replace('\\', "/"));
+    let root = root.trim_end_matches('/');
+    // Windows compares names without case, and the drive letter comes in both
+    let same = path.get(..root.len())?.eq_ignore_ascii_case(root);
+    let rel = path.get(root.len()..)?.strip_prefix('/')?;
+    same.then(|| rel.to_owned())
+}
+
+/// A verbatim path in its plain form, with `/`; None when it is not verbatim
+fn plain(path: &str) -> Option<String> {
+    let rest = path.strip_prefix(r"\\?\")?;
+    let plain = rest
+        .strip_prefix(r"UNC\")
+        .map_or_else(|| rest.to_owned(), |share| format!(r"\\{share}"));
+    Some(plain.replace('\\', "/"))
 }
 
 #[cfg(test)]
@@ -102,5 +128,25 @@ mod tests {
             std::path::Path::new("/work/sample"),
         );
         assert_eq!(got, vec!["src/lib.rs".to_owned()]);
+    }
+
+    #[test]
+    fn verbatim_windows_paths_relative_to_root() {
+        let rel = |line: &str, root: &str| super::parse(line, std::path::Path::new(root));
+        assert_eq!(
+            rel(r"\\?\C:\work\sample\src\lib.rs", r"C:\work\sample"),
+            ["src/lib.rs"]
+        );
+        assert_eq!(
+            rel(r"\\?\C:\work\sample\src\lib.rs", r"c:\work\sample"),
+            ["src/lib.rs"]
+        );
+        assert_eq!(
+            rel(r"\\?\UNC\nas\work\src\lib.rs", r"\\nas\work"),
+            ["src/lib.rs"]
+        );
+        // a sibling that shares the root's first letters is outside it
+        let outside = r"\\?\C:\work\sample2\src\lib.rs";
+        assert_eq!(rel(outside, r"C:\work\sample"), [outside]);
     }
 }
