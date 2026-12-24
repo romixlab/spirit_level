@@ -137,7 +137,8 @@ fn shadow(pin: &'static Pin, found: &Path, path: Option<&OsStr>, dir: &Path) -> 
         .map(ToOwned::to_owned)
         .or_else(|| std::env::var_os("PATH"))?;
     let mut past_found = false;
-    for candidate in std::env::split_paths(&path_var).map(|d| d.join(&pin.exe)) {
+    let file = crate::file_name(&pin.exe);
+    for candidate in std::env::split_paths(&path_var).map(|d| d.join(&file)) {
         if !past_found {
             past_found = candidate == found;
             continue;

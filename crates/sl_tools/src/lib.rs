@@ -34,9 +34,15 @@ fn on_path(exe: &str, path: Option<&OsStr>) -> Option<PathBuf> {
     let path = path
         .map(ToOwned::to_owned)
         .or_else(|| std::env::var_os("PATH"))?;
+    let file = file_name(exe);
     std::env::split_paths(&path)
-        .map(|d| d.join(exe))
+        .map(|d| d.join(&file))
         .find(|p| p.is_file())
+}
+
+/// The file an executable is on this system: `typos.exe` on Windows, `typos` elsewhere
+fn file_name(exe: &str) -> String {
+    format!("{exe}{}", std::env::consts::EXE_SUFFIX)
 }
 
 /// What a tool run gave
@@ -165,4 +171,22 @@ pub fn lock_line(project: &sl_model::Project, name: &str, version: &str) -> u32 
                     || lines.get(i + 1).is_some_and(|n| n.trim() == want_version))
         })
         .map_or(0, |(i, _)| i as u32 + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tool_is_found_under_the_file_name_of_this_system() {
+        let dir = std::env::temp_dir().join(format!("sl_tools_find_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("create the fake PATH directory");
+        let exe = dir.join(format!("typos{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(&exe, "").expect("write a fake tool");
+        let found = find("typos", Some(dir.as_os_str()));
+        let missing = find("taplo", Some(dir.as_os_str()));
+        std::fs::remove_dir_all(&dir).expect("remove the fake PATH directory");
+        assert_eq!(found, Some(exe));
+        assert_eq!(missing, None);
+    }
 }
