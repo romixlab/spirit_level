@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-24
+
 ### Fixed
 
 - `git`, `cargo` and the external tools are found on Windows, where executables end in `.exe` (TOOL-10).
