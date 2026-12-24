@@ -69,4 +69,12 @@ core = ["*"]
 reason = "every quantity is typed in this repo"
 ```
 
+Two sets go further. No size tier holds them, so a project names the one it wants: `extends = ["medium", "units-strict"]`.
+
+| Set | Lints | Reports |
+|---|---|---|
+| [units](tiers/sets.md#units), in every size tier | C0033, C0035 | quantities in fields, constants and signatures; ranges the code enforces |
+| [units-strict](tiers/sets.md#units-strict) | C0034, C0043 | indices, counts and sequence numbers; a number printed or parsed beside its unit |
+| [units-paranoid](tiers/sets.md#units-paranoid), extends `units-strict` | C0036 | quantities inside function bodies: locals, casts, comparisons |
+
 Old findings go into [the baseline](baseline.md), so only a new plain time fails the run.

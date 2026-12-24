@@ -110,6 +110,7 @@ A waiver without a reason, or one that no longer allows anything, is a finding i
 | Crate graph | declared layers edge by edge, forbidden closures, cycles, `_core` crates holding types only, the generated crate table |
 | Size | god crates, modules and functions by code lines, cyclomatic complexity, a crate's biggest module cycle |
 | Source | `todo!()`, panics and prints in library code, `#[allow]` without a reason, flat error enums, dead public items, float and hashing determinism |
+| Units | a time in a plain number (`timeout_ms: u32`), other quantities, ranges the code enforces, typed with `Duration` or [exact_units](https://github.com/romixlab/exact_units) |
 | Shared state | `static mut`, statics with interior mutability, lock guards held across `.await` or I/O, nested locks |
 | Prose and docs | CHANGELOG and commit limits, agent files, filler and narration, reading time, code walls, book navigation |
 | CLIs | each binary's help, examples, completion, colour, version line and exit codes, from running it |
@@ -117,7 +118,7 @@ A waiver without a reason, or one that no longer allows anything, is a finding i
 | Boards | `board.toml` against the chip's data and the PCB's nets, for every revision and rework |
 | External tools | clippy, cargo-deny, cargo-audit, cargo-semver-checks, machete, shear, udeps, rustfmt, taplo, typos, geiger, hakari |
 
-External tools report through the same engine, levels and waivers as the built-in lints. `spl tools needed` lists the ones a project's tiers use, and `just tools` installs the missing ones.
+External tools report through the same engine, levels and waivers as the built-in lints. `spl tools needed` lists the ones a project's tiers use, and `just tools` installs the missing ones. No shipped tier runs Clippy or rustfmt: run them beside `spl check`, or [turn their lints on](docs/tools.md#which-tools-a-tier-runs) to get one report.
 
 ## Built for CI and agents
 
