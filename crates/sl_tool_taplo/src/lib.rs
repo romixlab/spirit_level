@@ -341,7 +341,7 @@ mod tests {
     fn limited_taplo(dir: &Path) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
         let script = "#!/bin/sh\nline=\"$0 $*\"\n[ ${#line} -le 32767 ] || exit 206\ncase \"$line\" in\n  \
-                      *--stdin-filepath*) echo 'a = 1' ;;\n  *loose.toml*) exit 1 ;;\nesac\n";
+                      *--stdin-filepath*) cat >/dev/null; echo 'a = 1' ;;\n  *loose.toml*) exit 1 ;;\nesac\n";
         let p = dir.join("taplo-limited");
         std::fs::write(&p, script).unwrap();
         std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
