@@ -200,6 +200,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `TOOL-8` cargo-deny 0.22 in the tested range; `patched` and `yanked` advisory findings get the right help.
 - ✅ `TOOL-9` `cargo-doc-retry`: `cargo-doc` retries once in a new folder when a shared file of `target/doc` is broken, and says so; a failed build quotes the errors that name no place in the project ([tools](docs/tools.md)).
 - ✅ `TOOL-10` `windows-tool-lookup`: a tool is looked up on PATH under the file name of the system, `typos.exe` on Windows.
+- ✅ `TOOL-11` `taplo-command-line`: `taplo-fmt` passes the files in runs that fit the command line of Windows, however many a project has.
 
 ## BOOK - the book
 

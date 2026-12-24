@@ -5,6 +5,7 @@
 ### Fixed
 
 - `git`, `cargo` and the external tools are found on Windows, where executables end in `.exe` (TOOL-10).
+- `taplo-fmt` runs on Windows in projects with many TOML files (TOOL-11).
 
 ## [0.21.0] - 2026-12-23
 

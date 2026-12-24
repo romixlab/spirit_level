@@ -2,8 +2,9 @@
 //!
 //! taplo has no machine-readable output, and the log of `taplo fmt --check` is not reliable: under load taplo 0.10
 //! exits 1 for an unformatted file but loses the `ERROR ... the file is not properly formatted` line. Its exit
-//! code is reliable, and so is its stdin mode. So one `taplo fmt --check` over every file decides whether anything
-//! is wrong; when something is, each file is checked alone by exit code, and each failing one is formatted through
+//! code is reliable, and so is its stdin mode. So one `taplo fmt --check` over as many files as a command line holds
+//! decides whether any of them is wrong; when one is, each is checked alone by exit code, and each failing one is
+//! formatted through
 //! `taplo fmt --stdin-filepath <file> -`: the formatted text is the fix, and a file that does not parse gets the
 //! `error: invalid TOML` report whose `┌─ <path>:<line>:<column>` line gives the place. Files are passed by path,
 //! so `taplo.toml`'s `exclude` holds and taplo walks nothing itself: they are the files git tracks or would track,
@@ -21,6 +22,10 @@ pub struct Taplo;
 
 /// The registered instance
 pub static TAPLO: Taplo = Taplo;
+
+/// The most bytes of file names on one command line. Windows takes 32,767 UTF-16 units for the whole line; the rest
+/// is for the executable's path and the options.
+const NAMES_BYTES_MAX: usize = 28_000;
 
 static LINTS: &[&LintMeta] = &[&TAPLO_FMT];
 
@@ -97,16 +102,37 @@ pub enum Found {
 
 /// The files of `files` (relative to `root`) that `exe` (taplo) finds wrong, or why taplo could not be run
 pub fn findings(exe: &Path, root: &Path, files: &[String]) -> Result<Vec<Found>, String> {
-    if files.is_empty() || check(exe, root, files)? {
-        return Ok(Vec::new());
-    }
     let mut out = Vec::new();
-    for f in files {
-        if !check(exe, root, std::slice::from_ref(f))? {
-            out.push(judge(exe, root, f)?);
+    for batch in batches(files) {
+        if check(exe, root, batch)? {
+            continue;
+        }
+        for f in batch {
+            if !check(exe, root, std::slice::from_ref(f))? {
+                out.push(judge(exe, root, f)?);
+            }
         }
     }
     Ok(out)
+}
+
+/// `files` in order, cut into runs whose names fit on one command line; a name over the limit is a run of its own
+fn batches(files: &[String]) -> Vec<&[String]> {
+    let mut out = Vec::new();
+    let (mut start, mut bytes) = (0, 0);
+    for (i, f) in files.iter().enumerate() {
+        // the space before the name and the quotes around one that holds a space
+        let len = f.len() + 3;
+        if i > start && bytes + len > NAMES_BYTES_MAX {
+            out.push(&files[start..i]);
+            (start, bytes) = (i, 0);
+        }
+        bytes += len;
+    }
+    if start < files.len() {
+        out.push(&files[start..]);
+    }
+    out
 }
 
 /// Whether `taplo fmt --check` passes on `files`; its exit code alone decides
@@ -307,6 +333,56 @@ mod tests {
         };
         assert_eq!(rel, "loose.toml");
         assert_eq!(fix.as_ref().unwrap().edits[0].replacement, "a = 1\n");
+    }
+
+    /// taplo behind the command line limit of Windows: over 32,767 characters it does not start. `loose.toml` is
+    /// the one file it finds unformatted
+    #[cfg(unix)]
+    fn limited_taplo(dir: &Path) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let script = "#!/bin/sh\nline=\"$0 $*\"\n[ ${#line} -le 32767 ] || exit 206\ncase \"$line\" in\n  \
+                      *--stdin-filepath*) echo 'a = 1' ;;\n  *loose.toml*) exit 1 ;;\nesac\n";
+        let p = dir.join("taplo-limited");
+        std::fs::write(&p, script).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn many_files_fit_the_command_line_of_windows() {
+        let dir = Scratch(
+            std::env::temp_dir().join(format!("sl_tool_taplo_many_{}", std::process::id())),
+        );
+        std::fs::create_dir_all(&dir.0).unwrap();
+        std::fs::write(dir.0.join("loose.toml"), "a   =  1\n").unwrap();
+        let exe = limited_taplo(&dir.0);
+        let mut files: Vec<String> = (0..2_000)
+            .map(|i| format!("crates/some_crate_{i}/tests/fixtures/pass/Cargo.toml"))
+            .collect();
+        files.push("loose.toml".to_owned());
+
+        let found = findings(&exe, &dir.0, &files).unwrap();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            matches!(&found[0], Found::Unformatted { rel, .. } if rel == "loose.toml"),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn batches_keep_every_file_in_order() {
+        assert_eq!(batches(&[]).len(), 0);
+        let mut files: Vec<String> = (0..2_000)
+            .map(|i| format!("crates/c{i}/Cargo.toml"))
+            .collect();
+        files.insert(1_000, "x".repeat(NAMES_BYTES_MAX + 1));
+        let runs = batches(&files);
+        assert_eq!(runs.concat(), files);
+        for run in runs.iter().filter(|r| r.len() > 1) {
+            let bytes: usize = run.iter().map(|f| f.len() + 3).sum();
+            assert!(bytes <= NAMES_BYTES_MAX, "{bytes}");
+        }
     }
 
     #[test]
