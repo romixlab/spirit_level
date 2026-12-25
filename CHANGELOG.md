@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `spl commit-msg` reads the project's version, so a release in `expires` is no error (CLI-11).
+
 ## [0.21.1] - 2026-12-24
 
 ### Fixed

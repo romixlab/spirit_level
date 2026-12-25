@@ -81,11 +81,12 @@ fn commit_msg(file: &Path, today: Option<String>) -> Result<Exit, String> {
         return Ok(Exit::SUCCESS);
     };
     let lints = spirit_level::lints();
+    let version = sl_model::project::manifest_version(&root);
     let env = Env {
         lints: &lints,
         tier: &spirit_level::tier,
         today: crate::today(today)?,
-        version: None,
+        version,
         ladder: spirit_level::LADDER,
     };
     let config = Config::load(&root, None, &env).map_err(|errs| {
