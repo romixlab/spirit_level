@@ -266,6 +266,18 @@ pub struct Project {
     commits: crate::git::Cache,
 }
 
+/// The version in the manifest at `root` alone, without cargo: `[workspace.package] version`, else the root
+/// package's
+pub fn manifest_version(root: &Path) -> Option<Version> {
+    let text = std::fs::read_to_string(root.join("Cargo.toml")).ok()?;
+    let manifest = TomlFile::parse("Cargo.toml", text).ok()?;
+    manifest
+        .get(&["workspace", "package", "version"])
+        .or_else(|| manifest.get(&["package", "version"]))
+        .and_then(toml_edit::Item::as_str)
+        .and_then(Version::parse)
+}
+
 impl Project {
     /// Reads the project whose manifest is in `dir` or above (cargo's own search)
     pub fn load(dir: &Path) -> Result<Self, LoadError> {

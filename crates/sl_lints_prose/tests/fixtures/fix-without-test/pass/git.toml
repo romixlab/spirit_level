@@ -21,3 +21,15 @@ files = { "src/lib.rs" = "//! Fixture.\n\n/// Parses\npub fn parse() -> bool { !
 [[commit]]
 message = "Fix the timing on the board\n\nSpirit-Level: allow(fix-without-test) needs the board on the bench"
 files = { "src/lib.rs" = "//! Fixture.\n\n/// Parses\npub fn parse() -> bool { !true }\n" }
+
+[[commit]]
+message = "Fix the zero length case"
+files = { "src/lib.rs" = "//! Fixture.\n\n/// Parses\npub fn parse() -> bool { 1 > 0 }\n" }
+
+[[commit]]
+message = "Fix the odd length case"
+files = { "src/lib.rs" = "//! Fixture.\n\n/// Parses\npub fn parse() -> bool { 1 > 2 }\n" }
+
+[[commit]]
+message = "Test the zero and odd lengths\n\nTest-For: {sha:7} (\"Fix the zero length case\")\nTest-For: {sha:8}"
+files = { "tests/length.rs" = "#[test]\nfn length() {}\n" }

@@ -29,6 +29,11 @@ crates = ["foo_old_ui"]              # and/or paths = ["legacy/**"]
 reason = "frozen; deleted with the rewrite"
 expires = "2027-03-31"               # required: a date or a release
 
+[[commit-waivers]]                   # one pushed commit let through one commit lint
+lint = "fix-without-test"
+commit = "b4596aaf7163"              # the full hash, or at least its first 12 digits
+reason = "a cfg fix of the build: just check is its test"
+
 [clippy.lints]                       # the Clippy set expected in [workspace.lints.clippy]
 print_stdout = { level = "allow", reason = "a CLI-only workspace" }
 
@@ -54,6 +59,7 @@ timeout-secs = 20
 - **Parameters** are the lint's own keys, listed on its page with their type and default. An unknown parameter or a value of the wrong type is an error. A value replaces the one beneath it, except a parameter of type "list of strings, added to the tiers'": its strings add to the defaults and to what the tiers set, and an exception's add to those.
 - **Expiries:** a date (expired from that day on) or a release (expired once the project's version, from `[workspace.package]` or `[package]`, reaches it). An expired override or exception is an error: fix what it allowed and remove it, or renew it with a new reason and expiry.
 - **Exceptions** apply to findings about the listed crates or whose file matches a path pattern (`*` within a segment, `**` across segments). They change the level, parameters, or both. Their parameters apply to the crates they name.
+- **Commit waivers** let one commit through one lint of the `commits` category, for a commit that is pushed: [Commits and landing](commits.md#a-commit-already-pushed).
 - **Unknown keys fail.** A typo in a key, a lint id or a tier name stops the run with the file and line, before any lint runs. Map keys another tool owns: [map-file foreign](map.md#a-map-another-tool-owns).
 - **Codes or ids.** A lint is named by its id or its code: `[lints.S0001]` is `[lints.crate-lines]`, in exceptions (`lint = "S0001"`), waivers and `--only` too.
 

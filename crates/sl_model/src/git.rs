@@ -238,20 +238,68 @@ fn trailer(l: &str) -> Option<(&str, &str)> {
         .then_some((k, v.trim()))
 }
 
-/// The files a commit changed, renames found by git
-pub fn changes(root: &Path, c: &Commit) -> Result<Vec<Change>, String> {
-    let out = git(
-        root,
-        &[
-            "show",
-            "--format=",
-            "--name-status",
-            "-M",
-            "-C",
-            "-z",
-            &c.hash,
-        ],
-    )?;
+/// Where the diff of a commit is read
+#[derive(Clone, Copy, Debug)]
+pub enum Patch<'a> {
+    /// A commit, by its hash: against its parent
+    Of(&'a str),
+    /// The index, for a commit not made yet: against the commit or tree that will be its parent
+    Staged(&'a str),
+}
+
+impl Patch<'_> {
+    /// Runs the diff with `opts`, renames found, limited to the paths `only` (from the top of the worktree)
+    fn read(self, root: &Path, opts: &[&str], only: &[&str]) -> Result<String, String> {
+        let mut args = match self {
+            Self::Of(hash) => vec!["show", "--format=", "-M", hash],
+            Self::Staged(parent) => vec![
+                "diff-index",
+                "--cached",
+                "--no-ext-diff",
+                "--no-textconv",
+                "-M",
+                parent,
+            ],
+        };
+        args.splice(1..1, opts.iter().copied());
+        args.push("--");
+        let only: Vec<String> = only.iter().map(|p| format!(":(top,literal){p}")).collect();
+        args.extend(only.iter().map(String::as_str));
+        git(root, &args)
+    }
+
+    /// The files changed, renames and copies found by git
+    pub fn changes(self, root: &Path) -> Result<Vec<Change>, String> {
+        Ok(name_status(&self.read(
+            root,
+            &["--name-status", "-C", "-z"],
+            &[],
+        )?))
+    }
+
+    /// The lines added
+    pub fn added_lines(self, root: &Path) -> Result<Vec<String>, String> {
+        let out = self.read(root, &["-p", "-U0", "--no-color"], &[])?;
+        Ok(out
+            .lines()
+            .filter(|l| !l.starts_with("+++ "))
+            .filter_map(|l| l.strip_prefix('+').map(str::to_owned))
+            .collect())
+    }
+
+    /// The lines added and removed in the paths `only`, each with its sign
+    pub fn changed_lines(self, root: &Path, only: &[&str]) -> Result<Vec<String>, String> {
+        let out = self.read(root, &["-p", "-U0", "--no-color"], only)?;
+        Ok(out
+            .lines()
+            .filter(|l| l.starts_with(['+', '-']) && !l.starts_with("+++") && !l.starts_with("---"))
+            .map(str::to_owned)
+            .collect())
+    }
+}
+
+/// The changes in git's `--name-status -z` output
+fn name_status(out: &str) -> Vec<Change> {
     let mut parts = out.split('\0').filter(|s| !s.is_empty());
     let mut v = Vec::new();
     while let Some(st) = parts.next() {
@@ -270,22 +318,28 @@ pub fn changes(root: &Path, c: &Commit) -> Result<Vec<Change>, String> {
             similarity,
         });
     }
-    Ok(v)
+    v
 }
 
-/// The lines a commit added, by file (`git show -U0`)
-pub fn added_lines(root: &Path, c: &Commit) -> Result<Vec<(String, String)>, String> {
-    let out = git(root, &["show", "--format=", "-U0", "--no-color", &c.hash])?;
-    let mut file = String::new();
-    let mut v = Vec::new();
-    for l in out.lines() {
-        if let Some(p) = l.strip_prefix("+++ ") {
-            file = p.strip_prefix("b/").unwrap_or(p).to_owned();
-        } else if let Some(a) = l.strip_prefix('+') {
-            v.push((file.clone(), a.to_owned()));
-        }
-    }
-    Ok(v)
+/// The full hash of the commit `rev` names; None when it names none here
+pub fn commit_hash(root: &Path, rev: &str) -> Option<String> {
+    git(
+        root,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &format!("{rev}^{{commit}}"),
+        ],
+    )
+    .ok()
+    .map(|h| h.trim().to_owned())
+}
+
+/// Whether the commit `old` is `new` or in its history
+pub fn is_ancestor(root: &Path, old: &str, new: &str) -> bool {
+    git(root, &["merge-base", "--is-ancestor", old, new]).is_ok()
 }
 
 #[cfg(test)]

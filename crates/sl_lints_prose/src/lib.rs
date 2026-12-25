@@ -13,10 +13,11 @@ mod text;
 mod tracking;
 mod units;
 
-/// The message-only findings, pure of project or git history: `spl commit-msg` checks one message with these
-/// before it is a commit.
+/// The findings about one commit before it exists, for `spl commit-msg`: from the message alone, or with the staged
+/// files.
 pub use commits::{body_diagnostic, subject_diagnostic};
-pub use hygiene::tested_diagnostic;
+pub use fixes::staged_fix_diagnostics;
+pub use hygiene::{staged_move_diagnostics, tested_diagnostic};
 
 use sl_analysis::{Analysis, Context, lint};
 use sl_core::{LintMeta, Need};
@@ -111,6 +112,7 @@ lint!(FIX_WITHOUT_TEST, "P0018", "fix-without-test", "commits", "a commit that f
              ("code", StrList, "[\"**/*.rs\"]", "globs of the files whose change makes a fix need a test"),
              ("tests", StrList, "[\"tests/**\", \"**/tests/**\", \"**/benches/**\", \"fuzz/**\"]", "globs of test files: changing one counts as a test"),
              ("markers", StrList, "[\"#[test]\", \"#[tokio::test\", \"#[test_case\", \"#[rstest\", \"proptest!\"]", "text of an added line that counts as a test"),
+             ("trailer", Str, "\"Test-For\"", "the trailer key by which a later commit that adds a test names the fix it tests"),
              ("base", Str, "\"main\"", "the branch work merges into; commits in base..HEAD are checked"),
              ("after", Str, "\"\"", "a commit or tag; only commits after it are checked, for history that cannot be rewritten")],
     needs: [Need::Tool("git")], fix: None);

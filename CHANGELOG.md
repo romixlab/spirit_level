@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- `[[commit-waivers]]` in `spirit_level.toml` lets one pushed commit through one commit lint, with a reason (CFG-12).
+- `Test-For: <hash>` on a later commit that adds a test satisfies `fix-without-test` for the fix it names (PROSE-7).
+
+### Changed
+
+- `spl commit-msg` judges the staged files too: `fix-without-test` and `commit-mixed-move` refuse a commit before it exists (CLI-16).
+- `spl commit-msg` accepts `Spirit-Level: allow(...)` trailers, and reports invalid and unused ones (CLI-16).
+
+### Fixed
+
+- `spl commit-msg` leaves out the diff that `git commit -v` puts below the message (CLI-16).
+- `spl commit-msg` reads the project's version, so a release in `expires` is no error (CLI-11).
+
 ## [0.21.1] - 2026-12-24
 
 ### Fixed

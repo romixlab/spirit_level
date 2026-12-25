@@ -14,6 +14,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CFG-8` `exclude-code`: `[[exclude]]` leaves crates or paths out of every lint until a required expiry; the report counts what it left out; workspace-level lints compute on the crates that are checked ([configuration](docs/configuration.md#leaving-code-out)).
 - ✅ `CFG-9` `crate-tiers-params-only`: a `[lints.X]` override with parameters but no level is valid when a `[[crate-tiers]]` entry's tiers enable `X`, not only when the project's own `extends` does.
 - ✅ `CFG-11` `added-lists`: a parameter of type "list of strings, added to the tiers'" adds up across tiers, the project and exceptions; a shipped tier may set only a lint's parameters.
+- ✅ `CFG-12` `commit-waivers`: `[[commit-waivers]]` lets one commit, by 12 or more hex digits, through one lint of the `commits` category; reported unused once the base has the commit ([commits](docs/commits.md#a-commit-already-pushed)).
 
 ## ENG - engine and output
 
@@ -47,6 +48,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `CLI-11` `spl commit-msg FILE`: the commit-message-only lints (`commit-subject-length`, `commit-body-lines`, `commit-tested-line`) on one message, before it is a commit; no cargo metadata, no git history, so a `commit-msg` hook can run it on every commit. Denies with the finding and its limit; passes a project with no `spirit_level.toml`. `commit-prose` and `fixes-tag` still need the branch's history and stay in `spl check`.
 - ✅ `CLI-14` `spl features split` turns a single FEATURES.md into `features/<area>/<ID>-<slug>.md`, `features/areas.toml` and a generated index; `spl features index` writes the index (MAN-22).
 - ✅ `CLI-15` `spl check --path PATH` reports the findings of the named files and folders only; every lint still reads the whole project ([output](docs/output.md#findings-of-some-files)).
+- ✅ `CLI-16` `commit-msg-staged-files`: `spl commit-msg` judges the staged files with the message (`fix-without-test`, `commit-mixed-move`) and the waivers in it, against the parent git will give the commit ([commits](docs/commits.md#before-the-commit-exists)).
 - ✅ `CLI-13` With stdout not a terminal, `spl check` with findings and `spl baseline write` that records some end with how to treat findings; JSON and terminals are unchanged ([output](docs/output.md#when-the-output-is-not-a-terminal)).
 
 ## DEP - dependents (crater-lite)
@@ -144,6 +146,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `PROSE-3` Fix commits: `fixes-tag` checks `Fixes:` hash and subject, `fix-without-test` wants a test in a fix.
 - ✅ `PROSE-4` Commit hygiene: `commit-tested-line` wants a `Tested:` line, `commit-mixed-move` a move without edits.
 - ✅ `PROSE-5` url-tracking-params: a link in docs or a comment carries no tracking query parameter (`utm_`, `?si=`, and similar).
+- ✅ `PROSE-7` `test-for-trailer`: a later commit on the branch carries the test of a fix and names it in a `Test-For:` trailer ([fix-without-test](docs/lints/P0018.md)).
 
 ## DOCS - docs as the reader meets them
 

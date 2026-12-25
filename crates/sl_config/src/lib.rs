@@ -31,6 +31,11 @@
 //! reason = "frozen; deleted with the rewrite"
 //! expires = "2027-03-31"              # required
 //!
+//! [[commit-waivers]]                  # one pushed commit let through one commit lint (see [`commit_waiver`])
+//! lint = "fix-without-test"
+//! commit = "b4596aaf7163"
+//! reason = "a cfg fix of the build: just check is its test"
+//!
 //! [dependents]                        # the repos that build on this one (see [`dependents`])
 //! scan = ["~/git"]
 //!
@@ -50,6 +55,7 @@
 pub mod board;
 pub mod cli;
 pub mod clippy;
+pub mod commit_waiver;
 pub mod dependents;
 pub mod docs;
 pub mod embedded;
@@ -62,6 +68,7 @@ pub mod standing;
 pub use board::Board;
 pub use cli::CliProbe;
 pub use clippy::{ClippyConfig, ClippyLint, ClippySet};
+pub use commit_waiver::CommitWaiver;
 pub use dependents::Dependents;
 pub use docs::{Book, Docs, Generator, Site};
 pub use embedded::Embedded;
@@ -168,6 +175,8 @@ pub struct Config {
     pub exceptions: Vec<Exception>,
     /// Crates and paths left out of the check, in file order
     pub excludes: Vec<Exclude>,
+    /// Single commits let through one commit lint, in file order
+    pub commit_waivers: Vec<CommitWaiver>,
     /// Crates held to more tiers than the project's own, one entry per distinct list of tiers
     pub crate_tiers: Vec<CrateTiers>,
     /// The crate map
@@ -506,6 +515,7 @@ struct Resolver<'a> {
     lints: BTreeMap<String, LintSetting>,
     exceptions: Vec<Exception>,
     excludes: Vec<Exclude>,
+    commit_waivers: Vec<CommitWaiver>,
     tier_entries: Vec<TierEntry>,
     /// Tiers applied after the project file's own extends: a crate's tiers
     extra: Vec<(String, ConfigError)>,
@@ -555,6 +565,7 @@ impl<'a> Resolver<'a> {
             lints,
             exceptions: Vec::new(),
             excludes: Vec::new(),
+            commit_waivers: Vec::new(),
             tier_entries: Vec::new(),
             extra: Vec::new(),
             map: None,
@@ -584,6 +595,7 @@ impl<'a> Resolver<'a> {
             lints: self.lints,
             exceptions: self.exceptions,
             excludes: self.excludes,
+            commit_waivers: self.commit_waivers,
             crate_tiers: Vec::new(),
             map: self.map,
             clippy: self.clippy,
@@ -717,6 +729,10 @@ impl<'a> Resolver<'a> {
         }
         for t in tables(r, "exclude", errs) {
             self.exclude(t, errs);
+        }
+        for t in tables(r, "commit-waivers", errs) {
+            let w = CommitWaiver::read(t, self.env.lints, errs);
+            self.commit_waivers.extend(w);
         }
         if let Some(m) = r.table("map", errs) {
             self.map = Some(Map::read(m, errs));

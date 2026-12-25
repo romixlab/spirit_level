@@ -22,6 +22,6 @@ reqwest = "0.12"
 
 The same marker writes a dated comment, `// spirit-level: due(2027-01-06) remove the 16-bit bundle`: it allows nothing, and [due-comments](lints/A0013.md) reports it from that day on.
 
-A commit is waived by a trailer in its message, `Spirit-Level: allow(lint) reason`: see [Commits and landing](commits.md).
+A commit is waived by a trailer in its message, `Spirit-Level: allow(lint) reason`, or once it is pushed by a `[[commit-waivers]]` entry in `spirit_level.toml`: see [Commits and landing](commits.md#waiving-a-commit).
 
 For a whole crate or a set of paths, use an [exception](configuration.md) in `spirit_level.toml` instead. For many findings that are wrong and not fixed yet, record them in [the baseline](baseline.md).

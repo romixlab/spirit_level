@@ -9,3 +9,11 @@ files = { "src/lib.rs" = "//! Fixture.\n\n/// Parses\npub fn parse() -> bool { t
 [[commit]]
 message = "Reject long input\n\nFixes: {sha:1} (\"Add the parser\")"
 files = { "src/lib.rs" = "//! Fixture.\n\n/// Parses\npub fn parse() -> bool { false }\n" }
+
+[[commit]]
+message = "Describe the empty input case\n\nTest-For: {sha:2} (\"Fix the empty input case\")"
+files = { "README.md" = "Parses.\n" }
+
+[[commit]]
+message = "Test the empty input case\n\nTest-For: 0123456789ab"
+files = { "tests/empty.rs" = "#[test]\nfn empty() {}\n" }

@@ -73,6 +73,26 @@ fn a_long_subject_is_denied_a_short_one_passes() {
     assert_eq!(o.status.code(), Some(0), "{}", text(&o));
 }
 
+/// An override that expires at a release is read with the version of the manifest.
+#[test]
+fn a_release_expiry_is_read_with_the_projects_version() {
+    let config =
+        "extends = \"ai\"\n[lints.emoji]\nlevel = \"warn\"\nreason = \"r\"\nexpires = \"v0.5.0\"\n";
+    for (version, code) in [("0.4.9", 0), ("0.5.0", 2)] {
+        let manifest = format!("[workspace.package]\nversion = \"{version}\"\n");
+        let p = Scratch::new(
+            &format!("expiry_{code}"),
+            &[
+                ("spirit_level.toml", config),
+                ("Cargo.toml", &manifest),
+                ("msg", "docs: a\n"),
+            ],
+        );
+        let o = run(&p.0, &["commit-msg", "msg"]);
+        assert_eq!(o.status.code(), Some(code), "{}", text(&o));
+    }
+}
+
 /// A repo with no `spirit_level.toml` above the working directory: nothing to check, never an error.
 #[test]
 fn no_spirit_level_toml_passes() {

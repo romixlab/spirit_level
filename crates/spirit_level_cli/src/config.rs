@@ -119,6 +119,12 @@ fn show_config(a: Config) -> Result<Exit, String> {
             e.expires
         );
     }
+    for w in &c.commit_waivers {
+        println!(
+            "commit {} waived for {} — {} [{}]",
+            w.commit, w.lint, w.reason, w.origin
+        );
+    }
     for t in &c.crate_tiers {
         println!(
             "crates {} also extend {}:",
