@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-25
+
 ### Added
 
 - `[[commit-waivers]]` in `spirit_level.toml` lets one pushed commit through one commit lint, with a reason (CFG-12).
