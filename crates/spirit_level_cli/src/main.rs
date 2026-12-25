@@ -25,6 +25,7 @@ mod guidance;
 mod lints;
 mod pages;
 mod panics;
+mod pending;
 mod progress;
 mod registry;
 mod tools;

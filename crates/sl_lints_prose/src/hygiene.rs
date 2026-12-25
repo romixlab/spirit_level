@@ -3,8 +3,12 @@
 
 use crate::commits::branch;
 use sl_analysis::Context;
-use sl_core::{Confidence, Diagnostic, Span, glob};
-use sl_model::git::{self, Commit};
+use sl_core::{Confidence, Diagnostic, Params, Span, glob};
+use sl_model::git::{Commit, Patch};
+use std::path::Path;
+
+/// The way out for a commit that is pushed; the finding shows its hash as `commit:<12 hex>`
+const PUSHED: &str = ". Already pushed: waive this one commit in spirit_level.toml: `[[commit-waivers]]` with `lint = \"commit-mixed-move\"`, `commit = \"<its hash, 12+ digits>\"` and a `reason`";
 
 pub(crate) fn run(cx: &Context<'_>) {
     if cx.enabled("commit-tested-line")
@@ -18,7 +22,12 @@ pub(crate) fn run(cx: &Context<'_>) {
         && let Some(list) = branch(cx, "commit-mixed-move")
     {
         for c in list.iter() {
-            moves(cx, c);
+            let params = cx.params("commit-mixed-move");
+            for d in
+                moves(&cx.project.root, c, Patch::Of(&c.hash), params, PUSHED).unwrap_or_default()
+            {
+                cx.emit(d);
+            }
         }
     }
 }
@@ -52,13 +61,26 @@ fn path_line(l: &str, prefixes: &[String]) -> bool {
             .any(|p| t.contains(p))
 }
 
-fn moves(cx: &Context<'_>, c: &Commit) {
-    let p = cx.params("commit-mixed-move");
-    let root = &cx.project.root;
-    let Ok(changes) = git::changes(root, c) else {
-        return;
-    };
-    for ch in changes
+/// The findings of `commit-mixed-move` about a commit not made yet: the staged files against `parent`
+pub fn staged_move_diagnostics(
+    root: &Path,
+    c: &Commit,
+    parent: &str,
+    params: &Params,
+) -> Result<Vec<Diagnostic>, String> {
+    moves(root, c, Patch::Staged(parent), params, "")
+}
+
+fn moves(
+    root: &Path,
+    c: &Commit,
+    patch: Patch<'_>,
+    p: &Params,
+    more: &str,
+) -> Result<Vec<Diagnostic>, String> {
+    let mut out = Vec::new();
+    for ch in patch
+        .changes(root)?
         .iter()
         .filter(|ch| ch.status == 'R' && ch.similarity.is_some_and(|s| s.get() < 100))
     {
@@ -66,41 +88,22 @@ fn moves(cx: &Context<'_>, c: &Commit) {
         if !p.list("files").iter().any(|g| glob::matches(g, &ch.path)) {
             continue;
         }
-        let Ok(diff) = git::git(
-            root,
-            &[
-                "show",
-                "--format=",
-                "-M",
-                "-U0",
-                "--no-color",
-                &c.hash,
-                "--",
-                from,
-                &ch.path,
-            ],
-        ) else {
-            continue;
-        };
-        let edited = diff
-            .lines()
-            .filter(|l| {
-                (l.starts_with('+') || l.starts_with('-'))
-                    && !l.starts_with("+++")
-                    && !l.starts_with("---")
-            })
+        let edited = patch
+            .changed_lines(root, &[from, &ch.path])?
+            .iter()
             .filter(|l| !path_line(&l[1..], p.list("path-lines")))
             .count();
         if edited == 0 {
             continue;
         }
-        cx.emit(
+        out.push(
             Diagnostic::new("commit-mixed-move", format!("commit:{}:{}", c.subject, ch.path), format!("{from} moved to {} and {edited} lines changed beyond paths in one commit: {}", ch.path, c.subject))
                 .span(Span::new(c.file(), 1))
                 .confidence(Confidence::Estimate)
-                .help("move in one commit (paths and `use` lines only), edit in the next: the history then shows the move as a move"),
+                .help(format!("move in one commit (paths and `use` lines only), edit in the next: the history then shows the move as a move. Where the two cannot be split, say why in a trailer, in the last paragraph of the message: `Spirit-Level: allow(commit-mixed-move) <reason>`{more}")),
         );
     }
+    Ok(out)
 }
 
 #[cfg(test)]

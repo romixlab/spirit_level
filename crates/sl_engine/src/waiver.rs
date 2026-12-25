@@ -246,27 +246,43 @@ pub fn collect_commits(
     }
     let mut ws = Vec::new();
     let mut ps = Vec::new();
-    for (c, lints_checking) in by_hash.into_values() {
-        for t in c.trailers(COMMIT_TRAILER) {
-            let file = c.file();
-            let parsed = allow(&t.value, resolve, today, version, &mut |m| {
-                ps.push(Problem {
-                    file: file.clone(),
-                    line: t.line,
-                    message: m,
-                });
+    for (c, checked_by) in by_hash.into_values() {
+        let (w, p) = of_commit(c, &checked_by, resolve, today, version);
+        ws.extend(w);
+        ps.extend(p);
+    }
+    (ws, ps)
+}
+
+/// The waivers in the message of one commit, which the lints `checked_by` checked
+pub fn of_commit(
+    c: &sl_model::git::Commit,
+    checked_by: &[String],
+    resolve: &dyn Fn(&str) -> Option<&'static str>,
+    today: Date,
+    version: Option<Version>,
+) -> (Vec<Waiver>, Vec<Problem>) {
+    let mut ws = Vec::new();
+    let mut ps = Vec::new();
+    for t in c.trailers(COMMIT_TRAILER) {
+        let file = c.file();
+        let parsed = allow(&t.value, resolve, today, version, &mut |m| {
+            ps.push(Problem {
+                file: file.clone(),
+                line: t.line,
+                message: m,
             });
-            if let Some((lints, expires, reason)) = parsed {
-                ws.push(Waiver {
-                    file,
-                    line: t.line,
-                    lints,
-                    reason,
-                    expires,
-                    covers: (0, u32::MAX),
-                    checked_by: Some(lints_checking.clone()),
-                });
-            }
+        });
+        if let Some((lints, expires, reason)) = parsed {
+            ws.push(Waiver {
+                file,
+                line: t.line,
+                lints,
+                reason,
+                expires,
+                covers: (0, u32::MAX),
+                checked_by: Some(checked_by.to_vec()),
+            });
         }
     }
     (ws, ps)

@@ -2,10 +2,12 @@
 //! [`fix::apply`] applies the exact fixes of a report.
 
 pub mod baseline;
+mod commits;
 pub mod fix;
 pub mod progress;
 pub mod waiver;
 
+pub use commits::judge_message;
 pub use progress::{Event, Progress, Silent};
 
 use exact_units::{Days, Millis};
@@ -273,6 +275,18 @@ pub fn all_lints(analyses: &[&dyn Analysis]) -> Vec<&'static LintMeta> {
     v
 }
 
+/// The findings of `waiver-invalid`
+fn invalid_waivers(problems: Vec<waiver::Problem>) -> impl Iterator<Item = Diagnostic> {
+    problems.into_iter().map(|p| {
+        Diagnostic::new(
+            "waiver-invalid",
+            format!("{}:{}", p.file, p.line),
+            p.message,
+        )
+        .span(Span::new(p.file, p.line))
+    })
+}
+
 /// The findings of `waiver-unused`: each waiver that allowed nothing, when every lint it names ran and, for a
 /// commit's waiver, checked that commit
 fn unused_waivers(
@@ -518,10 +532,7 @@ fn untested_tools(tools: &Tools, ran: &[String], lints: &[&'static LintMeta]) ->
 
 /// Sets each finding's level from the config and its scoped exceptions; an excepted finding keeps the lint's
 /// level and records the exception's reason.
-///
-/// `spl commit-msg` calls this directly: a lint it runs outside a full [`run`] still fails by the project's own
-/// waivers and levels.
-pub fn apply_levels(diagnostics: &mut [Diagnostic], config: &Config) {
+fn apply_levels(diagnostics: &mut [Diagnostic], config: &Config) {
     for d in diagnostics {
         let path = d.primary().map(|s| s.file.clone());
         let (level, exc) = config.level(&d.lint, d.krate.as_deref(), path.as_deref());
@@ -775,23 +786,16 @@ pub fn run(
     problems.extend(cp);
     let used = apply_waivers(&mut diagnostics, &waivers);
     let ran_set: BTreeSet<String> = ran.iter().cloned().collect();
+    let unused_commits = commits::apply_waivers(&mut diagnostics, project, config, &ran_set);
     let mut engine = Vec::new();
     if config.enabled("waiver-invalid") && selected(&WAIVER_INVALID) {
         ran.push("waiver-invalid".into());
-        for p in problems {
-            engine.push(
-                Diagnostic::new(
-                    "waiver-invalid",
-                    format!("{}:{}", p.file, p.line),
-                    p.message,
-                )
-                .span(Span::new(p.file, p.line)),
-            );
-        }
+        engine.extend(invalid_waivers(problems));
     }
     if config.enabled("waiver-unused") && selected(&WAIVER_UNUSED) {
         ran.push("waiver-unused".into());
         engine.extend(unused_waivers(&waivers, &used, &ran_set));
+        engine.extend(unused_commits);
     }
     if config.enabled("tool-version") && selected(&TOOL_VERSION) {
         ran.push("tool-version".into());
@@ -799,7 +803,8 @@ pub fn run(
     }
     for mut d in engine {
         let path = d.primary().map(|s| s.file.clone());
-        d.level = config.level(&d.lint, None, path.as_deref()).0;
+        let level = config.level(&d.lint, None, path.as_deref()).0;
+        d.level = d.at_most.map_or(level, |cap| level.min(cap));
         diagnostics.push(d);
     }
 
