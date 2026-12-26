@@ -124,11 +124,12 @@ ui_lint!(REPAINT_EVERY_FRAME, "U0013", "egui-repaint-every-frame", "egui", "UI c
 ui_lint!(PANEL_API, "U0015", "egui-panel-api", "egui", "egui panel and App code uses the API the version in use ships, never one it replaced",
     params: [
         ("constructors", StrList, "[\"SidePanel::*\", \"TopBottomPanel::*\"]", "constructors of panel types the egui version in use replaced with a single `Panel`; any call on their chain is flagged, `*` matches within a segment"),
-        ("context-types", StrList, "[\"CentralPanel::*\"]", "constructors whose `context-method` directly on a `Context` the egui version in use replaced with `show_inside` on a `Ui`"),
+        ("context-types", StrList, "[\"CentralPanel::*\"]", "constructors whose `context-method` directly on a `Context` the egui version in use replaced with showing the panel on a `Ui`"),
         ("context-method", Str, "\"show\"", "the method that shows a panel directly on a `Context`"),
+        ("ui-args", StrList, "[\"ui\"]", "names a `Ui` goes by: a `context-method` call whose first argument ends in one (`ui`, `&mut self.ui`) shows the panel on a `Ui` and is not reported"),
         ("app-traits", StrList, "[\"App\", \"eframe::App\"]", "traits whose impl is an app's entry point"),
         ("app-method", Str, "\"update\"", "the trait method the egui version in use replaced"),
-        ("replacement", Str, "\"Panel, `.show_inside` on the Ui (not `.show` on the Context), and `App::ui` (not `App::update`)\"", "what replaces the flagged API, named in the help"),
+        ("replacement", Str, "\"Panel, `.show` on the Ui (`.show_inside` before egui 0.37), not on the Context, and `App::ui` (not `App::update`)\"", "what replaces the flagged API, named in the help"),
     ],
     fix: None);
 ui_lint!(CHECKLIST_MENU, "U0016", "egui-checklist-menu", "egui", "a checklist of checkboxes sits in the shared checklist widget, not a menu_button that closes on each click",

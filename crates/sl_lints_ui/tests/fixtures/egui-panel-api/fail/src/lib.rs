@@ -13,3 +13,10 @@ impl eframe::App for MyApp {
         });
     }
 }
+
+/// The `Context` of a `Ui` is still a `Context`
+pub fn on_context(ui: &mut egui::Ui) {
+    egui::CentralPanel::default().show(ui.ctx(), |ui| {
+        ui.label("central");
+    });
+}

@@ -92,6 +92,23 @@ pub(crate) fn method_in(list: &[String], name: &str) -> bool {
         .any(|p| !p.contains("::") && glob::matches(p, name))
 }
 
+/// The last name of a path or a field access, also behind references, dereferences and parentheses (`ui`,
+/// `&mut *self.ui`)
+pub(crate) fn last_name(e: &Expr) -> Option<String> {
+    match e {
+        Expr::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
+        Expr::Field(f) => match &f.member {
+            syn::Member::Named(n) => Some(n.to_string()),
+            syn::Member::Unnamed(_) => None,
+        },
+        Expr::Reference(r) => last_name(&r.expr),
+        Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => last_name(&u.expr),
+        Expr::Paren(p) => last_name(&p.expr),
+        Expr::Group(g) => last_name(&g.expr),
+        _ => None,
+    }
+}
+
 /// The value of a number literal, also negated, cast or in parentheses
 pub(crate) fn number(e: &Expr) -> Option<f64> {
     match e {

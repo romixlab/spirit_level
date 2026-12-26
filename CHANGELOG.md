@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `egui-panel-api` accepts `.show(ui, ..)`, the egui 0.37 name of `show_inside`; `ui-args` names the `Ui` (UI-6).
+
 ## [0.22.0] - 2026-12-25
 
 ### Added
