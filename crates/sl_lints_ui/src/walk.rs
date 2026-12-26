@@ -1,6 +1,8 @@
 //! The walk over one file of a UI crate: every check the UI lints make on syntax.
 
-use crate::paths::{Uses, is_literal, macro_args, method_in, number, path_in, size_numbers, texts};
+use crate::paths::{
+    Uses, is_literal, last_name, macro_args, method_in, number, path_in, size_numbers, texts,
+};
 use crate::text::{self, Edit};
 use core::time::Duration;
 use sl_analysis::Context;
@@ -79,6 +81,7 @@ struct P {
     panel_paths: Vec<String>,
     context_types: Vec<String>,
     context_method: String,
+    ui_args: Vec<String>,
     app_traits: Vec<String>,
     app_method: String,
     panel_replacement: String,
@@ -181,6 +184,7 @@ impl P {
             p.panel_paths = q.list("constructors").to_vec();
             p.context_types = q.list("context-types").to_vec();
             p.context_method = q.str("context-method").to_owned();
+            p.ui_args = q.list("ui-args").to_vec();
             p.app_traits = q.list("app-traits").to_vec();
             p.app_method = q.str("app-method").to_owned();
             p.panel_replacement = q.str("replacement").to_owned();
@@ -900,11 +904,17 @@ impl<'ast> Visit<'ast> for Walk<'_> {
         if method_in(&self.p.size_calls, &name) {
             self.check_sizes(&format!("`.{name}()`"), &args);
         }
-        if name == self.p.context_method && self.chain_root(&m.receiver, &self.p.context_types) {
+        if name == self.p.context_method
+            && self.chain_root(&m.receiver, &self.p.context_types)
+            && !args
+                .first()
+                .and_then(|a| last_name(a))
+                .is_some_and(|n| method_in(&self.p.ui_args, &n))
+        {
             self.push(
                 "egui-panel-api",
                 r,
-                format!("`.{name}()` shows a panel directly on a Context; the egui version in use replaced it with `.show_inside` on a Ui"),
+                format!("`.{name}()` shows a panel directly on a Context; the egui version in use shows it on a Ui"),
                 format!("use `{}`", self.p.panel_replacement),
                 Confidence::Estimate,
             );
