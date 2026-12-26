@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-26
+
 ### Changed
 
 - `crate-folder-layer` (G0011) accepts a macro crate and its `_fail` crate beside users that share one layer (GRAPH-4).
