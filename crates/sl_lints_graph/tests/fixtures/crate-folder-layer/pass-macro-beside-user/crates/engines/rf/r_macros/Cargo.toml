@@ -1,0 +1,8 @@
+[package]
+name = "r_macros"
+version = "0.1.0"
+edition = "2024"
+description = "the r_macros crate"
+
+[lib]
+proc-macro = true

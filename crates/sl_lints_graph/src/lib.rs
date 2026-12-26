@@ -42,8 +42,12 @@ lint!(CRATE_CYCLES, "G0003", "crate-cycles", "graph", "workspace crates form no 
 lint!(CRATE_TABLE, "G0004", "crate-table", "graph", "the crate table in the README is the one generated from the manifests and the map",
     params: [("file", Str, "\"README.md\"", "the file holding the table between its markers")],
     needs: [], fix: Exact);
-lint!(CRATE_FOLDER_LAYER, "G0011", "crate-folder-layer", "graph", "a crate's folder is its layer in the map, then its discipline where the map gives one",
-    params: [("root", Str, "\"crates\"", "the folder that holds the crates, flat or in layer folders")],
+lint!(CRATE_FOLDER_LAYER, "G0011", "crate-folder-layer", "graph", "a crate's folder is its layer in the map, then its discipline where the map gives one; a macro crate may sit beside its users while they share one layer",
+    params: [
+        ("root", Str, "\"crates\"", "the folder that holds the crates, flat or in layer folders"),
+        ("macro-suffixes", StrList, "[\"_macros\", \"_derive\"]", "the name suffixes of macro crates, which may sit beside their users"),
+        ("fail-suffix", Str, "\"_fail\"", "what a macro crate's compile-fail test crate adds to its name"),
+    ],
     needs: [Need::Map], fix: None);
 lint!(MAP_LICENCE, "G0012", "map-licence", "graph", "every crate carries the licence the map sets for its layer or for itself",
     params: [], needs: [Need::Map], fix: Exact);
@@ -93,7 +97,7 @@ impl Analysis for Graph {
             }
             let all: Vec<&Project> = std::iter::once(p).chain(&nested).collect();
             map_complete(cx, &all, &unread, map);
-            folders::crate_folder_layer(cx, p, map);
+            folders::crate_folder_layer(cx, p, &all, map);
             for w in all {
                 layer_edges(cx, w, map);
                 external_form(cx, w, map);

@@ -1,0 +1,8 @@
+[package]
+name = "g_tool"
+version = "0.1.0"
+edition = "2024"
+description = "the g_tool crate"
+
+[dependencies]
+g_macros = { path = "../../crates/model/g_macros" }

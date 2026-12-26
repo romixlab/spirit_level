@@ -1,0 +1,8 @@
+[package]
+name = "n_macros"
+version = "0.1.0"
+edition = "2024"
+description = "the n_macros crate"
+
+[lib]
+proc-macro = true

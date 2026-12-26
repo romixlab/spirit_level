@@ -1,0 +1,8 @@
+[package]
+name = "o_derive"
+version = "0.1.0"
+edition = "2024"
+description = "the o_derive crate"
+
+[lib]
+proc-macro = true

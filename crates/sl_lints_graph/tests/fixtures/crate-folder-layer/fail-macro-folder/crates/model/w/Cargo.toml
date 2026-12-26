@@ -1,0 +1,8 @@
+[package]
+name = "w"
+version = "0.1.0"
+edition = "2024"
+description = "the w crate"
+
+[dependencies]
+w_macros = { path = "../../app/w_macros" }

@@ -1,0 +1,38 @@
+[lints.crate-folder-layer]
+level = "deny"
+reason = "fixture"
+
+[map.layers.utils]
+allow = ["utils"]
+
+[map.layers.engines]
+allow = ["utils", "engines"]
+
+[map.layers.model]
+allow = ["utils", "engines", "model"]
+
+[map.layers.app]
+allow = ["utils", "engines", "model", "app"]
+
+[map.layers.tests]
+allow = ["utils", "engines", "model", "app", "tests"]
+test = true
+
+[map.crates]
+a = { layer = "app" }
+m = { layer = "model" }
+m_macros = { layer = "utils" }
+m_macros_fail = { layer = "tests" }
+o = { layer = "model" }
+o_derive = { layer = "utils" }
+o_derive_fail = { layer = "tests" }
+w = { layer = "model" }
+w_macros = { layer = "utils" }
+n = { layer = "model" }
+n_api = { layer = "engines" }
+n_macros = { layer = "utils" }
+n_macros_fail = { layer = "tests" }
+g = { layer = "model" }
+g_macros = { layer = "utils" }
+g_tool = { layer = "app", workspace = "tools" }
+x_macros = { layer = "utils" }
