@@ -1,0 +1,8 @@
+[package]
+name = "r"
+version = "0.1.0"
+edition = "2024"
+description = "the r crate"
+
+[dependencies]
+r_macros = { path = "../r_macros" }

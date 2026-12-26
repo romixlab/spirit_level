@@ -1,0 +1,8 @@
+[package]
+name = "g"
+version = "0.1.0"
+edition = "2024"
+description = "the g crate"
+
+[dependencies]
+g_macros = { path = "../g_macros" }

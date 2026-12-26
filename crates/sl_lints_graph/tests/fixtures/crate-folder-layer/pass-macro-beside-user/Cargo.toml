@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/model/m", "crates/model/m2", "crates/model/m_macros", "crates/model/m_macros_fail", "crates/model/o", "crates/utils/o_derive", "crates/tests/o_derive_fail", "crates/utils/u", "crates/utils/u_macros", "crates/utils/u_macros_fail", "crates/model/n", "crates/model/n_macros", "crates/model/n_macros_fail", "crates/tests/harness", "crates/engines/rf/r", "crates/engines/heat/h", "crates/engines/rf/r_macros"]
+resolver = "3"

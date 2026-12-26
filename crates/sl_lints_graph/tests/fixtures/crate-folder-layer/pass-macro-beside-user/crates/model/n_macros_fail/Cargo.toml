@@ -1,0 +1,12 @@
+[package]
+name = "n_macros_fail"
+version = "0.1.0"
+edition = "2024"
+description = "the n_macros_fail crate"
+
+[dependencies]
+n = { path = "../n" }
+n_macros = { path = "../n_macros" }
+
+[dev-dependencies]
+harness = { path = "../../tests/harness" }

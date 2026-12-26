@@ -1,0 +1,8 @@
+[package]
+name = "m"
+version = "0.1.0"
+edition = "2024"
+description = "the m crate"
+
+[dependencies]
+m_macros = { path = "../m_macros" }

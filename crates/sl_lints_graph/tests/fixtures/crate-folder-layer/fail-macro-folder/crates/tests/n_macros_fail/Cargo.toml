@@ -1,0 +1,9 @@
+[package]
+name = "n_macros_fail"
+version = "0.1.0"
+edition = "2024"
+description = "the n_macros_fail crate"
+
+[dependencies]
+n_api = { path = "../../engines/n_api" }
+n_macros = { path = "../../model/n_macros" }

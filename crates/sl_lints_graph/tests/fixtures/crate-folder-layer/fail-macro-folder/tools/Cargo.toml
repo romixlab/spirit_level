@@ -1,0 +1,4 @@
+[workspace]
+members = ["g_tool"]
+exclude = ["target"]
+resolver = "3"

@@ -1,0 +1,27 @@
+[[finding]]
+at = "crates/app/w_macros/Cargo.toml:1"
+contains = "puts it in crates/utils/w_macros (layer utils); beside its user w is right too"
+
+[[finding]]
+at = "crates/model/g_macros/Cargo.toml:1"
+contains = "its users are in more than one layer: g_tool in app, g in model"
+
+[[finding]]
+at = "crates/model/m_macros/Cargo.toml:1"
+contains = "its users are in more than one layer: a in app, m in model"
+
+[[finding]]
+at = "crates/model/m_macros_fail/Cargo.toml:1"
+contains = "puts it in crates/tests/m_macros_fail (layer tests); it may follow m_macros only where that sits beside its users"
+
+[[finding]]
+at = "crates/model/n_macros/Cargo.toml:1"
+contains = "its users are in more than one layer: n_api in engines, n in model"
+
+[[finding]]
+at = "crates/model/o_derive_fail/Cargo.toml:1"
+contains = "it may follow o_derive only where that sits beside its users"
+
+[[finding]]
+at = "crates/model/x_macros/Cargo.toml:1"
+contains = "puts it in crates/utils/x_macros (layer utils)"

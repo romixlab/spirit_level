@@ -1,0 +1,8 @@
+[package]
+name = "u_macros_fail"
+version = "0.1.0"
+edition = "2024"
+description = "the u_macros_fail crate"
+
+[dependencies]
+u_macros = { path = "../u_macros" }

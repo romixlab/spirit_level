@@ -1,0 +1,8 @@
+[package]
+name = "o_derive_fail"
+version = "0.1.0"
+edition = "2024"
+description = "the o_derive_fail crate"
+
+[dependencies]
+o_derive = { path = "../../utils/o_derive" }
