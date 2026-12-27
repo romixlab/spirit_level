@@ -67,8 +67,8 @@ Lint ids are kebab-case and stable. Tool adapters prefix the tool's own ids (`cl
 
 ## 7. FEATURES.md and CHANGELOG.md
 
-- FEATURES.md is the only status tracker, ids per area (`CFG-3`). Name ids with a slug when talking to people: `CFG-3 expiring-overrides`. New ids: `tpm work claim AREA`.
-- CHANGELOG.md: entries under `## [Unreleased]` (`### Added`, `### Changed`, `### Fixed`, `### Removed`), one line each, with the id. A branch never touches the version; landing does.
+- FEATURES.md is the only status tracker, ids per area (`CFG-3`). Name ids with a slug when talking to people: `CFG-3 expiring-overrides`. New ids: `perch id AREA`.
+- CHANGELOG.md: entries under `## [Unreleased]` (`### Added`, `### Changed`, `### Fixed`, `### Removed`), one line each, with the id. A branch never touches the version; `perch release` does.
 - Design notes stay out of this repo: the book explains things as they are.
 
 ## 8. Commands
