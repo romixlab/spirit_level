@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.22.2] - 2026-12-31
+
 ### Added
 
 - Feature files may hold an `agents` block that says what an agent can do with the feature today (MAN-23).
