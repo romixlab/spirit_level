@@ -1,0 +1,4 @@
+params = { areas = ["can", "buses"] }
+
+[[finding]]
+at = "features/can/CAN-2-typo.md:7"

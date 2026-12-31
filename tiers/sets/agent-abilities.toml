@@ -1,0 +1,16 @@
+# Beside the size tiers: a project whose agents get a list of what the app can do, made from features/, extends
+# ["big", "agent-abilities"]. Every feature that works needs an agents block then.
+[tier]
+description = "The agents block of feature files: what an agent can do with each feature today"
+
+[lints.feature-agents]
+level = "deny"
+reason = "a feature without a block is missing from the list of abilities, and a planned one in it is a false promise"
+
+[lints.feature-agents-text]
+level = "deny"
+reason = "agents choose from the list by its first words"
+
+[lints.feature-agents-reach]
+level = "deny"
+reason = "an agent goes from the line to the command: an entry it cannot look up costs a failed call"

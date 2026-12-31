@@ -91,6 +91,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `MAN-20` `duplicate-versions` drops a crate reached only through dev-dependency edges, as cargo-deny's own `multiple-versions-include-dev` (default off) does; `true` in deny.toml's `[bans]` adds it back on both sides.
 - ✅ `MAN-21` `contract-snapshot-wireweaver`: `contract-snapshot` reads the version from the package (`version = "package"`) and fills `{crate}` `{major}` `{minor}` `{patch}` in the snapshot path, for WireWeaver API crates; `base` takes a tag glob (`v*`, `{crate}-v*`) whose newest tag reachable from HEAD is the base.
 - ✅ `MAN-22` Feature tracker as a folder, one Markdown file per feature with YAML front matter (`sl_features`); group R lints: `feature-files` (R0001), `feature-summary-length` (R0002), `feature-index` (R0003, `--fix` writes FEATURES.md), `feature-paths` (R0004), `feature-refs` (R0005: ids in `related`, CHANGELOG entries and `TODO(ID)` exist; also on a single FEATURES.md). In the repo set (warn) and the ai tier (deny, `feature-refs` warn).
+- ✅ `MAN-23` `agents-block`: a feature file's `agents` block says what an agent can do with it today, or `inside: REASON` (`sl_features`); `feature-agents` (R0006), `feature-agents-text` (R0007) and `feature-agents-reach` (R0008) check it, on by the set `agent-abilities` alone.
 
 ## GRAPH - crate graph and map
 
@@ -147,6 +148,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `PROSE-4` Commit hygiene: `commit-tested-line` wants a `Tested:` line, `commit-mixed-move` a move without edits.
 - ✅ `PROSE-5` url-tracking-params: a link in docs or a comment carries no tracking query parameter (`utm_`, `?si=`, and similar).
 - ✅ `PROSE-7` `test-for-trailer`: a later commit on the branch carries the test of a fix and names it in a `Test-For:` trailer ([fix-without-test](docs/lints/P0018.md)).
+- ✅ `PROSE-8` `skill-folders`: `skill-front-matter`, `skill-name`, `skill-description`, `skill-body-lines`, `skill-references` and `skill-blocks` (P0022 to P0027) check every `SKILL.md`, hidden folders included; on by the set `skills` alone.
 
 ## DOCS - docs as the reader meets them
 

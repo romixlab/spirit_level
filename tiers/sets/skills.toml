@@ -1,0 +1,27 @@
+# Beside the size tiers: a project that ships skills for agents extends ["big", "skills"].
+[tier]
+description = "Skill folders for agents: front matter, name, description, length, references, generated blocks"
+
+[lints.skill-front-matter]
+level = "deny"
+reason = "a skill whose front matter does not read is left out by some agents without a word"
+
+[lints.skill-name]
+level = "deny"
+reason = "agents find a skill by its folder and call it by its name"
+
+[lints.skill-description]
+level = "deny"
+reason = "the description alone decides whether an agent opens the skill"
+
+[lints.skill-body-lines]
+level = "warn"
+reason = "a loaded skill stays in the context; what few jobs need belongs into a reference"
+
+[lints.skill-references]
+level = "deny"
+reason = "a reference SKILL.md does not name is never read, and a link that leads nowhere costs a failed call"
+
+[lints.skill-blocks]
+level = "deny"
+reason = "a generator writes over the text below a block that has no end"

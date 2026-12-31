@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- Feature files may hold an `agents` block that says what an agent can do with the feature today (MAN-23).
+- `feature-agents`, `feature-agents-text` and `feature-agents-reach` check that block; the set `agent-abilities` turns them on (MAN-23).
+- Six `skill-*` lints check the front matter, name, description, length, references and generated blocks of skills (PROSE-8).
+- The set `skills` turns on the lints of skill folders; no tier holds it (PROSE-8).
+
 ## [0.22.1] - 2026-12-26
 
 ### Changed

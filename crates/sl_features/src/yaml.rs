@@ -5,6 +5,11 @@ pub(crate) fn scalar(s: &str) -> String {
     if plain_ok(s) {
         return s.to_owned();
     }
+    quoted(s)
+}
+
+/// `s` double-quoted
+fn quoted(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
     for c in s.chars() {
@@ -18,6 +23,21 @@ pub(crate) fn scalar(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+/// `list` as a YAML flow sequence on one line, `[a, b]`; an entry with a flow indicator is quoted
+pub(crate) fn flow_list(list: &[String]) -> String {
+    let entries: Vec<String> = list
+        .iter()
+        .map(|s| {
+            if s.contains([',', '[', ']', '{', '}']) {
+                quoted(s)
+            } else {
+                scalar(s)
+            }
+        })
+        .collect();
+    format!("[{}]", entries.join(", "))
 }
 
 /// Whether `s` reads back as itself when written plain: not empty, no surrounding space, no indicator at its start,

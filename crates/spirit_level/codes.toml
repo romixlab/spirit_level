@@ -131,6 +131,12 @@ P0018 = { id = "fix-without-test", group = "prose", status = "active" }
 P0019 = { id = "commit-tested-line", group = "prose", status = "active" }
 P0020 = { id = "commit-mixed-move", group = "prose", status = "active" }
 P0021 = { id = "url-tracking-params", group = "prose", status = "active" }
+P0022 = { id = "skill-front-matter", group = "prose", status = "active" }
+P0023 = { id = "skill-name", group = "prose", status = "active" }
+P0024 = { id = "skill-description", group = "prose", status = "active" }
+P0025 = { id = "skill-body-lines", group = "prose", status = "active" }
+P0026 = { id = "skill-references", group = "prose", status = "active" }
+P0027 = { id = "skill-blocks", group = "prose", status = "active" }
 A0001 = { id = "agent-config-permissions", group = "ai", status = "active" }
 A0002 = { id = "agent-config-secrets", group = "ai", status = "active" }
 A0003 = { id = "agent-session-files", group = "ai", status = "active" }
@@ -340,3 +346,6 @@ R0002 = { id = "feature-summary-length", group = "features", status = "active" }
 R0003 = { id = "feature-index", group = "features", status = "active" }
 R0004 = { id = "feature-paths", group = "features", status = "active" }
 R0005 = { id = "feature-refs", group = "features", status = "active" }
+R0006 = { id = "feature-agents", group = "features", status = "active" }
+R0007 = { id = "feature-agents-text", group = "features", status = "active" }
+R0008 = { id = "feature-agents-reach", group = "features", status = "active" }

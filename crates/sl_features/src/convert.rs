@@ -192,6 +192,7 @@ fn feature(i: &Item, known: &BTreeSet<FeatureId>, paths: &Paths) -> Feature {
         media,
         related,
         superseded_by: None,
+        agents: None,
         body: relinked(&body),
     }
 }

@@ -1278,6 +1278,7 @@ version = "0.22.1"
 dependencies = [
  "sl_analysis",
  "sl_core",
+ "sl_docs",
  "sl_features",
  "sl_testkit",
 ]
@@ -1326,8 +1327,10 @@ dependencies = [
  "sl_analysis",
  "sl_core",
  "sl_docs",
+ "sl_features",
  "sl_model",
  "sl_testkit",
+ "yaml-rust2",
 ]
 
 [[package]]

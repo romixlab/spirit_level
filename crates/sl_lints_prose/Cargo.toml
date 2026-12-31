@@ -13,7 +13,9 @@ publish = false
 sl_analysis.workspace = true
 sl_core.workspace = true
 sl_docs.workspace = true
+sl_features.workspace = true
 sl_model.workspace = true
+yaml-rust2.workspace = true
 
 [dev-dependencies]
 sl_testkit.workspace = true

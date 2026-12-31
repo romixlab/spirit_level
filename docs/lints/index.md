@@ -10,6 +10,12 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [P0002](P0002.md) | [agent-file-links](P0002.md) | links and @imports in agent files resolve |  | off | off | off | off | deny | off | off | off |
 | [P0003](P0003.md) | [agent-rules-match-lints](P0003.md) | limits an agent file states are the limits the lints check | [repo-strict](../tiers/sets.md#repo-strict) | off | off | off | warn | deny | off | off | off |
 | [P0004](P0004.md) | [claude-md-duplicate](P0004.md) | CLAUDE.md points to AGENTS.md instead of copying it |  | off | off | off | off | deny | off | off | off |
+| [P0022](P0022.md) | [skill-front-matter](P0022.md) | a skill's front matter is YAML with a name and a description | [skills](../tiers/sets.md#skills) | off | off | off | off | off | off | off | off |
+| [P0023](P0023.md) | [skill-name](P0023.md) | a skill has the name of its folder, in lower-case words joined by hyphens | [skills](../tiers/sets.md#skills) | off | off | off | off | off | off | off | off |
+| [P0024](P0024.md) | [skill-description](P0024.md) | a skill's description is short and says when to use it | [skills](../tiers/sets.md#skills) | off | off | off | off | off | off | off | off |
+| [P0025](P0025.md) | [skill-body-lines](P0025.md) | a skill's text stays under its line limit | [skills](../tiers/sets.md#skills) | off | off | off | off | off | off | off | off |
+| [P0026](P0026.md) | [skill-references](P0026.md) | every reference of a skill lies one level deep and SKILL.md names it | [skills](../tiers/sets.md#skills) | off | off | off | off | off | off | off | off |
+| [P0027](P0027.md) | [skill-blocks](P0027.md) | every generated block of a skill has a start and an end | [skills](../tiers/sets.md#skills) | off | off | off | off | off | off | off | off |
 
 ## api
 
@@ -277,6 +283,9 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [R0003](R0003.md) | [feature-index](R0003.md) | FEATURES.md is the index generated from features/ | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | deny | off | off | off |
 | [R0004](R0004.md) | [feature-paths](R0004.md) | the code, tests and media a feature names exist | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | deny | off | off | off |
 | [R0005](R0005.md) | [feature-refs](R0005.md) | the feature ids that features, CHANGELOG entries and TODO(ID) comments name exist | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | warn | off | off | off |
+| [R0006](R0006.md) | [feature-agents](R0006.md) | a feature that works has an agents block, and one that does not work has none | [agent-abilities](../tiers/sets.md#agent-abilities) | off | off | off | off | off | off | off | off |
+| [R0007](R0007.md) | [feature-agents-text](R0007.md) | an ability is one short sentence that starts with a verb | [agent-abilities](../tiers/sets.md#agent-abilities) | off | off | off | off | off | off | off | off |
+| [R0008](R0008.md) | [feature-agents-reach](R0008.md) | an ability names its area and commands in a form an agent can look up | [agent-abilities](../tiers/sets.md#agent-abilities) | off | off | off | off | off | off | off | off |
 
 ## fls
 
