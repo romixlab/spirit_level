@@ -18,12 +18,12 @@
     reason = "fmt::Write into a String cannot fail"
 )]
 
-use crate::{FeatureId, Status, yaml};
+use crate::{Ability, Agents, FeatureId, Status, agents, front, yaml};
 use std::fmt::{self, Write as _};
 use yaml_rust2::{Yaml, YamlLoader};
 
 /// The keys of the front matter, in the order a file writes them
-pub const KEYS: [&str; 10] = [
+pub const KEYS: [&str; 11] = [
     "id",
     "title",
     "status",
@@ -34,6 +34,7 @@ pub const KEYS: [&str; 10] = [
     "media",
     "related",
     "superseded_by",
+    "agents",
 ];
 
 /// One feature, as its file holds it
@@ -59,6 +60,8 @@ pub struct Feature {
     pub related: Vec<FeatureId>,
     /// The feature that replaces a dropped one
     pub superseded_by: Option<FeatureId>,
+    /// What an agent can do with it; None when the file does not say
+    pub agents: Option<Agents>,
     /// The longer text: Markdown after the front matter, without its surrounding blank lines
     pub body: String,
 }
@@ -75,7 +78,12 @@ pub enum FeatureError {
     /// A required key is missing
     Missing(&'static str),
     /// A key the format does not know
-    UnknownKey(String),
+    UnknownKey {
+        /// The key
+        key: String,
+        /// The keys the format knows there
+        known: &'static [&'static str],
+    },
     /// A key's value has the wrong type or form
     Wrong {
         /// The key
@@ -92,6 +100,8 @@ pub enum FeatureError {
     },
     /// A status word the format does not know
     UnknownStatus(String),
+    /// The `agents` block cannot be read
+    Agents(Box<Self>),
 }
 
 impl fmt::Display for FeatureError {
@@ -99,9 +109,11 @@ impl fmt::Display for FeatureError {
         match self {
             Self::NoFrontMatter => f.write_str("no front matter: the file starts with a `---` line and the front matter ends with one"),
             Self::Yaml(e) => write!(f, "the front matter is not YAML: {e}"),
-            Self::NotAMap => f.write_str("the front matter is not a map of keys"),
+            Self::NotAMap => f.write_str("not a map of keys"),
             Self::Missing(k) => write!(f, "the front matter has no `{k}`"),
-            Self::UnknownKey(k) => write!(f, "unknown key `{k}` (the keys: {})", KEYS.join(", ")),
+            Self::UnknownKey { key, known } => {
+                write!(f, "unknown key `{key}` (the keys: {})", known.join(", "))
+            }
             Self::Wrong { key, want } => write!(f, "`{key}` is not {want}"),
             Self::BadId { key, value } => write!(f, "`{key}` names `{value}`, not an id AREA-N"),
             Self::UnknownStatus(s) => write!(
@@ -109,6 +121,7 @@ impl fmt::Display for FeatureError {
                 "unknown status `{s}` (the statuses: {})",
                 Status::ALL.map(Status::word).join(", ")
             ),
+            Self::Agents(e) => write!(f, "`agents`: {e}"),
         }
     }
 }
@@ -117,25 +130,10 @@ impl std::error::Error for FeatureError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Yaml(e) => Some(e),
+            Self::Agents(e) => Some(e),
             _ => None,
         }
     }
-}
-
-/// The front matter's text and the body's text of a feature file
-fn split(text: &str) -> Result<(&str, &str), FeatureError> {
-    let rest = text
-        .strip_prefix("---\n")
-        .or_else(|| text.strip_prefix("---\r\n"))
-        .ok_or(FeatureError::NoFrontMatter)?;
-    let mut at = 0;
-    for line in rest.split_inclusive('\n') {
-        if line.trim_end() == "---" {
-            return Ok((&rest[..at], &rest[at + line.len()..]));
-        }
-        at += line.len();
-    }
-    Err(FeatureError::NoFrontMatter)
 }
 
 /// The front matter's map, the keys checked against the format
@@ -144,16 +142,28 @@ fn map(front: &str) -> Result<yaml_rust2::yaml::Hash, FeatureError> {
     let Some(Yaml::Hash(h)) = docs.into_iter().next() else {
         return Err(FeatureError::NotAMap);
     };
-    for k in h.keys() {
-        let name = k.as_str().unwrap_or_default();
-        if !KEYS.contains(&name) {
-            return Err(FeatureError::UnknownKey(name.to_owned()));
-        }
-    }
+    known_keys(&h, &KEYS)?;
     Ok(h)
 }
 
-/// The front matter's values, read by key
+/// Every key of a map is one of `known`
+fn known_keys(
+    h: &yaml_rust2::yaml::Hash,
+    known: &'static [&'static str],
+) -> Result<(), FeatureError> {
+    for k in h.keys() {
+        let key = k.as_str().unwrap_or_default();
+        if !known.contains(&key) {
+            return Err(FeatureError::UnknownKey {
+                key: key.to_owned(),
+                known,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// The values of the front matter, or of a map in it, read by key
 struct Front(yaml_rust2::yaml::Hash);
 
 impl Front {
@@ -220,14 +230,46 @@ impl Front {
     }
 }
 
+/// The `agents` block: what an agent can do, or why the feature is nothing for one
+fn agents_block(v: &Yaml) -> Result<Agents, FeatureError> {
+    let Yaml::Hash(h) = v else {
+        return Err(FeatureError::NotAMap);
+    };
+    known_keys(h, &agents::KEYS)?;
+    let b = Front(h.clone());
+    if b.get("inside").is_some() {
+        if h.len() > 1 {
+            return Err(FeatureError::Wrong {
+                key: "inside",
+                want: "alone: it stands in place of all other keys",
+            });
+        }
+        return Ok(Agents::Inside(b.line("inside")?));
+    }
+    let reach = b.list("reach")?;
+    if reach.is_empty() {
+        return Err(FeatureError::Missing("reach"));
+    }
+    Ok(Agents::Can(Ability {
+        area: b.line("area")?,
+        can: b.line("can")?,
+        reach,
+        lacks: match b.get("lacks") {
+            None | Some(Yaml::Null) => None,
+            Some(_) => Some(b.line("lacks")?),
+        },
+        words: b.list("words")?,
+    }))
+}
+
 impl Feature {
     /// Reads a feature file
     ///
     /// # Errors
     /// The front matter is missing, is not YAML, lacks a required key (`id`, `title`, `status`, `summary`), has a
-    /// key the format does not know, or a value of the wrong form
+    /// key the format does not know, or a value of the wrong form; so does its `agents` block
     pub fn parse(text: &str) -> Result<Self, FeatureError> {
-        let (front, body) = split(text)?;
+        let (front, body) = front::split(text).ok_or(FeatureError::NoFrontMatter)?;
         let f = Front(map(front)?);
         let status = f.line("status")?;
         let related = f
@@ -244,6 +286,11 @@ impl Feature {
             None | Some(Yaml::Null) => None,
             Some(_) => Some(f.id("superseded_by")?),
         };
+        let agents = f
+            .get("agents")
+            .map(agents_block)
+            .transpose()
+            .map_err(|e| FeatureError::Agents(Box::new(e)))?;
         Ok(Self {
             id: f.id("id")?,
             title: f.line("title")?,
@@ -255,6 +302,7 @@ impl Feature {
             media: f.list("media")?,
             related,
             superseded_by,
+            agents,
             body: body.trim().to_owned(),
         })
     }
@@ -287,6 +335,9 @@ impl Feature {
         }
         if let Some(by) = &self.superseded_by {
             let _ = writeln!(s, "superseded_by: {by}");
+        }
+        if let Some(a) = &self.agents {
+            a.render(&mut s);
         }
         s.push_str("---\n");
         if !self.body.is_empty() {
@@ -326,6 +377,65 @@ mod tests {
         let text = f.render();
         assert!(text.ends_with("superseded_by: PLAT-58\n---\n"), "{text}");
         assert_eq!(Feature::parse(&text).unwrap(), f);
+    }
+
+    /// A feature file whose front matter ends with `block`
+    fn with_block(block: &str) -> String {
+        FILE.replace(
+            "related: [PLAT-56]\n",
+            &format!("related: [PLAT-56]\n{block}"),
+        )
+    }
+
+    #[test]
+    fn an_agents_block_reads_and_writes_back_the_same() {
+        let text = with_block(
+            "agents:\n  area: can\n  can: Turn frames into signals by a DBC file.\n  reach: [session.can.dbc, scopewright export]\n  lacks: \"It reads no ARXML: only DBC.\"\n  words: [J1939, \"a, b\"]\n",
+        );
+        let f = Feature::parse(&text).unwrap();
+        let Some(Agents::Can(a)) = &f.agents else {
+            panic!("no ability: {:?}", f.agents);
+        };
+        assert_eq!(a.area, "can");
+        assert_eq!(a.reach, ["session.can.dbc", "scopewright export"]);
+        assert_eq!(a.lacks.as_deref(), Some("It reads no ARXML: only DBC."));
+        assert_eq!(a.words, ["J1939", "a, b"]);
+        assert_eq!(f.render(), text);
+
+        let text = with_block("agents:\n  inside: a test that failed under load\n");
+        let f = Feature::parse(&text).unwrap();
+        assert_eq!(
+            f.agents,
+            Some(Agents::Inside("a test that failed under load".to_owned()))
+        );
+        assert_eq!(f.render(), text);
+    }
+
+    #[test]
+    fn broken_agents_blocks_say_why() {
+        let err = |b: &str| Feature::parse(&with_block(b)).unwrap_err().to_string();
+        assert_eq!(err("agents:\n"), "`agents`: not a map of keys");
+        assert_eq!(err("agents: can\n"), "`agents`: not a map of keys");
+        assert_eq!(
+            err("agents:\n  inside: x\n  area: can\n"),
+            "`agents`: `inside` is not alone: it stands in place of all other keys"
+        );
+        assert_eq!(
+            err("agents:\n  area: can\n  can: Send a frame.\n"),
+            "`agents`: the front matter has no `reach`"
+        );
+        assert_eq!(
+            err("agents:\n  can: Send a frame.\n  reach: [a.b]\n"),
+            "`agents`: the front matter has no `area`"
+        );
+        assert_eq!(
+            err("agents:\n  area: can\n  can: Send a frame.\n  reach: a.b\n"),
+            "`agents`: `reach` is not a list"
+        );
+        assert_eq!(
+            err("agents:\n  area: can\n  cam: Send a frame.\n"),
+            "`agents`: unknown key `cam` (the keys: area, can, reach, lacks, words, inside)"
+        );
     }
 
     #[test]

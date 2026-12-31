@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Feature files may hold an `agents` block that says what an agent can do with the feature today (MAN-23).
+- `feature-agents`, `feature-agents-text` and `feature-agents-reach` check that block; the set `agent-abilities` turns them on (MAN-23).
+
 ## [0.22.1] - 2026-12-26
 
 ### Changed

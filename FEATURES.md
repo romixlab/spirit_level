@@ -91,6 +91,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `MAN-20` `duplicate-versions` drops a crate reached only through dev-dependency edges, as cargo-deny's own `multiple-versions-include-dev` (default off) does; `true` in deny.toml's `[bans]` adds it back on both sides.
 - ✅ `MAN-21` `contract-snapshot-wireweaver`: `contract-snapshot` reads the version from the package (`version = "package"`) and fills `{crate}` `{major}` `{minor}` `{patch}` in the snapshot path, for WireWeaver API crates; `base` takes a tag glob (`v*`, `{crate}-v*`) whose newest tag reachable from HEAD is the base.
 - ✅ `MAN-22` Feature tracker as a folder, one Markdown file per feature with YAML front matter (`sl_features`); group R lints: `feature-files` (R0001), `feature-summary-length` (R0002), `feature-index` (R0003, `--fix` writes FEATURES.md), `feature-paths` (R0004), `feature-refs` (R0005: ids in `related`, CHANGELOG entries and `TODO(ID)` exist; also on a single FEATURES.md). In the repo set (warn) and the ai tier (deny, `feature-refs` warn).
+- ✅ `MAN-23` `agents-block`: a feature file's `agents` block says what an agent can do with it today, or `inside: REASON` (`sl_features`); `feature-agents` (R0006), `feature-agents-text` (R0007) and `feature-agents-reach` (R0008) check it, on by the set `agent-abilities` alone.
 
 ## GRAPH - crate graph and map
 

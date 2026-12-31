@@ -546,3 +546,13 @@ Extends [units-strict](#units-strict).
 | Code | Lint | Level |
 |---|---|---|
 | [C0036](../lints/C0036.md) | exact-units-in-bodies | `warn` |
+
+### agent-abilities { #agent-abilities }
+
+The agents block of feature files: what an agent can do with each feature today.
+
+| Code | Lint | Level |
+|---|---|---|
+| [R0006](../lints/R0006.md) | feature-agents | `deny` |
+| [R0007](../lints/R0007.md) | feature-agents-text | `deny` |
+| [R0008](../lints/R0008.md) | feature-agents-reach | `deny` |

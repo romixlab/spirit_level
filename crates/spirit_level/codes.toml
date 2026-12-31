@@ -340,3 +340,6 @@ R0002 = { id = "feature-summary-length", group = "features", status = "active" }
 R0003 = { id = "feature-index", group = "features", status = "active" }
 R0004 = { id = "feature-paths", group = "features", status = "active" }
 R0005 = { id = "feature-refs", group = "features", status = "active" }
+R0006 = { id = "feature-agents", group = "features", status = "active" }
+R0007 = { id = "feature-agents-text", group = "features", status = "active" }
+R0008 = { id = "feature-agents-reach", group = "features", status = "active" }

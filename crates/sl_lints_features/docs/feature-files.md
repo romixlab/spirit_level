@@ -25,7 +25,7 @@ related: [PLAT-56]
 The column it dives into is marked as scene 1 ends.
 ```
 
-`status` is one of `done`, `testing`, `wip`, `bug`, `planned`, `idea`, `blocked`, `stub`, `check`, `dropped`. Optional keys: `later`, `code`, `tests`, `media`, `related`, `superseded_by`. The rule reports a file that does not parse, an unknown key or status, a file name that does not start with its id, a file in another area's folder, a folder `features/areas.toml` does not list, and an id two files take.
+`status` is one of `done`, `testing`, `wip`, `bug`, `planned`, `idea`, `blocked`, `stub`, `check`, `dropped`. Optional keys: `later`, `code`, `tests`, `media`, `related`, `superseded_by`, and `agents`, the block that [feature-agents](R0006.md) explains. The rule reports a file that does not parse, an unknown key or status, an `agents` block that does not read, a file name that does not start with its id, a file in another area's folder, a folder `features/areas.toml` does not list, and an id two files take.
 
 ## How to fix
 

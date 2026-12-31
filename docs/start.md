@@ -38,10 +38,11 @@ $ spl config         # what this project turns on, and where each level was set
 $ spl tools needed   # the external tools its lints run
 ```
 
-Three parts are easy to miss:
+Four parts are easy to miss:
 
 - **Clippy and rustfmt** are off in every tier. [Which tools a tier runs](tools.md#which-tools-a-tier-runs) shows how to run them through spl.
 - **Units** of indices, counts and values inside functions are in `units-strict` and `units-paranoid`, beside the tiers ([units in types](units.md#levels-in-the-tiers)).
+- **Texts for agents** have a set beside the tiers: [agent-abilities](tiers/sets.md#agent-abilities) checks the [`agents` block](lints/R0006.md) of feature files.
 - **Interfaces, firmware and agent-written code** have add-on tiers: `ui`, `egui`, `embedded` and `ai`.
 
 An agent that sets spl up for you should list what it left off, and why.

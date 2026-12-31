@@ -12,6 +12,7 @@ publish = false
 [dependencies]
 sl_analysis.workspace = true
 sl_core.workspace = true
+sl_docs.workspace = true
 sl_features.workspace = true
 
 [dev-dependencies]

@@ -277,6 +277,9 @@ Every lint, grouped by category, with its stable code, the [set](../tiers/sets.m
 | [R0003](R0003.md) | [feature-index](R0003.md) | FEATURES.md is the index generated from features/ | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | deny | off | off | off |
 | [R0004](R0004.md) | [feature-paths](R0004.md) | the code, tests and media a feature names exist | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | deny | off | off | off |
 | [R0005](R0005.md) | [feature-refs](R0005.md) | the feature ids that features, CHANGELOG entries and TODO(ID) comments name exist | [repo](../tiers/sets.md#repo) | warn | warn | warn | warn | warn | off | off | off |
+| [R0006](R0006.md) | [feature-agents](R0006.md) | a feature that works has an agents block, and one that does not work has none | [agent-abilities](../tiers/sets.md#agent-abilities) | off | off | off | off | off | off | off | off |
+| [R0007](R0007.md) | [feature-agents-text](R0007.md) | an ability is one short sentence that starts with a verb | [agent-abilities](../tiers/sets.md#agent-abilities) | off | off | off | off | off | off | off | off |
+| [R0008](R0008.md) | [feature-agents-reach](R0008.md) | an ability names its area and commands in a form an agent can look up | [agent-abilities](../tiers/sets.md#agent-abilities) | off | off | off | off | off | off | off | off |
 
 ## fls
 

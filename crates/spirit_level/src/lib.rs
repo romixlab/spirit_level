@@ -166,6 +166,10 @@ pub static SETS: &[(&str, &str)] = &[
         "units-paranoid",
         include_str!("../../../tiers/sets/units-paranoid.toml"),
     ),
+    (
+        "agent-abilities",
+        include_str!("../../../tiers/sets/agent-abilities.toml"),
+    ),
 ];
 
 /// The size tiers, small to big, each extending the one before; the other shipped tiers stand beside one of them
@@ -750,7 +754,7 @@ mod tests {
     }
 
     /// A ladder tier is the tier below, its sets, and raises of lints those already turn on: every lint it names
-    /// is enabled by what it extends, and every set but the units add-ons sits in exactly one ladder tier
+    /// is enabled by what it extends, and every set but the add-ons (units, agent abilities) sits in exactly one ladder tier
     #[test]
     fn ladder_tiers_are_unions_of_sets() {
         let all = lints();
@@ -785,7 +789,7 @@ mod tests {
                 .iter()
                 .filter(|t| tier_extends(tier(t).unwrap()).iter().any(|e| e == s))
                 .count();
-            let add_on = s.starts_with("units-");
+            let add_on = s.starts_with("units-") || *s == "agent-abilities";
             assert_eq!(n, usize::from(!add_on), "{s} sits in {n} ladder tiers");
         }
     }

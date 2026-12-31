@@ -2,7 +2,7 @@
 
 use sl_analysis::Context;
 use sl_core::{Diagnostic, Edit, Fix, Span};
-use sl_features::{INDEX_FILE, Tracker, index};
+use sl_features::{INDEX_FILE, Tracker, front, index};
 
 pub(crate) fn run(cx: &Context<'_>, t: &Tracker) {
     if cx.enabled("feature-files") {
@@ -92,9 +92,8 @@ fn stale_index(cx: &Context<'_>, t: &Tracker) {
 
 /// The line of a front matter key in a feature file, 0 when it is not found
 fn front_line(path: &str, key: &str, cx: &Context<'_>) -> u32 {
-    let prefix = format!("{key}:");
     cx.project
         .read(path)
-        .and_then(|text| text.lines().position(|l| l.starts_with(&prefix)))
-        .map_or(0, |i| i as u32 + 1)
+        .and_then(|text| front::line_of(&text, key))
+        .unwrap_or(0)
 }

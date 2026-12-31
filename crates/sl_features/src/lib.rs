@@ -1,17 +1,21 @@
 //! A repo's feature tracker: one Markdown file per feature, `features/<area>/<ID>-<slug>.md`, with YAML front
-//! matter ([`feature`]). `features/areas.toml` names the index's title and the areas in order ([`areas`]). The
-//! folder is read whole by [`tracker`], and [`index`] renders the `FEATURES.md` generated from it.
+//! matter ([`feature`]); its `agents` block says what an agent can do with the feature ([`agents`]).
+//! `features/areas.toml` names the index's title and the areas in order ([`areas`]). The folder is read whole by
+//! [`tracker`], and [`index`] renders the `FEATURES.md` generated from it.
 //!
 //! A repo that still keeps one `FEATURES.md` is read by [`legacy`]; [`convert`] turns it into the folder.
 
+pub mod agents;
 pub mod areas;
 pub mod convert;
 pub mod feature;
+pub mod front;
 pub mod index;
 pub mod legacy;
 pub mod tracker;
 mod yaml;
 
+pub use agents::{Ability, Agents, Placing, Reach};
 pub use areas::{Area, Areas};
 pub use feature::Feature;
 pub use tracker::Tracker;

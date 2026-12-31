@@ -94,6 +94,7 @@ mod tests {
                 related: Vec::new(),
                 superseded_by: (status == Status::Dropped)
                     .then(|| FeatureId::parse("PLAT-1").unwrap()),
+                agents: None,
                 body: String::new(),
             },
         }
