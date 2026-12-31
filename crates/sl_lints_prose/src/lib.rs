@@ -1,6 +1,6 @@
 //! Prose lints: the terse-output limits (CHANGELOG entries, commit messages, agent files, sentences), the marks of
 //! text written on autopilot (filler, narration, stream-of-thought, emoji, comments that restate the code), and
-//! agent files that point where they should and agree with the lints. One analysis, [`PROSE`]: it reads Markdown
+//! agent files that point where they should and agree with the lints, skill folders that load. One analysis, [`PROSE`]: it reads Markdown
 //! files and Rust comments, and the branch's commit messages with git.
 
 mod agents;
@@ -8,6 +8,7 @@ mod changelog;
 mod commits;
 mod fixes;
 mod hygiene;
+mod skills;
 mod style;
 mod text;
 mod tracking;
@@ -133,6 +134,36 @@ lint!(URL_TRACKING_PARAMS, "P0021", "url-tracking-params", "prose", "a link in d
              ("skip", StrList, "[]", "globs of Markdown files left out"),
              ("comments", Bool, "true", "also check Rust comments")],
     needs: [], fix: None);
+lint!(SKILL_FRONT_MATTER, "P0022", "skill-front-matter", "agents", "a skill's front matter is YAML with a name and a description",
+    params: [("files", StrList, "[\"**/SKILL.md\"]", "globs of the skills, relative to the root; hidden folders are searched too"),
+             ("skip", StrList, "[]", "globs of skills left out")],
+    needs: [], fix: None);
+lint!(SKILL_NAME, "P0023", "skill-name", "agents", "a skill has the name of its folder, in lower-case words joined by hyphens",
+    params: [("max-chars", Int, "64", "characters a name may have"),
+             ("files", StrList, "[\"**/SKILL.md\"]", "globs of the skills, relative to the root; hidden folders are searched too"),
+             ("skip", StrList, "[]", "globs of skills left out")],
+    needs: [], fix: None);
+lint!(SKILL_DESCRIPTION, "P0024", "skill-description", "agents", "a skill's description is short and says when to use it",
+    params: [("max-chars", Int, "1024", "characters a description may have"),
+             ("phrases", StrList, "[\"use when\", \"use whenever\", \"used when\", \"use this skill when\", \"use this skill whenever\"]", "the description holds one of these, matched as whole words, case-insensitive; empty: not checked"),
+             ("files", StrList, "[\"**/SKILL.md\"]", "globs of the skills, relative to the root; hidden folders are searched too"),
+             ("skip", StrList, "[]", "globs of skills left out")],
+    needs: [], fix: None);
+lint!(SKILL_BODY_LINES, "P0025", "skill-body-lines", "agents", "a skill's text stays under its line limit",
+    params: [("max-lines", Int, "500", "lines below the front matter"),
+             ("files", StrList, "[\"**/SKILL.md\"]", "globs of the skills, relative to the root; hidden folders are searched too"),
+             ("skip", StrList, "[]", "globs of skills left out")],
+    needs: [], fix: None);
+lint!(SKILL_REFERENCES, "P0026", "skill-references", "agents", "every reference of a skill lies one level deep and SKILL.md names it",
+    params: [("folder", Str, "\"references\"", "the folder of the references, beside SKILL.md"),
+             ("files", StrList, "[\"**/SKILL.md\"]", "globs of the skills, relative to the root; hidden folders are searched too"),
+             ("skip", StrList, "[]", "globs of skills left out")],
+    needs: [], fix: None);
+lint!(SKILL_BLOCKS, "P0027", "skill-blocks", "agents", "every generated block of a skill has a start and an end",
+    params: [("folder", Str, "\"references\"", "the folder of the references, whose Markdown files are checked too"),
+             ("files", StrList, "[\"**/SKILL.md\"]", "globs of the skills, relative to the root; hidden folders are searched too"),
+             ("skip", StrList, "[]", "globs of skills left out")],
+    needs: [], fix: None);
 
 /// The prose analysis; the commit lints read the history with git and need it
 pub struct Prose;
@@ -162,6 +193,12 @@ static PROSE_LINTS: &[&LintMeta] = &[
     &COMMIT_TESTED_LINE,
     &COMMIT_MIXED_MOVE,
     &URL_TRACKING_PARAMS,
+    &SKILL_FRONT_MATTER,
+    &SKILL_NAME,
+    &SKILL_DESCRIPTION,
+    &SKILL_BODY_LINES,
+    &SKILL_REFERENCES,
+    &SKILL_BLOCKS,
 ];
 
 impl Analysis for Prose {
@@ -181,5 +218,6 @@ impl Analysis for Prose {
         fixes::run(cx);
         hygiene::run(cx);
         tracking::run(cx);
+        skills::run(cx);
     }
 }

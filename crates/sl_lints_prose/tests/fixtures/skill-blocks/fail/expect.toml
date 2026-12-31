@@ -1,0 +1,17 @@
+[[finding]]
+at = "skills/in-reference/references/a.md:3"
+
+[[finding]]
+at = "skills/nested/SKILL.md:6"
+
+[[finding]]
+at = "skills/no-start/SKILL.md:7"
+
+[[finding]]
+at = "skills/other-end/SKILL.md:6"
+
+[[finding]]
+at = "skills/other-end/SKILL.md:7"
+
+[[finding]]
+at = "skills/unended/SKILL.md:6"

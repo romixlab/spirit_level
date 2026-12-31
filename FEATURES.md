@@ -148,6 +148,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `PROSE-4` Commit hygiene: `commit-tested-line` wants a `Tested:` line, `commit-mixed-move` a move without edits.
 - ✅ `PROSE-5` url-tracking-params: a link in docs or a comment carries no tracking query parameter (`utm_`, `?si=`, and similar).
 - ✅ `PROSE-7` `test-for-trailer`: a later commit on the branch carries the test of a fix and names it in a `Test-For:` trailer ([fix-without-test](docs/lints/P0018.md)).
+- ✅ `PROSE-8` `skill-folders`: `skill-front-matter`, `skill-name`, `skill-description`, `skill-body-lines`, `skill-references` and `skill-blocks` (P0022 to P0027) check every `SKILL.md`, hidden folders included; on by the set `skills` alone.
 
 ## DOCS - docs as the reader meets them
 

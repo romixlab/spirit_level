@@ -547,6 +547,19 @@ Extends [units-strict](#units-strict).
 |---|---|---|
 | [C0036](../lints/C0036.md) | exact-units-in-bodies | `warn` |
 
+### skills { #skills }
+
+Skill folders for agents: front matter, name, description, length, references, generated blocks.
+
+| Code | Lint | Level |
+|---|---|---|
+| [P0022](../lints/P0022.md) | skill-front-matter | `deny` |
+| [P0023](../lints/P0023.md) | skill-name | `deny` |
+| [P0024](../lints/P0024.md) | skill-description | `deny` |
+| [P0025](../lints/P0025.md) | skill-body-lines | `warn` |
+| [P0026](../lints/P0026.md) | skill-references | `deny` |
+| [P0027](../lints/P0027.md) | skill-blocks | `deny` |
+
 ### agent-abilities { #agent-abilities }
 
 The agents block of feature files: what an agent can do with each feature today.
