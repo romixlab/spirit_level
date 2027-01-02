@@ -8,7 +8,7 @@ use proc_macro2::{TokenStream, TokenTree};
 use sl_analysis::Context;
 use sl_analysis::syntax::{functions, without_tests};
 use sl_core::{Diagnostic, Span};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Rust keywords, kept as themselves when normalizing
 const KEYWORDS: &[&str] = &[
@@ -84,6 +84,45 @@ pub fn similarity(a: &HashSet<u64>, b: &HashSet<u64>) -> f64 {
     }
 }
 
+/// The pairs of `fns`, sorted by length, that are at least `min_sim` alike, with how much
+///
+/// Two sets that alike share a shingle among the rarest of each: a set of `n` shares at least `min_sim * n` shingles
+/// with the other, so at most the rest of them come before the first shared one. Only functions that meet there are
+/// compared, the others of a large workspace never
+fn alike(fns: &[Func], min_sim: f64) -> Vec<(usize, usize, f64)> {
+    let mut uses: HashMap<u64, usize> = HashMap::new();
+    for s in fns.iter().flat_map(|f| &f.set) {
+        *uses.entry(*s).or_default() += 1;
+    }
+    let mut met: HashMap<u64, Vec<usize>> = HashMap::new();
+    let mut pairs = Vec::new();
+    for (j, b) in fns.iter().enumerate() {
+        let mut rarest: Vec<u64> = b.set.iter().copied().collect();
+        rarest.sort_unstable_by_key(|s| (uses[s], *s));
+        // rounded down against the error of the product: one shingle more costs time, one less a pair
+        let shared = (min_sim * rarest.len() as f64 - 1e-6).floor().max(0.0) as usize;
+        rarest.truncate(rarest.len() - shared.min(rarest.len()));
+        let mut near = BTreeSet::new();
+        for s in rarest {
+            let before = met.entry(s).or_default();
+            near.extend(before.iter().copied());
+            before.push(j);
+        }
+        for i in near {
+            // the Jaccard index is at most the ratio of the sizes
+            if (fns[i].len as f64) < min_sim * b.len as f64 {
+                continue;
+            }
+            let s = similarity(&fns[i].set, &b.set);
+            if s >= min_sim {
+                pairs.push((i, j, s));
+            }
+        }
+    }
+    pairs.sort_unstable_by_key(|&(i, j, _)| (i, j));
+    pairs
+}
+
 struct Func {
     krate: String,
     file: String,
@@ -132,19 +171,7 @@ pub(crate) fn run(cx: &Context<'_>) {
         }
     }
     fns.sort_by_key(|f| f.len);
-    let mut pairs: Vec<(usize, usize, f64)> = Vec::new();
-    for i in 0..fns.len() {
-        for j in i + 1..fns.len() {
-            // the Jaccard index is at most the ratio of the sizes; sorted by length, later ones only grow
-            if (fns[i].len as f64) < min_sim * fns[j].len as f64 {
-                break;
-            }
-            let s = similarity(&fns[i].set, &fns[j].set);
-            if s >= min_sim {
-                pairs.push((i, j, s));
-            }
-        }
-    }
+    let pairs = alike(&fns, min_sim);
     for &(i, j, s) in &pairs {
         let (a, b) = if (&fns[i].file, fns[i].line) <= (&fns[j].file, fns[j].line) {
             (&fns[i], &fns[j])
@@ -226,6 +253,53 @@ fn modules(cx: &Context<'_>, fns: &[Func], pairs: &[(usize, usize, f64)]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Functions made of a few shared pieces, sorted by length: many pairs lie near every limit
+    fn made_up(count: u64) -> Vec<Func> {
+        let mut state = 7_u64;
+        let mut next = move |below: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            (state >> 33) % below
+        };
+        let mut fns: Vec<Func> = (0..count)
+            .map(|k| {
+                let (piece, len) = (next(6) * 40, 5 + next(40));
+                let set: HashSet<u64> = (0..len)
+                    .map(|n| if next(9) == 0 { next(400) } else { piece + n })
+                    .collect();
+                Func {
+                    krate: String::new(),
+                    file: String::new(),
+                    path: k.to_string(),
+                    line: 0,
+                    len: set.len() + next(4) as usize,
+                    set,
+                }
+            })
+            .collect();
+        fns.sort_by_key(|f| f.len);
+        fns
+    }
+
+    #[test]
+    fn the_index_finds_every_pair() {
+        let fns = made_up(300);
+        for min_sim in [0.1, 0.5, 0.75, 0.8, 0.9, 1.0] {
+            let mut all = Vec::new();
+            for (i, a) in fns.iter().enumerate() {
+                for (j, b) in fns.iter().enumerate().skip(i + 1) {
+                    let s = similarity(&a.set, &b.set);
+                    if s >= min_sim && a.len as f64 >= min_sim * b.len as f64 {
+                        all.push((i, j, s));
+                    }
+                }
+            }
+            assert!(!all.is_empty(), "no pair at {min_sim}");
+            assert_eq!(alike(&fns, min_sim), all, "at {min_sim}");
+        }
+    }
 
     #[test]
     fn renamed_copies_match() {

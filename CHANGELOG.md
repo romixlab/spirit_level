@@ -10,6 +10,7 @@
 ### Changed
 
 - `cargo-msrv` shares the build of `cargo-doc` when the `rust-version` is the project's own compiler (TOOL-13).
+- `near-duplicate-fns` no longer compares every pair of functions; it finds the same pairs sooner in large workspaces (AI-5).
 
 ### Fixed
 
