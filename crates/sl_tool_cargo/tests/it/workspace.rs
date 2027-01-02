@@ -100,6 +100,8 @@ pub(crate) fn lint(root: &Path, id: &str) -> Vec<Diagnostic> {
         path: None,
         elf: Vec::new(),
         landing: false,
+        shard: None,
+        saved: sl_engine::Findings::default(),
     };
     let report = sl_engine::run(&project, &config, &analyses, &options, &sl_engine::Silent);
     assert!(report.not_run.is_empty(), "{:?}", report.not_run);

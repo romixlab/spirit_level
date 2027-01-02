@@ -9,10 +9,11 @@
 //! ```
 
 pub mod codes;
+mod part;
 
 use sl_analysis::Analysis;
 use sl_config::{Config, ConfigError, Env};
-use sl_core::{Date, LintMeta, Need};
+use sl_core::{Date, LintMeta, Need, Shard};
 pub use sl_engine::{Event, Progress, Silent};
 use sl_engine::{Report, RunOptions};
 use sl_model::Project;
@@ -347,6 +348,12 @@ pub struct Options {
     /// Report only what is found in these files and folders; empty for the whole project. Every lint still reads
     /// the whole project.
     pub paths: Vec<PathBuf>,
+    /// Check one share of the crates; only for lints that go crate by crate
+    pub shard: Option<Shard>,
+    /// Keep what the lints find in this file, for a later run
+    pub save: Option<PathBuf>,
+    /// Files earlier runs kept: the lints they settle do not run again
+    pub with: Vec<PathBuf>,
 }
 
 impl Options {
@@ -361,6 +368,9 @@ impl Options {
             landing: false,
             at: None,
             paths: Vec::new(),
+            shard: None,
+            save: None,
+            with: Vec::new(),
         }
     }
 }
@@ -378,6 +388,8 @@ pub enum CheckError {
     At(String),
     /// A path to report on is not there or not in the project (the message says which)
     Path(String),
+    /// A part of a run that cannot be kept or taken in (the message says why)
+    Part(String),
 }
 
 impl fmt::Display for CheckError {
@@ -391,7 +403,7 @@ impl fmt::Display for CheckError {
                 Ok(())
             }
             Self::UnknownOnly(o) => write!(f, "--only {o}: no lint or category of that name"),
-            Self::At(m) | Self::Path(m) => f.write_str(m),
+            Self::At(m) | Self::Path(m) | Self::Part(m) => f.write_str(m),
         }
     }
 }
@@ -570,19 +582,21 @@ pub fn check(
         }
     }
     let paths = paths_in(&project, &opts.paths)?;
-    let mut report = sl_engine::run(
-        &project,
-        &config,
-        &analyses(),
-        &RunOptions {
-            only: opts.only.clone(),
-            today: opts.today,
-            path: None,
-            elf: opts.elf.clone(),
-            landing: opts.landing,
-        },
-        progress,
-    );
+    part::check_shard(opts, &config)?;
+    let origin = part::origin(&project, opts)?;
+    let run = RunOptions {
+        only: opts.only.clone(),
+        today: opts.today,
+        path: None,
+        elf: opts.elf.clone(),
+        landing: opts.landing,
+        shard: opts.shard,
+        saved: part::read(&opts.with, origin.as_ref())?,
+    };
+    let (mut report, found) = sl_engine::run_saving(&project, &config, &analyses(), &run, progress);
+    if let (Some(file), Some(origin)) = (&opts.save, origin) {
+        part::write(file, origin, opts.shard, found)?;
+    }
     if !paths.is_empty() {
         report.keep_paths(paths);
     }

@@ -1,20 +1,23 @@
 //! A `spirit_level` run: [`run`] turns a project, a configuration and the registered analyses into a [`Report`];
-//! [`fix::apply`] applies the exact fixes of a report.
+//! [`fix::apply`] applies the exact fixes of a report. [`run_saving`] also keeps what the analyses found, for a later
+//! run that takes it in ([`saved`]).
 
 pub mod baseline;
 mod commits;
 pub mod fix;
 pub mod progress;
+pub mod saved;
 pub mod waiver;
 
 pub use commits::judge_message;
 pub use progress::{Event, Progress, Silent};
+pub use saved::Findings;
 
 use exact_units::{Days, Millis};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sl_analysis::{Analysis, Context};
 use sl_config::Config;
-use sl_core::{Date, Diagnostic, FixKind, Level, LintMeta, Need, Source, Span};
+use sl_core::{Date, Diagnostic, FixKind, Level, LintMeta, Need, Shard, Source, Span};
 use sl_model::Project;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
@@ -106,10 +109,14 @@ pub struct RunOptions {
     pub elf: Vec<std::path::PathBuf>,
     /// Whether this run lands a branch (`--landing`): lints that allow something during the work refuse it
     pub landing: bool,
+    /// One share of the crates, for the lints that go crate by crate ([`Analysis::by_crate`]); None for all crates
+    pub shard: Option<Shard>,
+    /// What earlier runs on the same source found ([`saved::Saved::merge`]); the lints it settles do not run again
+    pub saved: Findings,
 }
 
 /// A lint that did not run, and why
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotRun {
     /// The lint
     pub lint: String,
@@ -125,7 +132,7 @@ pub struct NotRun {
 
 /// A lint enabled but skipped: nothing in the project is of the kind it checks. Unlike [`NotRun`] it never fails
 /// the run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Skipped {
     /// The lint
     pub lint: String,
@@ -176,7 +183,7 @@ pub struct DueComment {
 }
 
 /// How long one analysis took
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Timing {
     /// The analysis
     pub analysis: String,
@@ -698,6 +705,11 @@ fn tools_of(lints: &[&LintMeta], runnable: &[&'static str]) -> Vec<&'static str>
     tools
 }
 
+/// Whether `--only` selects a lint; with nothing given every lint is
+fn is_selected(m: &LintMeta, opts: &RunOptions) -> bool {
+    opts.only.is_empty() || opts.only.iter().any(|o| m.is(o) || o == m.category)
+}
+
 /// Runs every enabled lint of `analyses` on the project, reporting each step to `progress`
 pub fn run(
     project: &Project,
@@ -706,18 +718,44 @@ pub fn run(
     opts: &RunOptions,
     progress: &dyn Progress,
 ) -> Report {
+    let found = analyse(project, config, analyses, opts, progress);
+    judge(project, config, analyses, opts, progress, found)
+}
+
+/// Runs like [`run`]; also gives what the analyses found, to keep for a later run.
+///
+/// Left out are the lints that read commits: the waivers in the commits' messages are read with them, so they run
+/// again in the later run.
+pub fn run_saving(
+    project: &Project,
+    config: &Config,
+    analyses: &[&dyn Analysis],
+    opts: &RunOptions,
+    progress: &dyn Progress,
+) -> (Report, Findings) {
+    let found = analyse(project, config, analyses, opts, progress);
+    let mut kept = found.clone();
+    let of_commits = project.commits_checked().into_iter().map(|(lint, _)| lint);
+    kept.forget(&of_commits.collect());
+    let report = judge(project, config, analyses, opts, progress, found);
+    (report, kept)
+}
+
+/// Runs the analyses whose lints `opts.saved` does not settle, and adds what it holds
+fn analyse(
+    project: &Project,
+    config: &Config,
+    analyses: &[&dyn Analysis],
+    opts: &RunOptions,
+    progress: &dyn Progress,
+) -> Findings {
     let lints = all_lints(analyses);
-    let code_of = |id: &str| {
-        lints
-            .iter()
-            .find(|m| m.id == id)
-            .map_or_else(String::new, |m| m.code.to_owned())
-    };
-    let selected =
-        |m: &LintMeta| opts.only.is_empty() || opts.only.iter().any(|o| m.is(o) || o == m.category);
+    let settled = opts.saved.lints();
+    let selected = |m: &LintMeta| is_selected(m, opts) && !settled.contains(m.id);
     let mut diagnostics = Vec::new();
     let mut not_run = Vec::new();
     let mut skipped = Vec::new();
+    let mut splits = BTreeMap::new();
     let mut ran = Vec::new();
     let mut timings = Vec::new();
     progress.event(Event::FindingTools);
@@ -750,7 +788,8 @@ pub fn run(
         let start = Instant::now();
         let cx = Context::new(project, config, opts.today, runnable.clone())
             .with_elf(&opts.elf)
-            .with_landing(opts.landing);
+            .with_landing(opts.landing)
+            .with_shard(opts.shard);
         a.run(&cx);
         let out = cx.take();
         ran.extend(
@@ -761,19 +800,61 @@ pub fn run(
         );
         not_run.extend(out.not_run.into_iter().map(|s| NotRun {
             level: config.highest_level(&s.lint),
-            code: code_of(&s.lint),
+            code: code_of(&lints, &s.lint),
             lint: s.lint,
             need: s.need,
             reason: s.reason,
         }));
         diagnostics.extend(out.diagnostics);
+        splits.extend(out.splits);
         timings.push(Timing {
             analysis: a.name().to_owned(),
             elapsed: Millis::new(u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX)),
         });
         progress.event(Event::Finished { analysis: a.name() });
     }
+    let mut found = Findings {
+        untested: untested_tools(&tools, &ran, &lints),
+        ran,
+        not_run,
+        skipped,
+        diagnostics,
+        timings,
+        splits,
+    };
+    found.add(opts.saved.clone());
+    found
+}
 
+/// The code of the lint `id`; empty for an unknown one
+fn code_of(lints: &[&LintMeta], id: &str) -> String {
+    lints
+        .iter()
+        .find(|m| m.id == id)
+        .map_or_else(String::new, |m| m.code.to_owned())
+}
+
+/// Turns what the analyses found into the report: levels, waivers, excludes and the baseline, with the engine's own
+/// findings about them
+fn judge(
+    project: &Project,
+    config: &Config,
+    analyses: &[&dyn Analysis],
+    opts: &RunOptions,
+    progress: &dyn Progress,
+    found: Findings,
+) -> Report {
+    let lints = all_lints(analyses);
+    let selected = |m: &LintMeta| is_selected(m, opts);
+    let Findings {
+        mut ran,
+        mut not_run,
+        mut skipped,
+        mut diagnostics,
+        untested,
+        timings,
+        splits: _,
+    } = found;
     apply_levels(&mut diagnostics, config);
 
     // waivers in sources, manifests and the messages of the commits read
@@ -799,7 +880,7 @@ pub fn run(
     }
     if config.enabled("tool-version") && selected(&TOOL_VERSION) {
         ran.push("tool-version".into());
-        engine.extend(untested_tools(&tools, &ran, &lints));
+        engine.extend(untested);
     }
     for mut d in engine {
         let path = d.primary().map(|s| s.file.clone());
@@ -820,7 +901,7 @@ pub fn run(
     );
     diagnostics.extend(about_baseline);
     for d in &mut diagnostics {
-        d.code = code_of(&d.lint);
+        d.code = code_of(&lints, &d.lint);
     }
     diagnostics.sort_by(|a, b| {
         (b.level, &a.lint, a.primary(), &a.item).cmp(&(a.level, &b.lint, b.primary(), &b.item))

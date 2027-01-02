@@ -38,9 +38,10 @@ pub mod marked;
 pub mod syntax;
 
 use sl_config::{Config, Map};
-use sl_core::{Date, Diagnostic, LintMeta, Params};
+use sl_core::{Date, Diagnostic, LintMeta, Params, Shard};
 use sl_model::{Package, Project, SourceFile};
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// One analysis: a family of lints computed together (they share a parse, a graph, a tool run)
@@ -49,6 +50,11 @@ pub trait Analysis: Sync {
     fn name(&self) -> &'static str;
     /// The lints it reports
     fn lints(&self) -> &'static [&'static LintMeta];
+    /// Those of its lints that go crate by crate and take the crates of a run from [`Context::share`], so a run can
+    /// be split into shares (`--shard`)
+    fn by_crate(&self) -> &'static [&'static str] {
+        &[]
+    }
     /// Emits its findings through `cx`. Called only when at least one of its lints is enabled and that lint's
     /// needs are met; [`Context::enabled`] says which
     fn run(&self, cx: &Context<'_>);
@@ -65,8 +71,10 @@ pub struct Context<'a> {
     runnable: Vec<&'static str>,
     elf: &'a [PathBuf],
     landing: bool,
+    shard: Option<Shard>,
     out: RefCell<Vec<Diagnostic>>,
     unrun: RefCell<Vec<Unrun>>,
+    splits: RefCell<BTreeMap<String, Split>>,
 }
 
 /// A lint an analysis could not run after all, found out while running (a tool that failed, a toolchain or
@@ -81,6 +89,9 @@ pub struct Unrun {
     pub reason: String,
 }
 
+/// How a run over a share of the crates split them: the names of the crates of every share, in order
+pub type Split = Vec<Vec<String>>;
+
 /// What an analysis produced: its findings and the lints it could not run
 #[derive(Debug, Default)]
 pub struct Outcome {
@@ -88,6 +99,8 @@ pub struct Outcome {
     pub diagnostics: Vec<Diagnostic>,
     /// The lints it could not run
     pub not_run: Vec<Unrun>,
+    /// How it split the crates in a run over a share of them, by lint
+    pub splits: BTreeMap<String, Split>,
 }
 
 impl<'a> Context<'a> {
@@ -105,8 +118,10 @@ impl<'a> Context<'a> {
             runnable,
             elf: &[],
             landing: false,
+            shard: None,
             out: RefCell::new(Vec::new()),
             unrun: RefCell::new(Vec::new()),
+            splits: RefCell::new(BTreeMap::new()),
         }
     }
 
@@ -120,6 +135,51 @@ impl<'a> Context<'a> {
     pub fn with_landing(mut self, landing: bool) -> Self {
         self.landing = landing;
         self
+    }
+
+    /// The same context in a run over one share of the crates (`--shard`), or over all of them
+    pub fn with_shard(mut self, shard: Option<Shard>) -> Self {
+        self.shard = shard;
+        self
+    }
+
+    /// Those of `crates` this run checks for `lint`: all of them, or its share. For the lints of
+    /// [`Analysis::by_crate`]; without the resolved graph the lint does not run.
+    ///
+    /// Crates that build about as many packages lie side by side, and the cuts follow that count: such crates build
+    /// most of their dependencies with the same features, so a share builds less of what another one builds too
+    pub fn share<'p>(&self, lint: &str, crates: Vec<&'p Package>) -> Vec<&'p Package> {
+        let Some(shard) = self.shard else {
+            return crates;
+        };
+        let graph = match self.project.resolve() {
+            Ok(g) => g,
+            Err(e) => {
+                self.not_run(
+                    lint,
+                    "resolve",
+                    format!("--shard needs the resolved graph: {e}"),
+                );
+                return Vec::new();
+            }
+        };
+        let built = |name: &str| {
+            let member = graph
+                .packages
+                .iter()
+                .position(|p| p.member && p.name == name);
+            member.map_or(0, |m| graph.member_graph(m, false).reached.len())
+        };
+        let mut weighed: Vec<(u64, &Package)> = crates
+            .into_iter()
+            .map(|k| (u64::try_from(built(&k.name)).unwrap_or(u64::MAX), k))
+            .collect();
+        weighed.sort_by(|a, b| (a.0, &a.1.name).cmp(&(b.0, &b.1.name)));
+        let mut shares = shard.split(weighed);
+        let names = |share: &Vec<&Package>| share.iter().map(|k| k.name.clone()).collect();
+        let split = shares.iter().map(names).collect();
+        self.splits.borrow_mut().insert(lint.to_owned(), split);
+        shares.swap_remove(shard.index())
     }
 
     /// Whether this run lands a branch: a lint that allows something while the branch is in work reports it as a
@@ -248,6 +308,7 @@ impl<'a> Context<'a> {
         Outcome {
             diagnostics,
             not_run,
+            splits: self.splits.into_inner(),
         }
     }
 }

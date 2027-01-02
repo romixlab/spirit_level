@@ -32,6 +32,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `ENG-12` `commits-after`: a commit lint's `after` names a commit or tag; only the commits after it are checked ([commits](docs/commits.md#which-commits)).
 - ✅ `ENG-13` A waiver on its own line covers the next item from its first doc comment or attribute, where findings are reported ([waivers](docs/waivers.md)).
 - ✅ `ENG-14` Markdown waivers: `<!-- spirit-level: allow(lint) reason -->` covers its line, the block below or, as the first block, the page ([waivers](docs/waivers.md)).
+- ✅ `ENG-16` `run-in-parts`: `--save` keeps what the lints of a run found, `--shard N/M` checks one share of the crates, and `--with` takes the files in, runs every other lint and judges all together; a missing share, another commit or another spl is refused ([output](docs/output.md#a-run-in-parts)).
 
 ## CLI - the command
 

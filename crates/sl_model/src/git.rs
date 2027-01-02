@@ -337,6 +337,22 @@ pub fn commit_hash(root: &Path, rev: &str) -> Option<String> {
     .map(|h| h.trim().to_owned())
 }
 
+/// What the tracked files of the checkout hold, as one line: the commit, and a digest of what differs from it.
+///
+/// Two checkouts with the same line have the same tracked files. An error without git or without a commit.
+pub fn tracked_state(root: &Path) -> Result<String, String> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let head = git(root, &["rev-parse", "--verify", "HEAD"])?;
+    let changes = git(root, &["diff", "--binary", "--no-ext-diff", "HEAD"])?;
+    let head = head.trim();
+    if changes.is_empty() {
+        return Ok(head.to_owned());
+    }
+    let mut h = DefaultHasher::new();
+    changes.hash(&mut h);
+    Ok(format!("{head} with changes {:016x}", h.finish()))
+}
+
 /// Whether the commit `old` is `new` or in its history
 pub fn is_ancestor(root: &Path, old: &str, new: &str) -> bool {
     git(root, &["merge-base", "--is-ancestor", old, new]).is_ok()

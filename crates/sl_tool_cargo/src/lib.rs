@@ -53,6 +53,10 @@ impl Analysis for CargoChecks {
         LINTS
     }
 
+    fn by_crate(&self) -> &'static [&'static str] {
+        &["cargo-no-std", "cargo-wasm"]
+    }
+
     fn run(&self, cx: &Context<'_>) {
         let Some(cargo) = sl_tools::find("cargo", None) else {
             cx.not_run_all("tool:cargo", "cargo is not on PATH");
@@ -262,16 +266,19 @@ impl Runner<'_, '_> {
             .map(|reason| (format!("toolchain:{version}"), reason))
     }
 
-    fn marked(&self, pick: fn(&sl_config::MapCrate) -> bool) -> Vec<&Package> {
+    /// The crates the map marks that this run checks for `lint`
+    fn marked(&self, lint: &str, pick: fn(&sl_config::MapCrate) -> bool) -> Vec<&Package> {
         let Some(map) = self.cx.map() else {
             return Vec::new();
         };
-        self.cx
+        let marked = self
+            .cx
             .project
             .packages
             .iter()
             .filter(|k| !self.cx.excluded(&k.name) && map.crates.get(&k.name).is_some_and(pick))
-            .collect()
+            .collect();
+        self.cx.share(lint, marked)
     }
 
     fn map_anchor(&self, krate: &str) -> Span {
@@ -331,7 +338,7 @@ impl Runner<'_, '_> {
 
     fn no_std(&self) {
         let params = self.cx.params("cargo-no-std");
-        let crates = self.marked(|c| c.no_std);
+        let crates = self.marked("cargo-no-std", |c| c.no_std);
         self.cross(
             "cargo-no-std",
             &crates,
@@ -342,7 +349,7 @@ impl Runner<'_, '_> {
 
     fn wasm(&self) {
         let params = self.cx.params("cargo-wasm");
-        let crates = self.marked(|c| c.wasm);
+        let crates = self.marked("cargo-wasm", |c| c.wasm);
         let target = vec![params.str("target").to_owned()];
         self.cross("cargo-wasm", &crates, &target, params.list("args"));
     }

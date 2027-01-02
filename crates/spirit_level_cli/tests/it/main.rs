@@ -6,6 +6,7 @@ mod commit_msg;
 mod elf;
 #[cfg(unix)]
 mod guidance;
+mod parts;
 #[cfg(unix)]
 mod progress;
 mod projects;

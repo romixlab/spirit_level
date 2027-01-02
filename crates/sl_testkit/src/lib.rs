@@ -320,6 +320,8 @@ fn run_project(analysis: &dyn Analysis, c: &Case<'_>) -> Result<Option<String>, 
             path: None,
             elf: c.elf.clone(),
             landing: expect.get("landing").and_then(toml_edit::Item::as_bool) == Some(true),
+            shard: None,
+            saved: sl_engine::Findings::default(),
         },
         &sl_engine::Silent,
     );

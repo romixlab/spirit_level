@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `spl check --save` keeps what its lints found; `--with` takes such files in and runs only the other lints (ENG-16).
+- `spl check --shard N/M` checks one share of the crates, for `cargo-no-std` and `cargo-wasm` (ENG-16).
+
 ### Changed
 
 - `cargo-msrv` shares the build of `cargo-doc` when the `rust-version` is the project's own compiler (TOOL-13).

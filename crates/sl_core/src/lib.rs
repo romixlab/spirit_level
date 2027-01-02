@@ -6,6 +6,7 @@
 //! - [`Diagnostic`], [`Span`], [`Metric`], [`Fix`]: what a lint reports.
 //! - [`Date`], [`Expiry`]: expiries of overrides and waivers.
 //! - [`glob`]: the path patterns of scoped exceptions.
+//! - [`Shard`]: one of several shares of the crates a run is split into.
 //! - [`TaskClass`], [`Classes`]: the task classes of firmware modules.
 
 pub mod class;
@@ -14,6 +15,7 @@ pub mod diagnostic;
 pub mod glob;
 pub mod meta;
 pub mod params;
+pub mod shard;
 
 pub use class::{Classes, TaskClass};
 pub use date::{Date, Expiry, Version};
@@ -23,3 +25,4 @@ pub use meta::{
     valid_code,
 };
 pub use params::{ParamKind, ParamSpec, ParamValue, Params};
+pub use shard::Shard;

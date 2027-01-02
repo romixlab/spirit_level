@@ -45,6 +45,8 @@ fn missing_chip_data_and_pcb_are_not_run() {
             path: None,
             elf: Vec::new(),
             landing: false,
+            shard: None,
+            saved: sl_engine::Findings::default(),
         },
         &sl_engine::Silent,
     );

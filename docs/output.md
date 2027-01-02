@@ -110,6 +110,22 @@ Before the analyses it names the step (loading the project, finding the tools), 
 
 JSON is complete and ungrouped: every finding, whatever `--all` and `--group-by` say. A span may carry `end_line` and `end_column` (the column after its last character); the text view reads the file for its excerpt, JSON carries no source. `rule` names an adapter's tool rule (`"clippy:needless_return"`). `allowed` (the reason) and `fix` (the edits) appear on a finding when they apply. `days_left` is null for an entry that expires at a release; under `due` it is 0 on the day and negative after it. Configuration errors print `{"schema": "spirit_level.config-errors/1", "errors": [{"file", "line", "message"}]}`.
 
+## A run in parts
+
+CI can spread the slow lints over several jobs. Each job keeps what its lints found in a file, and the last run takes the files in:
+
+```bash
+spl check --only cargo-wasm --shard 1/2 --save wasm-1.json   # job 1
+spl check --only cargo-wasm --shard 2/2 --save wasm-2.json   # job 2
+spl check --with wasm-1.json --with wasm-2.json              # the last job
+```
+
+- The last run runs every enabled lint that the files do not settle, then applies levels, waivers, exceptions and the baseline to all findings together. Its report and exit code are those of one run over everything, so a lint that no job ran is never left out.
+- `--shard N/M` checks one share of the crates. It works for the lints that go crate by crate, `cargo-no-std` and `cargo-wasm`; any other lint with it is a usage error. Crates that build about as many packages share a job, so the jobs build less twice. Each file holds the whole split, and shares of different splits are refused.
+- The last run ends with exit code 2 when a share is missing, when a lint is in two files that are not shares of one run, and when a file comes from another commit, other changes to tracked files or another version of spl.
+- A job fails on its own denied findings too. Keep its file even then, and let the last run report.
+- Lints that read commits are never kept: they run again in the last run.
+
 ## Confidence
 
 `certain` findings rest only on the project's files. `estimate` findings rest on something read without type information; the message says what was assumed. `candidate` findings are places to look at and never fail a run.
