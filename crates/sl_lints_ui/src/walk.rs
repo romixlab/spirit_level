@@ -1,6 +1,8 @@
 //! The walk over one file of a UI crate: every check the UI lints make on syntax.
 
-use crate::paths::{Uses, is_literal, macro_args, method_in, number, path_in, size_numbers, texts};
+use crate::paths::{
+    Uses, is_literal, labels, macro_args, method_in, number, path_in, size_numbers, texts,
+};
 use crate::text::{self, Edit};
 use core::time::Duration;
 use sl_analysis::Context;
@@ -395,6 +397,11 @@ impl Walk<'_> {
         for a in args {
             texts(a, &mut literals);
         }
+        let mut label_literals = Vec::new();
+        for a in args {
+            labels(a, &mut label_literals);
+        }
+        let label_ranges: Vec<Range> = label_literals.iter().map(range).collect();
         let shown = name_matches(&self.p.text_calls);
         let button = name_matches(&self.p.button_calls);
         let debug = name_matches(&self.p.debug_calls);
@@ -414,7 +421,10 @@ impl Walk<'_> {
                     edits.extend(e);
                 }
             }
-            if button && let Some(e) = text::full_stop_edit(self.text, lit) {
+            if button
+                && label_ranges.contains(&r)
+                && let Some(e) = text::full_stop_edit(self.text, lit)
+            {
                 what.push("ends a button label with a full stop");
                 edits.push(e);
             }

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `ui-label-punctuation` (U0008) no longer takes the tooltip of a button built inside the call for its label (UI-1).
+
 ## [0.22.2] - 2026-12-31
 
 ### Added

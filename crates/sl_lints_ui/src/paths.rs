@@ -186,6 +186,39 @@ pub(crate) fn texts(e: &Expr, out: &mut Vec<syn::LitStr>) {
     }
 }
 
+/// The string literals of the label a button's argument shows: as [`texts`], but of a nested constructor (`X::new(label,
+/// tooltip)`) its first argument alone, and of a builder chain on one no argument of the chain (`.on_hover_text("...")`)
+pub(crate) fn labels(e: &Expr, out: &mut Vec<syn::LitStr>) {
+    match e {
+        Expr::Call(c) if is_new(c) => c.args.iter().take(1).for_each(|x| labels(x, out)),
+        Expr::Call(c) => c.args.iter().for_each(|x| labels(x, out)),
+        Expr::MethodCall(m) => {
+            labels(&m.receiver, out);
+            if !starts_with_new(&m.receiver) {
+                m.args.iter().for_each(|x| labels(x, out));
+            }
+        }
+        Expr::Reference(r) => labels(&r.expr, out),
+        Expr::Paren(p) => labels(&p.expr, out),
+        Expr::Group(g) => labels(&g.expr, out),
+        _ => texts(e, out),
+    }
+}
+
+/// Whether the call is of a function named `new`
+fn is_new(call: &syn::ExprCall) -> bool {
+    matches!(&*call.func, Expr::Path(p) if p.path.segments.last().is_some_and(|s| s.ident == "new"))
+}
+
+/// Whether a builder chain begins with a constructor
+fn starts_with_new(e: &Expr) -> bool {
+    match e {
+        Expr::Call(c) => is_new(c),
+        Expr::MethodCall(m) => starts_with_new(&m.receiver),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,5 +257,25 @@ mod tests {
         assert_eq!(u.resolve(&p), segs("std::thread::sleep"));
         let p: syn::Path = syn::parse_str("Command::new").unwrap();
         assert_eq!(u.resolve(&p), segs("std::process::Command::new"));
+    }
+
+    #[test]
+    fn a_label_of_a_nested_button_is_its_first_argument() {
+        let of = |code: &str| {
+            let mut out = Vec::new();
+            labels(&syn::parse_str(code).expect("an expression"), &mut out);
+            out.iter().map(syn::LitStr::value).collect::<Vec<_>>()
+        };
+        assert_eq!(of(r#""Save.""#), ["Save."]);
+        assert_eq!(of(r#"ActionButton::new("Save.", "Saves it.")"#), ["Save."]);
+        assert_eq!(
+            of(r#"ActionButton::new(SAVE, "Saves it.").danger()"#),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            of(r#"Button::new(RichText::new("Save.").strong()).on_hover_text("Saves it.")"#),
+            ["Save."]
+        );
+        assert_eq!(of(r#"Button::image_and_text(icon, "Save.")"#), ["Save."]);
     }
 }
