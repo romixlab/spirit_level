@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `cargo-msrv` shares the build of `cargo-doc` when the `rust-version` is the project's own compiler (TOOL-13).
+
 ### Fixed
 
 - `ui-label-punctuation` (U0008) no longer takes the tooltip of a button built inside the call for its label (UI-1).

@@ -21,6 +21,19 @@ pub fn toolchain_missing(version: &str, dir: &Path) -> Option<String> {
     })
 }
 
+/// Whether the toolchain `version` has the very compiler that builds in `dir` anyway (`1.100` beside a pinned
+/// `1.100.0`): one build serves both
+pub fn is_same_compiler(version: &str, dir: &Path) -> bool {
+    let verbose = |env: &[(&str, &str)]| {
+        crate::run(Path::new("rustc"), &["-vV"], dir, env)
+            .ok()
+            .filter(|o| o.code == Some(0))
+            .map(|o| o.stdout)
+    };
+    let own = verbose(&[]);
+    own.is_some() && own == verbose(&[("RUSTUP_TOOLCHAIN", version), ("RUSTUP_AUTO_INSTALL", "0")])
+}
+
 /// Whether rustup's error output says a toolchain is not installed
 pub fn is_missing_toolchain(stderr: &str) -> bool {
     stderr.lines().any(|l| {

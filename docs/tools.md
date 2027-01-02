@@ -158,7 +158,7 @@ In both cases the item (the fingerprint waivers and baselines use) carries the t
 
 Builds that cargo does itself, reported from `--message-format json`. Other toolchains and targets build into `target/spirit-level/<check>/`, so they never invalidate the normal build. A toolchain or target that is not installed makes the lint not run, with the `rustup` command that adds it; rustup is never allowed to install one by itself.
 
-- **`cargo-msrv`:** `cargo check` with the toolchain of each crate's `rust-version`, per version.
+- **`cargo-msrv`:** `cargo check` with the toolchain of each crate's `rust-version`, per version. A version that is the project's own compiler builds in the normal target directory, which `cargo-doc` uses too.
 - **`cargo-no-std`:** `cargo check -p <crate> --target <t> --no-default-features` for each crate the map marks `no_std = true`, on each of the `targets` (default `thumbv7em-none-eabihf`); `args` replaces `--no-default-features`.
 - **`cargo-wasm`:** `cargo check -p <crate> --target wasm32-unknown-unknown` for each crate the map marks `wasm = true`.
 - **`cargo-doc`:** `cargo doc`; every rustdoc warning is a finding, as `RUSTDOCFLAGS=-D warnings` would fail. A broken shared file in `target/doc` gets one retry in a new folder, and the finding says so.

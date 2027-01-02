@@ -6,7 +6,8 @@
 //! resolver error) is one finding with the errors that name no place in it and cargo's error lines. A
 //! toolchain or target that is not installed makes the lint not run, with the command that installs it. The builds
 //! of other toolchains and targets go to their own target directories under `target/spirit-level/`, so they never
-//! invalidate the normal build.
+//! invalidate the normal build. An MSRV that is the project's own compiler is no other toolchain: its build stays in
+//! the normal directory, where `cargo doc` finds it.
 
 use sl_analysis::{Analysis, Context, lint};
 use sl_core::{Confidence, Diagnostic, LintMeta, Need, Span};
@@ -217,13 +218,12 @@ impl Runner<'_, '_> {
         }
         let extra = self.cx.params("cargo-msrv").list("args").to_vec();
         for (version, pkgs) in by_version {
-            let mut args: Vec<String> = vec![
-                "check".into(),
-                "--message-format".into(),
-                "json".into(),
-                "--target-dir".into(),
-                self.target_dir(&format!("msrv-{version}")),
-            ];
+            let mut args: Vec<String> =
+                vec!["check".into(), "--message-format".into(), "json".into()];
+            if !sl_tools::rustup::is_same_compiler(version, &p.root) {
+                args.push("--target-dir".into());
+                args.push(self.target_dir(&format!("msrv-{version}")));
+            }
             for k in &pkgs {
                 args.extend(["-p".into(), k.name.clone()]);
             }
